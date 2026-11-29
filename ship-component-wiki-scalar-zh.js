@@ -1,4 +1,3 @@
-﻿
 (function (global) {
     'use strict';
     global.WIKI_SCALAR_LOC = {
@@ -46,10 +45,6 @@
         "ballistic": "实弹",
         "Ballistic": "实弹",
         "ballistic cannon": "实弹加农炮",
-        "Ball Turret": "球形炮塔",
-        "Top Turret": "顶部炮塔",
-        "Bottom Turret": "底部炮塔",
-        "Modifier": "模组",
         "Ballistic Cannon": "实弹加农炮",
         "ballistic cannon turret": "实弹加农炮炮塔",
         "Ballistic Cannon Turret": "实弹加农炮炮塔",
@@ -89,7 +84,7 @@
         "cross section": "横截面",
         "Cross Section": "横截面",
         "crossbow": "弩",
-        "Crossbow": "十字弩",
+        "Crossbow": "弩",
         "crosssection": "横截面",
         "CrossSection": "横截面",
         "cs": "横截面",
@@ -134,6 +129,8 @@
         "Fire Extinguisher": "灭火器",
         "flight helmet": "飞行头盔",
         "Flight Helmet": "飞行头盔",
+        "foam dart": "泡棉软胶弹",
+        "Foam Dart": "泡棉软胶弹",
         "fps.armor.arms": "臂甲",
         "FPS.Armor.Arms": "臂甲",
         "fps.armor.backpack": "背包",
@@ -150,7 +147,6 @@
         "FPS.Weapon.Gadget": "工具",
         "fps.weapon.grenade": "手榴弹",
         "FPS.Weapon.Grenade": "手榴弹",
-        "Frag": "破片",
         "fps.weapon.large": "大型武器",
         "FPS.Weapon.Large": "大型武器",
         "fps.weapon.medium": "中型武器",
@@ -209,8 +205,6 @@
         "Jump Drive": "跳跃模块",
         "knife": "匕首",
         "Knife": "匕首",
-        "BladeSlash": "挥砍",
-        "BladeStab": "刺击",
         "large": "大型",
         "Large": "大型",
         "large weapon": "大型武器",
@@ -450,14 +444,6 @@
         "Tractor Beam": "牵引光束",
         "tractorbeam": "牵引光束",
         "TractorBeam": "牵引光束",
-        "scraper module": "刮削模块",
-        "Scraper Module": "刮削模块",
-        "scrapermodule": "刮削模块",
-        "ScraperModule": "刮削模块",
-        "fuel nozzle": "燃料喷嘴",
-        "Fuel Nozzle": "燃料喷嘴",
-        "fuelnozzle": "燃料喷嘴",
-        "FuelNozzle": "燃料喷嘴",
         "turret": "炮塔",
         "Turret": "炮塔",
         "undefined": "—",
@@ -485,4 +471,3 @@
         "µSCU": "µSCU",
     };
 })(typeof window !== 'undefined' ? window : global);
-

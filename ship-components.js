@@ -14,44 +14,53 @@
     var PAGE_SIZE = 20;
     var ARMOR_PAGE_SIZE = 1000;
     var LOAD_MORE_ROOT_MARGIN = 240;
+    var UI_LANG_LS_KEY = 'uss_sc_catalog_ui_lang';
     var GROUP_META = {
         component: {
-            label_zh: '舰船组件',
+            label_zh: '载具部件',
+            label_en: 'Vehicle parts',
             kicker: 'COMPONENTS',
-            lead: ['散热', '电源', '护盾', '量子驱动器', '跳跃驱动器', '雷达'],
+            lead: ['冷却器', '发电机', '护盾', '量子驱动器', '跳跃模块', '雷达'],
         },
         weapon: {
-            label_zh: '舰船武器',
+            label_zh: '武器',
+            label_en: 'Weapons',
             kicker: 'WEAPONS',
-            lead: ['舰炮', '导弹', '导弹架', '舰船炮台', 'EMP'],
+            lead: ['武器', '导弹', '导弹架', '炮塔', 'EMP'],
         },
         mining: {
-            label_zh: '舰船矿头',
+            label_zh: '采矿',
+            label_en: 'Mining Lasers',
             kicker: 'MINING',
-            lead: ['矿头', '模组', '采矿器具'],
+            lead: ['采矿激光', '采矿模组', '器具'],
         },
         salvage: {
-            label_zh: '打捞模组',
+            label_zh: '刮削波束',
+            label_en: 'Salvage Modules',
             kicker: 'SALVAGE',
-            lead: ['刮削模块'],
+            lead: ['刮削波束'],
         },
         fuel_nozzle: {
             label_zh: '燃料喷嘴',
+            label_en: 'Fuel Nozzles',
             kicker: 'FUEL NOZZLES',
             lead: ['燃料喷嘴'],
         },
         fps_weapon: {
             label_zh: '个人武器',
+            label_en: 'FPS Weapons',
             kicker: 'WEAPONS',
-            lead: ['手枪', '冲锋枪', '突击步枪', '狙击枪', '霰弹枪', '机枪', '发射器', '十字弩', '投掷物', '近战', '工具/杂项'],
+            lead: ['手枪', '冲锋枪', '步枪', '狙击枪', '霰弹枪', '轻机枪', '发射器', '十字弩', '可投掷物品', '近战武器', '工具'],
         },
         fps_magazine: {
-            label_zh: '武器配件',
+            label_zh: '附件',
+            label_en: 'Weapon Attachments',
             kicker: 'ATTACHMENTS',
-            lead: ['弹匣', '瞄具', '枪口', '下挂', '实用配件', '其他配件'],
+            lead: ['弹匣', '瞄具附件', '枪管', '枪管下挂件', '工具', '其他'],
         },
         fps_armor: {
             label_zh: '个人护甲',
+            label_en: 'Armor',
             kicker: 'ARMOR',
             lead: ['头盔', '胸甲', '腿甲', '臂甲', '背包', '基底服'],
         },
@@ -104,48 +113,91 @@
         ],
     };
     var TYPE_FALLBACK_LABELS = {
-        cooling: '散热',
-        power: '电源',
+        cooling: '冷却器',
+        power: '发电机',
         shield: '护盾',
         quantum: '量子驱动器',
-        jump: '跳跃驱动器',
+        jump: '跳跃模块',
         radar: '雷达',
-        ship_weapon: '舰炮',
+        ship_weapon: '武器',
         ship_missile: '导弹',
         missile_rack: '导弹架',
-        mining_laser: '矿头',
-        ship_module: '模组',
-        mining_gadget: '采矿器具',
-        ship_turret: '舰船炮台',
+        mining_laser: '采矿激光',
+        ship_module: '采矿模组',
+        mining_gadget: '器具',
+        ship_turret: '炮塔',
         ship_emp: 'EMP',
-        salvage_scraper: '刮削模块',
+        salvage_scraper: '刮削波束',
         fuel_nozzle: '燃料喷嘴',
         personal_weapon: '武器',
         personal_armor: '护甲',
         magazine: '弹匣',
-        attachment_ironsight: '瞄具',
-        attachment_barrel: '枪口',
-        attachment_bottom: '下挂',
-        attachment_utility: '实用配件',
-        attachment_missile: '发射器导弹',
-        attachment_other: '其他配件',
+        attachment_ironsight: '瞄具附件',
+        attachment_barrel: '枪管',
+        attachment_bottom: '枪管下挂件',
+        attachment_utility: '工具',
+        attachment_missile: '导弹',
+        attachment_other: '其他',
         weapon_pistol: '手枪',
         weapon_smg: '冲锋枪',
-        weapon_rifle: '突击步枪',
+        weapon_rifle: '步枪',
         weapon_sniper: '狙击枪',
         weapon_shotgun: '霰弹枪',
-        weapon_lmg: '机枪',
+        weapon_lmg: '轻机枪',
         weapon_launcher: '发射器',
         weapon_crossbow: '十字弩',
-        weapon_throwable: '投掷物',
-        weapon_melee: '近战',
-        weapon_misc: '工具/杂项',
+        weapon_throwable: '可投掷物品',
+        weapon_melee: '近战武器',
+        weapon_misc: '工具',
         armor_helmet: '头盔',
         armor_torso: '胸甲',
         armor_legs: '腿甲',
         armor_arms: '臂甲',
         armor_backpack: '背包',
         armor_undersuit: '基底服',
+    };
+
+    var TYPE_FALLBACK_LABELS_EN = {
+        cooling: 'Coolers',
+        power: 'Power Plants',
+        shield: 'Shield Generators',
+        quantum: 'Quantum Drives',
+        jump: 'Jump Modules',
+        radar: 'Radar',
+        ship_weapon: 'Ship Weapons',
+        ship_missile: 'Ship Missiles',
+        missile_rack: 'Missile Racks',
+        mining_laser: 'Mining Lasers',
+        ship_module: 'Mining Modules',
+        mining_gadget: 'Mining Gadgets',
+        ship_turret: 'Ship Turrets',
+        ship_emp: 'EMP',
+        salvage_scraper: 'Scraper Modules',
+        fuel_nozzle: 'Fuel Nozzles',
+        magazine: 'Magazines',
+        attachment_ironsight: 'Iron Sights',
+        attachment_barrel: 'Barrel Attachments',
+        attachment_bottom: 'Bottom Attachments',
+        attachment_utility: 'Utility Attachments',
+        attachment_missile: 'Missile Attachments',
+        attachment_other: 'Other Attachments',
+        weapon_pistol: 'Pistols',
+        weapon_smg: 'SMGs',
+        weapon_rifle: 'Assault Rifles',
+        weapon_sniper: 'Sniper Rifles',
+        weapon_shotgun: 'Shotguns',
+        weapon_lmg: 'LMGs',
+        weapon_launcher: 'Launchers',
+        weapon_crossbow: 'Crossbow',
+        weapon_throwable: 'Throwables',
+        weapon_melee: 'Melee',
+        weapon_misc: 'Utility',
+        armor_helmet: 'Helmets',
+        armor_torso: 'Torso',
+        armor_legs: 'Legs',
+        armor_arms: 'Arms',
+        armor_backpack: 'Backpacks',
+        armor_undersuit: 'Undersuits',
     };
 
     var LEGACY_AGGREGATE_TYPES = {
@@ -169,10 +221,65 @@
         return Object.prototype.hasOwnProperty.call(GROUP_META, key);
     }
 
+    function isCatalogEnglish() {
+        return state.uiLang === 'us';
+    }
+
+    function syncCatalogUiLangGlobal() {
+        window.USS_CATALOG_UI_LANG = state.uiLang || 'cn';
+        try {
+            document.body.classList.toggle('sc-catalog-lang-us', isCatalogEnglish());
+            document.body.classList.toggle('sc-catalog-lang-cn', !isCatalogEnglish());
+        } catch (e) {
+            /* ignore */
+        }
+    }
+
+    function resolveGroupLabel(groupKey, cfg) {
+        var c = cfg || {};
+        if (isCatalogEnglish()) {
+            if (c.label_en != null && String(c.label_en).trim() !== '') return String(c.label_en).trim();
+            return groupKey || '—';
+        }
+        return c.label_zh || (GROUP_META[groupKey] && GROUP_META[groupKey].label_zh) || groupKey;
+    }
+
     function resolveTypeLabel(typeKey, typeObj) {
+        if (isCatalogEnglish()) {
+            if (typeObj && typeof typeObj === 'object' && typeObj.label_en != null && String(typeObj.label_en).trim() !== '') {
+                return String(typeObj.label_en).trim();
+            }
+            return typeKey || '—';
+        }
         if (typeObj && typeof typeObj === 'object' && typeObj.label_zh) return typeObj.label_zh;
+        if (hasTypesCatalog()) return typeKey || '—';
         if (TYPE_FALLBACK_LABELS[typeKey]) return TYPE_FALLBACK_LABELS[typeKey];
         return typeKey || '—';
+    }
+
+    function catalogItemDisplayName(item) {
+        if (!item) return '';
+        if (isCatalogEnglish()) return item.name_en || '';
+        return item.name_zh || item.name_en || '';
+    }
+
+    function catalogClassDisplay(item) {
+        if (!item) return '—';
+        if (isCatalogEnglish()) return item.class_en || '—';
+        return item.class_zh || item.class_short_zh || item.class_en || '—';
+    }
+
+    function shipCatalogTabLabel() {
+        if (isCatalogEnglish()) {
+            var cfg = state.groups && state.groups.ship_catalog;
+            if (cfg && cfg.label_en) return String(cfg.label_en).trim();
+            return 'ship_catalog';
+        }
+        return '舰船价格表';
+    }
+
+    function facetAllTagLabel() {
+        return isCatalogEnglish() ? 'All' : '全部';
     }
 
     function hasTypesCatalog() {
@@ -229,14 +336,36 @@
                 nextTypes[key] = Object.assign({}, t, { group: 'mining' });
             }
         });
-        var nextGroups = Object.assign({}, GROUP_META);
+        var nextGroups = {};
         Object.keys(groups || {}).forEach(function (key) {
             if (!isGroupForCurrentPage(key)) return;
-            nextGroups[key] = Object.assign({}, groups[key], GROUP_META[key] ? { label_zh: GROUP_META[key].label_zh } : {});
+            var fromApi = groups[key] || {};
+            var merged = Object.assign({}, fromApi);
+            if (GROUP_META[key] && GROUP_META[key].kicker) merged.kicker = GROUP_META[key].kicker;
+            nextGroups[key] = merged;
+        });
+        GROUP_ORDER.forEach(function (key) {
+            if (!isGroupForCurrentPage(key)) return;
+            if (nextGroups[key]) return;
+            if (state.groups && state.groups[key]) {
+                nextGroups[key] = Object.assign({}, state.groups[key]);
+                return;
+            }
+            if (GROUP_META[key]) {
+                nextGroups[key] = {
+                    kicker: GROUP_META[key].kicker,
+                    label_zh: hasTypesCatalog() ? undefined : GROUP_META[key].label_zh,
+                };
+            }
         });
         delete nextGroups.module;
-        if (!nextGroups.mining) {
-            nextGroups.mining = GROUP_META.mining;
+        if (!nextGroups.mining && groups && groups.mining) {
+            nextGroups.mining = Object.assign({}, groups.mining, { kicker: GROUP_META.mining.kicker });
+        } else if (!nextGroups.mining && GROUP_META.mining) {
+            nextGroups.mining = {
+                kicker: GROUP_META.mining.kicker,
+                label_zh: hasTypesCatalog() ? undefined : GROUP_META.mining.label_zh,
+            };
         }
         Object.keys(nextGroups).forEach(function (key) {
             if (!isGroupForCurrentPage(key)) delete nextGroups[key];
@@ -295,6 +424,7 @@
         armorVariantExpanded: {},
         armorVariantGrouping: null,
         view: 'card',
+        uiLang: 'cn',
         pinnedIds: [],
         facets: null,
         filters: {
@@ -328,6 +458,8 @@
         facetBar: document.getElementById('scFacetBar'),
         viewCard: document.getElementById('scViewCard'),
         viewList: document.getElementById('scViewList'),
+        langCn: document.getElementById('scLangCn'),
+        langUs: document.getElementById('scLangUs'),
         mobileHint: document.getElementById('scMobileScrollHint'),
     };
 
@@ -346,6 +478,95 @@
             /* ignore */
         }
         return 'card';
+    }
+
+    function readStoredCatalogUiLang() {
+        try {
+            var raw = localStorage.getItem(UI_LANG_LS_KEY);
+            if (raw === 'us' || raw === 'cn') return raw;
+        } catch (e) {
+            /* ignore */
+        }
+        return 'cn';
+    }
+
+    function isPersonalEquipmentCatalog() {
+        if (isFpsGroupKey(state.group)) return true;
+        try {
+            var path = String(window.location.pathname || '');
+            return /personal-equipment/i.test(path);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function catalogSearchChromeStrings() {
+        var fps = isPersonalEquipmentCatalog();
+        if (isCatalogEnglish()) {
+            return {
+                placeholder: fps ? 'Search gear (EN/CN)…' : 'Search components (EN/CN)…',
+                srOnly: fps ? 'Search gear by name' : 'Search components by name',
+                suggestAria: fps ? 'Gear search matches' : 'Component search matches',
+                suggestLabel: 'Matches',
+            };
+        }
+        return {
+            placeholder: fps ? '搜索装备（中/英）…' : '搜索配件（中/英）…',
+            srOnly: fps ? '搜索装备名称' : '搜索配件名称',
+            suggestAria: fps ? '搜索匹配装备' : '搜索匹配配件',
+            suggestLabel: '匹配结果',
+        };
+    }
+
+    function syncCatalogSearchChrome() {
+        if (!els.search) return;
+        var copy = catalogSearchChromeStrings();
+        els.search.placeholder = copy.placeholder;
+        var wrap = els.search.closest('.sc-search-wrap');
+        if (wrap) {
+            var sr = wrap.querySelector('.sc-sr-only');
+            if (sr) sr.textContent = copy.srOnly;
+        }
+        if (els.suggest) els.suggest.setAttribute('aria-label', copy.suggestAria);
+    }
+
+    function applyCatalogUiLang() {
+        syncCatalogUiLangGlobal();
+        var isUs = isCatalogEnglish();
+        if (els.langCn) {
+            els.langCn.classList.toggle('is-active', !isUs);
+            els.langCn.setAttribute('aria-pressed', !isUs ? 'true' : 'false');
+        }
+        if (els.langUs) {
+            els.langUs.classList.toggle('is-active', isUs);
+            els.langUs.setAttribute('aria-pressed', isUs ? 'true' : 'false');
+        }
+        syncCatalogSearchChrome();
+    }
+
+    function setCatalogUiLang(lang) {
+        state.uiLang = lang === 'us' ? 'us' : 'cn';
+        try {
+            localStorage.setItem(UI_LANG_LS_KEY, state.uiLang);
+        } catch (e) {
+            /* ignore */
+        }
+        applyCatalogUiLang();
+        try {
+            window.dispatchEvent(new CustomEvent('uss-catalog-ui-lang', { detail: { lang: state.uiLang } }));
+        } catch (e) {
+            /* ignore */
+        }
+        invalidateTypeColumnMinWidthCache();
+        invalidateWikiStatColumnMinWidthCache();
+        updateHero();
+        renderGroupTabs();
+        renderTabs();
+        rebuildTableStructure();
+        syncTableColumns();
+        renderCatalog();
+        updateMetaBar();
+        if (state.suggestItems && state.suggestItems.length) renderSuggest();
     }
 
     function isCardView() {
@@ -420,6 +641,18 @@
                 setCatalogView('list');
             });
         }
+        if (els.langCn && !els.langCn.dataset.bound) {
+            els.langCn.dataset.bound = '1';
+            els.langCn.addEventListener('click', function () {
+                setCatalogUiLang('cn');
+            });
+        }
+        if (els.langUs && !els.langUs.dataset.bound) {
+            els.langUs.dataset.bound = '1';
+            els.langUs.addEventListener('click', function () {
+                setCatalogUiLang('us');
+            });
+        }
     }
 
     function normalizeSizeKey(size) {
@@ -478,12 +711,45 @@
     }
 
     function facetLabel(key) {
+        if (isCatalogEnglish()) {
+            if (key === 'size') return 'Size';
+            if (key === 'grade') return 'Grade';
+            if (key === 'class') return 'Class';
+            if (key === 'damage_type') return 'Damage type';
+            if (key === 'signal_type') return 'Signal type';
+            return key;
+        }
         if (key === 'size') return '尺寸';
         if (key === 'grade') return '等级';
         if (key === 'class') return '用途';
         if (key === 'damage_type') return '伤害类型';
         if (key === 'signal_type') return '信号类型';
         return key;
+    }
+
+    function facetClassOptionLabel(shortZh) {
+        if (!isCatalogEnglish()) return shortZh;
+        var key = String(shortZh || '').trim();
+        if (!key) return key;
+        var map = (state.facets && state.facets.class_labels_en) || {};
+        if (map[key]) return map[key];
+        var items = state.items || [];
+        for (var i = 0; i < items.length; i++) {
+            if (String(items[i].class_short_zh || '') === key && items[i].class_en) {
+                return String(items[i].class_en).trim();
+            }
+        }
+        return key;
+    }
+
+    function facetOptionDisplayLabel(key, val) {
+        if (key === 'size') return sizeOptionLabel(val);
+        if (key === 'class') return facetClassOptionLabel(val);
+        if (key === 'damage_type' || key === 'signal_type') {
+            if (isCatalogEnglish()) return String(val || '');
+            return damageTypeOptionLabel(val);
+        }
+        return val;
     }
 
     function sizeOptionLabel(value) {
@@ -493,6 +759,11 @@
     }
 
     function manufacturerOptionLabel(value) {
+        var raw = String(value || '').trim();
+        if (isCatalogEnglish()) {
+            if (isPlaceholderManufacturerText(raw)) return '—';
+            return raw || '—';
+        }
         var fake = { manufacturer: value, manufacturer_zh: '' };
         var zh = itemManufacturerLabel(fake);
         return zh && zh !== value ? zh : value;
@@ -593,6 +864,8 @@
     }
 
     function catalogIdentityKey(item) {
+        var id = normalizeItemId(item && item.id_item);
+        if (id) return 'id\0' + id;
         function n(s) {
             return String(s == null ? '' : s).trim().toLowerCase();
         }
@@ -740,7 +1013,12 @@
             var group = document.createElement('div');
             group.className = 'sc-facet-group';
             var labelText = facetLabel(key);
-            if (key !== 'size' && key !== 'grade' && key !== 'class') {
+            if (
+                key !== 'size' &&
+                key !== 'grade' &&
+                key !== 'class' &&
+                key !== 'damage_type'
+            ) {
                 var lab = document.createElement('span');
                 lab.className = 'sc-facet__label';
                 lab.textContent = labelText;
@@ -764,12 +1042,9 @@
                 });
                 row.appendChild(btn);
             }
-            addTag('', '全部');
+            addTag('', facetAllTagLabel());
             opts.forEach(function (val) {
-                var lab = val;
-                if (key === 'size') lab = sizeOptionLabel(val);
-                else if (key === 'damage_type' || key === 'signal_type') lab = damageTypeOptionLabel(val);
-                addTag(val, lab);
+                addTag(val, facetOptionDisplayLabel(key, val));
             });
             group.appendChild(row);
             els.facetBar.appendChild(group);
@@ -945,7 +1220,8 @@
         chips.className = 'sc-item-card__chips';
         var sizeLabel = item.size_label || (item.size != null ? 'S' + item.size : '');
         var grade = item.grade || item.grade_letter || '';
-        var klass = item.class_short_zh || item.class_zh || '';
+        var klass = catalogClassDisplay(item);
+        if (klass === '—') klass = '';
         [
             { kind: 'size', text: sizeLabel },
             { kind: 'grade', text: grade },
@@ -1039,14 +1315,14 @@
 
     var SORT_GETTERS = {
         name: function (item) {
-            return item.name_zh || item.name_en || '';
+            return catalogItemDisplayName(item);
         },
         type: function (item) {
             if (item.type === 'ship_module') return resolveShipModuleActivationType(item) || '';
             return typeLabel(item.type);
         },
         class: function (item) {
-            return item.class_zh || item.class_short_zh || '';
+            return catalogClassDisplay(item);
         },
         grade: function (item) {
             return item.grade || item.grade_letter || '';
@@ -1073,6 +1349,13 @@
         },
         loc: function (item) {
             if (!item.cheapest_location) return '';
+            if (isCatalogEnglish()) {
+                return (
+                    item.cheapest_location.location_label_en ||
+                    item.cheapest_location.terminal_name ||
+                    ''
+                );
+            }
             return item.cheapest_location.location_label_zh || item.cheapest_location.terminal_name || '';
         },
     };
@@ -2031,8 +2314,7 @@
             'name',
             'type',
             'size',
-            'wiki_m_range',
-            'wiki_ml_maxrange',
+            'wiki_ml_range',
             'wiki_m_throughput',
             'wiki_m_slots',
             'wiki_ml_power',
@@ -2102,7 +2384,6 @@
         fuel_nozzle: [
             'name',
             'type',
-            'grade',
             'size',
             'wiki_fn_h2',
             'wiki_fn_qf',
@@ -2335,6 +2616,25 @@
     }
 
     var MOBILE_COL_GAP_MIN = 14;
+    var DESKTOP_COL_GAP_MIN = 10;
+    var NAME_COL_MIN_US = 112;
+    var NAME_COL_MAX_US = 180;
+    var NAME_COL_MIN_CN = 168;
+
+    function nameColumnFloorWidth() {
+        return isCatalogEnglish() ? NAME_COL_MIN_US : NAME_COL_MIN_CN;
+    }
+
+    function nameColumnMaxWidth() {
+        return isCatalogEnglish() ? NAME_COL_MAX_US : Infinity;
+    }
+
+    function protectNameColumnWidth(widths) {
+        if (!widths || !Object.prototype.hasOwnProperty.call(widths, 'name')) return;
+        var floor = nameColumnFloorWidth();
+        var cap = nameColumnMaxWidth();
+        widths.name = Math.min(Math.max(widths.name || 0, floor), cap);
+    }
 
     function getTableStructureItems() {
         var visible = getVisibleColumnOrder();
@@ -2572,6 +2872,18 @@
             });
     }
 
+    function fallbackLeadEntriesForGroup(groupKey) {
+        var order = TYPE_ORDER_BY_GROUP[groupKey];
+        if (!order || !order.length) return [];
+        var filtered = typesForGroup(groupKey);
+        return order.map(function (typeKey) {
+            return {
+                typeKey: typeKey,
+                label: resolveTypeLabel(typeKey, filtered[typeKey]),
+            };
+        });
+    }
+
     function navigateToType(typeKey) {
         if (!typeKey) return;
         ensureTypeInGroup();
@@ -2607,17 +2919,21 @@
     function updateHero() {
         if (state.group === 'ship_catalog') {
             if (els.heroKicker) els.heroKicker.textContent = 'SHIPS';
-            if (els.heroTitle) els.heroTitle.textContent = '舰船价格表';
-            document.title = '舰船价格表 · USSXC';
+            var shipCatalogTitle = shipCatalogTabLabel();
+            if (els.heroTitle) els.heroTitle.textContent = shipCatalogTitle;
+            document.title = shipCatalogTitle + ' · USSXC';
             if (els.leadNav) els.leadNav.innerHTML = '';
             return;
         }
+        var groupCfg = (state.groups && state.groups[state.group]) || {};
         var meta = GROUP_META[state.group] || GROUP_META.component;
-        if (els.heroKicker) els.heroKicker.textContent = meta.kicker;
-        if (els.heroTitle) els.heroTitle.textContent = meta.label_zh;
-        document.title = meta.label_zh + ' · USSXC';
+        if (els.heroKicker) els.heroKicker.textContent = groupCfg.kicker || meta.kicker;
+        var heroLabel = resolveGroupLabel(state.group, Object.assign({}, meta, groupCfg));
+        if (els.heroTitle) els.heroTitle.textContent = heroLabel;
+        document.title = heroLabel + ' · USSXC';
         if (els.leadNav) {
             var entries = leadEntriesForGroup(state.group);
+            if (!entries.length) entries = fallbackLeadEntriesForGroup(state.group);
             if (entries.length) {
                 els.leadNav.innerHTML = entries
                     .map(function (entry, idx) {
@@ -2635,7 +2951,7 @@
                         );
                     })
                     .join('');
-            } else if (meta.lead && meta.lead.length) {
+            } else if (meta.lead && meta.lead.length && !isCatalogEnglish()) {
                 els.leadNav.innerHTML = meta.lead
                     .map(function (item, idx) {
                         var sep = idx ? '<span class="sc-lead-sep" aria-hidden="true"></span>' : '';
@@ -2683,7 +2999,7 @@
             btn.className = 'sc-tab' + (key === state.group ? ' is-active' : '');
             btn.setAttribute('role', 'tab');
             btn.setAttribute('aria-selected', key === state.group ? 'true' : 'false');
-            btn.textContent = cfg.label_zh || key;
+            btn.textContent = resolveGroupLabel(key, cfg);
             btn.dataset.group = key;
             btn.addEventListener('click', function () {
                 if (state.group === key) return;
@@ -2709,7 +3025,7 @@
         catalog.className = 'sc-tab' + (state.group === 'ship_catalog' ? ' is-active' : '');
         catalog.setAttribute('role', 'tab');
         catalog.setAttribute('aria-selected', state.group === 'ship_catalog' ? 'true' : 'false');
-        catalog.textContent = '舰船价格表';
+        catalog.textContent = shipCatalogTabLabel();
         catalog.addEventListener('click', function () {
             if (state.group === 'ship_catalog') return;
             state.group = 'ship_catalog';
@@ -2775,6 +3091,7 @@
         applyCatalogView();
         rebuildTableStructure();
         syncTableColumns();
+        syncCatalogSearchChrome();
     }
 
     var COLUMN_LABELS = {
@@ -2790,6 +3107,34 @@
         price: '最低买入价',
         loc: '购买地点',
     };
+
+    var COLUMN_LABELS_EN = {
+        name: 'Name',
+        type: 'Type',
+        class: 'Class',
+        grade: 'Grade',
+        size: 'Size',
+        mfg: 'Manufacturer',
+        mass: 'Mass',
+        volume: 'Volume',
+        speed: 'Max speed',
+        price: 'Lowest buy',
+        loc: 'Location',
+    };
+
+    function resolveColumnLabel(key) {
+        if (isCatalogEnglish()) return COLUMN_LABELS_EN[key] || key;
+        return COLUMN_LABELS[key] || key;
+    }
+
+    function resolveWikiColumnLabel(col, key) {
+        var wiki = window.ShipComponentWiki;
+        if (wiki && typeof wiki.getWikiColumnDisplayLabel === 'function') {
+            return wiki.getWikiColumnDisplayLabel(col, key);
+        }
+        if (col && col.label) return col.label;
+        return key || '';
+    }
 
     var SORTABLE_COLUMNS = {
         name: true,
@@ -2848,15 +3193,15 @@
                 th.setAttribute('data-sort', key);
                 th.innerHTML =
                     '<button type="button" class="sc-sort-btn">' +
-                    escapeHtml(wcol ? wcol.label : key) +
+                    escapeHtml(resolveWikiColumnLabel(wcol, key)) +
                     '</button>';
             } else if (SORTABLE_COLUMNS[key]) {
                 th.classList.add('sc-sortable');
                 th.setAttribute('data-sort', key);
                 th.innerHTML =
-                    '<button type="button" class="sc-sort-btn">' + escapeHtml(COLUMN_LABELS[key] || key) + '</button>';
+                    '<button type="button" class="sc-sort-btn">' + escapeHtml(resolveColumnLabel(key)) + '</button>';
             } else {
-                th.innerHTML = '<span class="sc-sort-btn sc-sort-btn--static">' + escapeHtml(COLUMN_LABELS[key] || key) + '</span>';
+                th.innerHTML = '<span class="sc-sort-btn sc-sort-btn--static">' + escapeHtml(resolveColumnLabel(key)) + '</span>';
             }
             headRow.appendChild(th);
         });
@@ -2963,7 +3308,11 @@
     }
 
     function isGradeColumnVisible() {
-        return state.group !== 'weapon' && state.group !== 'mining';
+        return (
+            state.group !== 'weapon' &&
+            state.group !== 'mining' &&
+            state.group !== 'fuel_nozzle'
+        );
     }
 
     function isClassColumnVisible() {
@@ -3008,6 +3357,207 @@
     function protectLocColumnWidth(widths) {
         if (!widths || !Object.prototype.hasOwnProperty.call(widths, 'loc')) return;
         widths.loc = Math.max(widths.loc || 0, LOC_LIST_MIN_WIDTH);
+    }
+
+    var typeColumnMinWidthCache = {};
+
+    function invalidateTypeColumnMinWidthCache() {
+        typeColumnMinWidthCache = {};
+    }
+
+    function currentTypeBadgeLabel() {
+        var typeKey = String(state.type || '').trim();
+        if (typeKey) {
+            var resolved = typeLabel(typeKey);
+            if (resolved) return resolved;
+            var map = isCatalogEnglish() ? TYPE_FALLBACK_LABELS_EN : TYPE_FALLBACK_LABELS;
+            if (map[typeKey]) return map[typeKey];
+        }
+        return isCatalogEnglish() ? 'Type' : '类型';
+    }
+
+    function getTypeColumnMinWidth() {
+        var lang = isCatalogEnglish() ? 'us' : 'cn';
+        var typeKey = String(state.type || '');
+        var cacheKey = lang + ':' + typeKey;
+        if (typeColumnMinWidthCache[cacheKey] > 0) return typeColumnMinWidthCache[cacheKey];
+        var table = document.getElementById('scTable');
+        var probe = document.createElement('span');
+        probe.className = 'sc-type-badge sc-type-badge--' + (typeKey || 'ship_weapon');
+        probe.textContent = currentTypeBadgeLabel();
+        probe.style.cssText =
+            'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;';
+        if (table) {
+            var sample =
+                table.querySelector('tbody td.sc-col-type-cell .sc-type-badge') ||
+                table.querySelector('tbody td.sc-col-type');
+            if (sample) {
+                var cs = window.getComputedStyle(sample);
+                probe.style.font = cs.font;
+                probe.style.letterSpacing = cs.letterSpacing;
+            }
+        }
+        document.body.appendChild(probe);
+        var badgeW = Math.ceil(probe.getBoundingClientRect().width);
+        document.body.removeChild(probe);
+        var headProbe = document.createElement('button');
+        headProbe.type = 'button';
+        headProbe.className = 'sc-sort-btn';
+        headProbe.textContent = resolveColumnLabel('type');
+        headProbe.style.cssText =
+            'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;pointer-events:none;';
+        if (table) {
+            var th = table.querySelector('thead th.sc-col-type .sc-sort-btn');
+            if (th) {
+                var csHead = window.getComputedStyle(th);
+                headProbe.style.font = csHead.font;
+                headProbe.style.letterSpacing = csHead.letterSpacing;
+                headProbe.style.padding = csHead.padding;
+            }
+        }
+        document.body.appendChild(headProbe);
+        var headW = Math.ceil(headProbe.getBoundingClientRect().width) + 14;
+        document.body.removeChild(headProbe);
+        var cellPad = 24;
+        typeColumnMinWidthCache[cacheKey] = Math.max(badgeW, headW) + cellPad;
+        return typeColumnMinWidthCache[cacheKey];
+    }
+
+    function typeColumnFitWidth() {
+        return Math.max(columnFitMinWidth('type'), getTypeColumnMinWidth());
+    }
+
+    function protectTypeColumnWidth(widths) {
+        if (!widths || !Object.prototype.hasOwnProperty.call(widths, 'type')) return;
+        if (!isTypeColumnVisible()) return;
+        var cap = typeColumnFitWidth();
+        var w = widths.type || 0;
+        widths.type = Math.min(w > 0 ? w : cap, cap);
+    }
+
+    var wikiStatColumnMinWidthCache = {};
+
+    function invalidateWikiStatColumnMinWidthCache() {
+        wikiStatColumnMinWidthCache = {};
+    }
+
+    function measureWikiStatHeaderMinWidth(key) {
+        if (!key || key.indexOf('wiki_') !== 0) return 48;
+        var lang = isCatalogEnglish() ? 'us' : 'cn';
+        var cacheKey = lang + ':' + key;
+        if (wikiStatColumnMinWidthCache[cacheKey] > 0) return wikiStatColumnMinWidthCache[cacheKey];
+        var wcol = findWikiColumn(key);
+        var label = resolveWikiColumnLabel(wcol, key) || key;
+        var table = document.getElementById('scTable');
+        var probe = document.createElement('button');
+        probe.type = 'button';
+        probe.className = 'sc-sort-btn';
+        probe.textContent = label;
+        probe.style.cssText =
+            'position:absolute;left:-9999px;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
+        if (table) {
+            var th = table.querySelector('thead th.sc-col-' + key + ' .sc-sort-btn');
+            if (th) {
+                var cs = window.getComputedStyle(th);
+                probe.style.font = cs.font;
+                probe.style.letterSpacing = cs.letterSpacing;
+                probe.style.padding = cs.padding;
+            }
+        }
+        document.body.appendChild(probe);
+        var headW = Math.ceil(probe.getBoundingClientRect().width) + 22;
+        document.body.removeChild(probe);
+        wikiStatColumnMinWidthCache[cacheKey] = Math.max(48, headW);
+        return wikiStatColumnMinWidthCache[cacheKey];
+    }
+
+    function wikiStatColumnFitCap() {
+        return isCatalogEnglish() ? 68 : 96;
+    }
+
+    function protectWikiStatColumnWidths(widths, visible) {
+        if (!widths || !visible) return;
+        var cap = wikiStatColumnFitCap();
+        visible.forEach(function (key) {
+            if (key.indexOf('wiki_') !== 0) return;
+            if (!Object.prototype.hasOwnProperty.call(widths, key)) widths[key] = 0;
+            var headerW = Math.min(measureWikiStatHeaderMinWidth(key), cap);
+            var w = Math.max(widths[key] || 0, columnFitMinWidth(key));
+            widths[key] = Math.min(w, headerW);
+        });
+    }
+
+    function columnFitMinWidth(key) {
+        if (key === 'name') return isCatalogEnglish() ? NAME_COL_MIN_US : NAME_COL_MIN_CN;
+        if (key === 'type') return 88;
+        if (key === 'size') return 44;
+        if (key === 'mfg') return 72;
+        if (key === 'price') return 72;
+        if (key === 'mass') return 52;
+        if (key === 'volume') return 56;
+        if (key.indexOf('wiki_') === 0) return isCatalogEnglish() ? 36 : 44;
+        return 32;
+    }
+
+    function sumVisibleColumnWidths(widths, visible) {
+        var sum = 0;
+        visible.forEach(function (key) {
+            sum += widths[key] || 0;
+        });
+        return sum;
+    }
+
+    function fitDesktopTableColumnsToShell(widths, visible, containerWidth, gap) {
+        var gapCount = visible.length > 1 ? visible.length - 1 : 0;
+        var available = Math.max(0, containerWidth - gapCount * gap);
+
+        protectLocColumnWidth(widths);
+        protectMfgColumnWidth(widths);
+        protectTypeColumnWidth(widths);
+        protectWikiStatColumnWidths(widths, visible);
+        protectNameColumnWidth(widths);
+
+        var sum = sumVisibleColumnWidths(widths, visible);
+        if (sum <= available || !available) {
+            return;
+        }
+
+        var expandWidth = visible.indexOf('expand') >= 0 ? widths.expand || getExpandColumnWidth() : 0;
+        var locWidth = visible.indexOf('loc') >= 0 ? Math.max(widths.loc || 0, LOC_LIST_MIN_WIDTH) : 0;
+        if (visible.indexOf('expand') >= 0) widths.expand = expandWidth;
+        if (visible.indexOf('loc') >= 0) widths.loc = locWidth;
+
+        var shrinkKeys = visible.filter(function (k) {
+            return k !== 'expand' && k !== 'loc';
+        });
+        var budget = Math.max(0, available - expandWidth - locWidth);
+        var shrinkSum = 0;
+        shrinkKeys.forEach(function (k) {
+            shrinkSum += widths[k] || 0;
+        });
+        if (shrinkSum > 0 && budget > 0) {
+            var scale = budget / shrinkSum;
+            shrinkKeys.forEach(function (k) {
+                var next = Math.floor((widths[k] || 0) * scale);
+                if (k === 'name') {
+                    next = Math.min(nameColumnMaxWidth(), Math.max(columnFitMinWidth(k), next));
+                } else {
+                    next = Math.max(columnFitMinWidth(k), next);
+                }
+                widths[k] = next;
+            });
+        }
+
+        sum = sumVisibleColumnWidths(widths, visible);
+        if (sum > available) {
+            var scale = available / sum;
+            visible.forEach(function (k) {
+                var next = Math.max(columnFitMinWidth(k), Math.floor((widths[k] || 0) * scale));
+                if (k === 'name') next = Math.min(nameColumnMaxWidth(), next);
+                if (k === 'type') next = Math.min(typeColumnFitWidth(), next);
+                widths[k] = next;
+            });
+        }
     }
 
     function isProtectedColumnKey(key) {
@@ -3173,6 +3723,10 @@
             col.style.width = '';
             col.style.minWidth = '';
             col.style.maxWidth = '';
+            col.classList.remove('sc-col-zero');
+        });
+        table.querySelectorAll('.sc-col-zero').forEach(function (el) {
+            el.classList.remove('sc-col-zero');
         });
         table.style.tableLayout = 'auto';
         table.style.width = 'max-content';
@@ -3196,6 +3750,9 @@
         }
         protectLocColumnWidth(widths);
         protectMfgColumnWidth(widths);
+        protectTypeColumnWidth(widths);
+        protectWikiStatColumnWidths(widths, visible);
+        protectNameColumnWidth(widths);
 
         table.style.tableLayout = prevTableLayout;
         table.style.width = prevWidth;
@@ -3227,6 +3784,25 @@
                 fixExpandedDetailRowLayout();
             });
         });
+    }
+
+    function columnFloorWidth(key) {
+        if (key === 'name') return nameColumnFloorWidth();
+        if (key === 'loc') return LOC_LIST_MIN_WIDTH;
+        if (key === 'expand') return getExpandColumnWidth();
+        if (key === 'type' && isTypeColumnVisible()) {
+            return typeColumnFitWidth();
+        }
+        if (key === 'class') return 92;
+        if (key === 'mfg') return 120;
+        if (key === 'mass') return 72;
+        if (key === 'volume') return 84;
+        if (key === 'price') return 96;
+        if (key === 'size') return 56;
+        if (key.indexOf('wiki_') === 0) {
+            return Math.min(measureWikiStatHeaderMinWidth(key), wikiStatColumnFitCap());
+        }
+        return 48;
     }
 
     function applyMeasuredColumnWidths(table, visible, widths, gap) {
@@ -3303,56 +3879,11 @@
                 }
                 gap = Math.round(gap * 100) / 100;
             } else {
-                gap = Math.max(0, (containerWidth - sumWidths) / gapCount);
-                gap = Math.round(gap * 100) / 100;
-
-                if (gap <= 0 && sumWidths > containerWidth && sumWidths > 0) {
-                    var expandWidth = visible.indexOf('expand') >= 0 ? getExpandColumnWidth() : 0;
-                    var shrinkableSum = 0;
-                    visible.forEach(function (key) {
-                        if (isProtectedColumnKey(key)) return;
-                        shrinkableSum += widths[key] || 0;
-                    });
-                    var shrinkBudget = Math.max(0, containerWidth - expandWidth - gapCount * gap);
-                    var locWidth = visible.indexOf('loc') >= 0 ? Math.max(widths.loc || 0, LOC_LIST_MIN_WIDTH) : 0;
-                    shrinkBudget = Math.max(0, shrinkBudget - locWidth);
-                    var scale = shrinkableSum > 0 ? shrinkBudget / shrinkableSum : 1;
-                    var scaledSum = locWidth;
-                    visible.forEach(function (key) {
-                        if (key === 'expand') {
-                            widths[key] = expandWidth;
-                            scaledSum += expandWidth;
-                            return;
-                        }
-                        if (key === 'loc') {
-                            widths[key] = locWidth;
-                            return;
-                        }
-                        var scaled = Math.floor((widths[key] || 0) * scale);
-                        widths[key] = scaled;
-                        scaledSum += scaled;
-                    });
-                    var drift = containerWidth - scaledSum - gapCount * gap;
-                    if (drift !== 0) {
-                        var adjustCandidates = visible.filter(function (k) {
-                            return !isProtectedColumnKey(k);
-                        });
-                        var adjustKey = adjustCandidates[adjustCandidates.length - 1] || visible[0];
-                        if (adjustKey === 'expand' || adjustKey === 'loc') {
-                            adjustKey = adjustCandidates[adjustCandidates.length - 2] || visible[0];
-                        }
-                        widths[adjustKey] = Math.max(0, (widths[adjustKey] || 0) + drift);
-                    }
-                }
-
-                protectLocColumnWidth(widths);
-                protectMfgColumnWidth(widths);
-
-                var finalSum = 0;
-                visible.forEach(function (key) {
-                    finalSum += widths[key] || 0;
-                });
-                gap = Math.max(0, (containerWidth - finalSum) / gapCount);
+                var gapFloor = DESKTOP_COL_GAP_MIN;
+                fitDesktopTableColumnsToShell(widths, visible, containerWidth, gapFloor);
+                var finalSum = sumVisibleColumnWidths(widths, visible);
+                gap = (containerWidth - finalSum) / gapCount;
+                if (gap < gapFloor) gap = gapFloor;
                 gap = Math.round(gap * 100) / 100;
             }
         }
@@ -3414,6 +3945,11 @@
     }
 
     function itemManufacturerLabel(item) {
+        if (isCatalogEnglish()) {
+            var enMfg = String((item && item.manufacturer) || '').trim();
+            if (isPlaceholderManufacturerText(enMfg)) return '—';
+            return enMfg || '—';
+        }
         if (typeof window.ussFormatManufacturerLabel === 'function') {
             return window.ussFormatManufacturerLabel(item);
         }
@@ -3609,6 +4145,12 @@
     function resolveItemDisplayNames(item) {
         var zh = String((item && item.name_zh) || '').trim();
         var en = String((item && item.name_en) || '').trim();
+        if (isCatalogEnglish()) {
+            if (isPlaceholderItemName(en)) {
+                return { primary: '—', subtitle: '' };
+            }
+            return { primary: en || '—', subtitle: '' };
+        }
         var slugOverride = DISPLAY_NAME_OVERRIDES_BY_SLUG[String((item && item.slug) || '').toLowerCase()];
         if (slugOverride) zh = slugOverride;
         if (isPlaceholderItemName(zh)) {
@@ -3633,7 +4175,13 @@
     }
 
     function isBrowsableItem(item) {
+        if (!item || item.id_item == null) return false;
         if (isGenericHardpointCatalogName(item && item.name_en, item && item.slug)) return false;
+        if (isCatalogEnglish()) {
+            var en = String(item.name_en || '').trim();
+            if (isPlaceholderItemName(en)) return false;
+            return true;
+        }
         return resolveItemDisplayNames(item).primary !== '—';
     }
 
@@ -4256,6 +4804,33 @@
             seen[val] = true;
             parts.push(val);
         }
+        if (isCatalogEnglish()) {
+            if (
+                loc.star_system_en ||
+                loc.planet_en ||
+                loc.city_en ||
+                loc.moon_en ||
+                loc.outpost_en ||
+                loc.space_station_en
+            ) {
+                push(loc.star_system_en);
+                push(loc.planet_en);
+                push(loc.city_en || loc.moon_en || loc.outpost_en || loc.space_station_en);
+            }
+            var termEn = loc.terminal_name || '';
+            if (termEn) {
+                termEn.split(/\s*[·•]\s*/).forEach(function (seg) {
+                    push(seg);
+                });
+            }
+            if (!parts.length) {
+                var labelEn = loc.location_label_en || loc.terminal_name || '';
+                labelEn.split(/\s*[·•]\s*/).forEach(function (seg) {
+                    push(seg);
+                });
+            }
+            return parts;
+        }
         if (loc.star_system_zh || loc.planet_zh || loc.city_zh || loc.moon_zh || loc.outpost_zh || loc.space_station_zh) {
             push(loc.star_system_zh);
             push(loc.planet_zh);
@@ -4294,6 +4869,27 @@
             seen[val] = true;
             parts.push(val);
         }
+        if (isCatalogEnglish()) {
+            if (
+                loc.star_system_en ||
+                loc.planet_en ||
+                loc.city_en ||
+                loc.moon_en ||
+                loc.outpost_en ||
+                loc.space_station_en
+            ) {
+                push(loc.star_system_en);
+                push(loc.planet_en);
+                push(loc.city_en || loc.moon_en || loc.outpost_en || loc.space_station_en);
+                return parts;
+            }
+            if (loc.location_label_en) {
+                splitLocSegments(loc.location_label_en).forEach(push);
+                return parts;
+            }
+            splitLocSegments(loc.terminal_name || '').forEach(push);
+            return parts;
+        }
         if (loc.star_system_zh || loc.planet_zh || loc.city_zh || loc.moon_zh || loc.outpost_zh || loc.space_station_zh) {
             push(loc.star_system_zh);
             push(loc.planet_zh);
@@ -4305,6 +4901,27 @@
     }
 
     function terminalBrandLabel(loc, places) {
+        if (isCatalogEnglish()) {
+            var name = String(loc.terminal_name || '').trim();
+            if (!name) return '';
+            var segs = splitLocSegments(name);
+            if (segs.length <= 1) {
+                segs = name
+                    .split(/\s+-\s+/)
+                    .map(function (s) {
+                        return s.trim();
+                    })
+                    .filter(Boolean);
+            }
+            var i;
+            for (i = segs.length - 1; i >= 0; i--) {
+                if (places.indexOf(segs[i]) < 0 && !shouldOmitLocSegment(segs[i])) return segs[i];
+            }
+            for (i = segs.length - 1; i >= 0; i--) {
+                if (places.indexOf(segs[i]) < 0) return segs[i];
+            }
+            return segs[segs.length - 1] || name;
+        }
         var brands = (typeof window !== 'undefined' && window.USS_TERMINAL_BRANDS) || {};
         var fromCode = loc.terminal_code ? String(brands[loc.terminal_code] || '').trim() : '';
         if (fromCode) return fromCode;
@@ -4338,7 +4955,8 @@
             parts.push(val);
         }
         places.forEach(push);
-        splitLocSegments(loc.terminal_name_zh || '').forEach(function (seg) {
+        var terminalSegSrc = isCatalogEnglish() ? loc.terminal_name : loc.terminal_name_zh;
+        splitLocSegments(terminalSegSrc || '').forEach(function (seg) {
             if (shouldOmitLocSegment(seg)) return;
             push(seg);
         });
@@ -4773,14 +5391,17 @@
 
         if (key === 'name') {
             var names = resolveItemDisplayNames(item);
-            var zhClass = item.loc_matched
-                ? 'sc-name-zh sc-name-zh--matched'
-                : names.primary === '—'
-                  ? 'sc-name-zh sc-name-zh--unknown'
-                  : 'sc-name-zh';
+            var catalogUs = isCatalogEnglish();
+            var zhClass = catalogUs
+                ? 'sc-name-primary sc-name-primary--en'
+                : item.loc_matched
+                  ? 'sc-name-zh sc-name-zh--matched'
+                  : names.primary === '—'
+                    ? 'sc-name-zh sc-name-zh--unknown'
+                    : 'sc-name-zh';
             var componentId = resolveComponentId(item);
             var link = document.createElement('a');
-            link.className = 'sc-name-link';
+            link.className = 'sc-name-link' + (catalogUs ? ' sc-name-link--us' : ' sc-name-link--cn');
             if (componentId) {
                 link.href = componentDetailUrl(componentId);
                 var stashListReturn = function () {
@@ -4868,16 +5489,16 @@
             }
         } else if (key === 'class') {
             td.classList.add('sc-class');
-            var classText = item.class_zh || item.class_short_zh || '—';
+            var classText = catalogClassDisplay(item);
             td.textContent = classText;
-            var classTone = classText.indexOf('隐身') >= 0 ? 'stealth'
-                : classText.indexOf('竞赛') >= 0 ? 'race'
-                : classText.indexOf('工业') >= 0 ? 'ind'
-                : classText.indexOf('军') >= 0 ? 'mil'
-                : classText.indexOf('民') >= 0 ? 'civ'
+            var classTone = classText.indexOf('隐身') >= 0 || /stealth/i.test(classText) ? 'stealth'
+                : classText.indexOf('竞赛') >= 0 || /racing/i.test(classText) ? 'race'
+                : classText.indexOf('工业') >= 0 || /industrial/i.test(classText) ? 'ind'
+                : classText.indexOf('军') >= 0 || /military/i.test(classText) ? 'mil'
+                : classText.indexOf('民') >= 0 || /civilian/i.test(classText) ? 'civ'
                 : '';
             if (classTone) td.classList.add('sc-class--' + classTone);
-            if (item.class_en && item.class_en !== td.textContent) td.title = item.class_en;
+            if (!isCatalogEnglish() && item.class_en && item.class_en !== td.textContent) td.title = item.class_en;
         } else if (key === 'grade') {
             td.classList.add('sc-grade');
             var gradeText = item.grade || item.grade_letter || '—';
@@ -4895,7 +5516,12 @@
             var mfgLines = splitMfgDisplayLines(mfgZh);
             td.innerHTML = renderMfgCellHtml(mfgZh);
             td.classList.toggle('sc-col-mfg--multiline', mfgLines.length > 1);
-            if (item.manufacturer && item.manufacturer !== mfgZh && !isPlaceholderManufacturerText(item.manufacturer)) {
+            if (
+                !isCatalogEnglish() &&
+                item.manufacturer &&
+                item.manufacturer !== mfgZh &&
+                !isPlaceholderManufacturerText(item.manufacturer)
+            ) {
                 td.title = item.manufacturer;
             }
         } else if (key === 'mass') {
@@ -4999,6 +5625,11 @@
 
     function purchaseLocationSortKey(loc) {
         if (!loc) return '';
+        if (isCatalogEnglish()) {
+            if (loc.star_system_en) return String(loc.star_system_en).trim();
+            var labelEn = String(loc.location_label_en || '').split(/\s*[·•]\s*/)[0];
+            return String(labelEn || '').trim();
+        }
         if (loc.star_system_zh) return String(loc.star_system_zh).trim();
         var label = String(loc.location_label_zh || '').split(/\s*[·•]\s*/)[0];
         return String(label || '').trim();
@@ -5006,11 +5637,14 @@
 
     function sortPurchaseLocations(locs) {
         return (locs || []).slice().sort(function (a, b) {
-            var system = purchaseLocationSortKey(a).localeCompare(purchaseLocationSortKey(b), 'zh-CN');
+            var locale = isCatalogEnglish() ? 'en' : 'zh-CN';
+            var system = purchaseLocationSortKey(a).localeCompare(purchaseLocationSortKey(b), locale);
             if (system) return system;
-            var fields = ['planet_zh', 'city_zh', 'moon_zh', 'outpost_zh', 'space_station_zh', 'terminal_name_zh'];
+            var fields = isCatalogEnglish()
+                ? ['planet_en', 'city_en', 'moon_en', 'outpost_en', 'space_station_en', 'terminal_name']
+                : ['planet_zh', 'city_zh', 'moon_zh', 'outpost_zh', 'space_station_zh', 'terminal_name_zh'];
             for (var i = 0; i < fields.length; i++) {
-                var diff = String((a && a[fields[i]]) || '').localeCompare(String((b && b[fields[i]]) || ''), 'zh-CN');
+                var diff = String((a && a[fields[i]]) || '').localeCompare(String((b && b[fields[i]]) || ''), locale);
                 if (diff) return diff;
             }
             return 0;
@@ -5020,10 +5654,18 @@
     function renderAcquireLocationsHtml(locs) {
         locs = sortPurchaseLocations(locs);
         if (!locs.length) {
-            return '<p class="sc-acquire-empty">暂无购买地点数据</p>';
+            return (
+                '<p class="sc-acquire-empty">' +
+                escapeHtml(isCatalogEnglish() ? 'No purchase locations' : '暂无购买地点数据') +
+                '</p>'
+            );
         }
         var html =
-            '<table class="sc-loc-table sc-acquire-loc-table"><thead><tr><th class="sc-loc-th-location">地点</th><th class="sc-loc-th-price">买入价</th></tr></thead><tbody>';
+            '<table class="sc-loc-table sc-acquire-loc-table"><thead><tr><th class="sc-loc-th-location">' +
+            escapeHtml(resolveColumnLabel('loc')) +
+            '</th><th class="sc-loc-th-price">' +
+            escapeHtml(resolveColumnLabel('price')) +
+            '</th></tr></thead><tbody>';
         locs.forEach(function (loc) {
             html +=
                 '<tr><td class="sc-loc-cell">' +
@@ -5324,7 +5966,7 @@
         }
         var label = document.createElement('p');
         label.className = 'sc-search-suggest-label';
-        label.textContent = '匹配结果';
+        label.textContent = catalogSearchChromeStrings().suggestLabel;
         els.suggest.appendChild(label);
         state.suggestItems.forEach(function (item) {
             var btn = document.createElement('button');
@@ -5338,7 +5980,8 @@
             name.textContent = displayItemName(item);
             var type = document.createElement('span');
             type.className = 'sc-search-suggest-type';
-            type.textContent = item.type_label_zh || typeLabel(item.type);
+            type.textContent =
+                (isCatalogEnglish() ? item.type_label_en || typeLabel(item.type) : item.type_label_zh || typeLabel(item.type));
             btn.appendChild(name);
             btn.appendChild(type);
             btn.addEventListener('mousedown', function (e) {
@@ -5836,6 +6479,8 @@
         bindSortHeaders();
         bindCatalogViewToggle();
         state.view = readStoredCatalogView();
+        state.uiLang = readStoredCatalogUiLang();
+        applyCatalogUiLang();
         state.pinnedIds = readStoredPinnedIds();
         applyCatalogView();
         syncBodyMode();

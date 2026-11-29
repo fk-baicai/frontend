@@ -159,6 +159,8 @@ set('Energy (Plasma)', '能量（电浆）');
 set('Plasma', '电浆');
 set('Electron', '电子');
 set('Laser', '激光');
+// item_Descsasu_pistol_toy_01_shared: Class: Foam Dart / 分类：泡棉软胶弹
+set('Foam Dart', '泡棉软胶弹');
 set('FPS.Weapon.Small', '小型武器');
 set('FPS.Weapon.Medium', '中型武器');
 set('FPS.Weapon.Large', '大型武器');

@@ -56,8 +56,114 @@
         });
     }
 
+    function humanizeWikiFieldKey(key) {
+        return String(key || '')
+            .replace(/_formatted$/i, '')
+            .replace(/_/g, ' ');
+    }
+
+    var DETAIL_SECTION_TITLE_EN = {
+        占用电力段: 'power usage',
+        护盾性能: 'shield performance',
+        散热性能: 'cooling performance',
+        电力段: 'power segment',
+        跳跃调校: 'jump tuning',
+        探测性能: 'detection performance',
+        灵敏度: 'sensitivity',
+        地面载具灵敏度: 'ground vehicle sensitivity',
+        穿透: 'piercing',
+        瞄准辅助: 'aim assist',
+        跃迁与燃料: 'quantum travel and fuel',
+        标准跃迁: 'standard jump',
+        样条跃迁: 'spline jump',
+        热能消耗: 'thermal energy draw',
+        武器性能: 'weapon performance',
+        伤害分项: 'damage breakdown',
+        伤害: 'damage',
+        散布: 'spread',
+        热量: 'heat',
+        炮台参数: 'turret',
+        俯仰轴: 'pitch axis',
+        偏航轴: 'yaw axis',
+        导弹性能: 'missile',
+        飞行: 'flight',
+        目标锁定: 'target lock',
+        爆炸参数: 'explosion',
+        时序延迟: 'timing delays',
+        挂架参数: 'rack',
+        采矿性能: 'mining',
+        激光功率: 'laser power',
+        属性修正: 'modifiers',
+        模组参数: 'module',
+        器具参数: 'gadget',
+        武器参数: 'weapon',
+        伤害统计: 'damage stats',
+        弹药: 'ammunition',
+        开火模式: 'fire modes',
+        投掷物参数: 'grenade',
+        工具参数: 'utility',
+        'EMP 性能': 'EMP',
+        耐久与维修: 'durability and repair',
+        近战参数: 'melee',
+        攻击模式: 'attack modes',
+        防护: 'protection',
+        环境耐受: 'environmental tolerance',
+        辐射防护: 'radiation protection',
+        储物参数: 'storage',
+        弹匣参数: 'magazine',
+        弹药伤害: 'ammunition damage',
+        瞄具参数: 'iron sight',
+        枪口参数: 'barrel',
+        下挂参数: 'underbarrel',
+        配件修正: 'attachment modifiers',
+        发射器导弹: 'launcher missile',
+        打捞性能: 'salvage',
+        燃料流速: 'fuel flow rate',
+        技术参数: 'technical data',
+    };
+
+    function detailSectionDisplayTitle(title) {
+        if (!isCatalogUiEnglish()) return title;
+        if (title && DETAIL_SECTION_TITLE_EN[title]) return DETAIL_SECTION_TITLE_EN[title];
+        return humanizeWikiFieldKey(title) || title;
+    }
+
+    var WIKI_NESTED_FIELD_LABELS_EN = {
+        'damage.max': 'magazine damage max',
+        'laser_power.min': 'min',
+        'laser_power.max': 'max',
+    };
+
+    function appendWikiFieldUnitEn(key, display, nestedKey) {
+        if (display == null || display === '') return display;
+        if (display === 'Unlimited' || display === '无限') return isCatalogUiEnglish() ? 'Unlimited' : display;
+        if (nestedKey === 'damage' && key === 'max') return display;
+        if (nestedKey === 'laser_power' && (key === 'min' || key === 'max')) return display;
+        if (!Object.prototype.hasOwnProperty.call(WIKI_FIELD_UNITS, key)) return display;
+        var unit = WIKI_FIELD_UNITS[key];
+        if (!unit) return display;
+        var enUnit = unit
+            .replace(/发/g, '')
+            .replace(/枚/g, '')
+            .replace(/个/g, '')
+            .replace(/米/g, ' m')
+            .replace(/秒/g, ' s')
+            .replace(/分/g, ' min');
+        return display + enUnit;
+    }
+
     function formatWikiScalar(v) {
         if (v == null || v === '') return null;
+        if (isCatalogUiEnglish()) {
+            if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+            if (typeof v === 'number' && Number.isFinite(v)) {
+                return formatWikiAuthenticNumber(v);
+            }
+            var us = String(v).trim();
+            if (!us) return null;
+            if (/^<= PLACEHOLDER =>$/i.test(us)) return null;
+            return us;
+        }
         if (typeof v === 'boolean') return v ? '是' : '否';
         if (typeof v === 'number' && Number.isFinite(v)) {
             return formatWikiAuthenticNumber(v);
@@ -256,6 +362,24 @@
 
     function formatWikiFieldDisplay(key, val, nestedKey, itemType) {
         if (val == null || val === '') return null;
+        if (isCatalogUiEnglish()) {
+            if (typeof val === 'number' && val < 0 && isUnlimitedRangeKey(key)) {
+                return 'Unlimited';
+            }
+            if (WIKI_BOOLEAN_NUM_KEYS[key] && (val === 0 || val === 1)) {
+                return val === 1 ? 'Yes' : 'No';
+            }
+            if (/_change$/i.test(String(key)) && typeof val === 'number' && Number.isFinite(val)) {
+                if (val === 0) return null;
+                return formatFixedDecimal2(Math.abs(val) * 100) + '%';
+            }
+            if (key === 'gforce_resistance' && typeof val === 'number' && Number.isFinite(val)) {
+                return formatGforceSignedDisplay(val);
+            }
+            var displayUs = formatWikiScalar(val);
+            if (displayUs == null) return null;
+            return appendWikiFieldUnitEn(key, displayUs, nestedKey);
+        }
         if (typeof val === 'number' && val < 0 && isUnlimitedRangeKey(key)) {
             return '无限';
         }
@@ -753,6 +877,13 @@
     }
 
     function wikiFieldLabel(key, itemType, nestedKey) {
+        if (isCatalogUiEnglish()) {
+            if (nestedKey) {
+                var nestedEn = WIKI_NESTED_FIELD_LABELS_EN[nestedKey + '.' + key];
+                if (nestedEn) return nestedEn;
+            }
+            return humanizeWikiFieldKey(key);
+        }
         if (nestedKey) {
             var nestedLabel = WIKI_NESTED_FIELD_LABELS[nestedKey + '.' + key];
             if (nestedLabel) return nestedLabel;
@@ -796,6 +927,16 @@
         BladeSlash: '挥砍',
         BladeStab: '刺击',
     };
+
+    function meleeAttackCategoryDisplayLabel(cat) {
+        var key = String(cat || '').trim();
+        if (!isCatalogUiEnglish()) {
+            return MELEE_ATTACK_CATEGORY_LABEL[key] || formatWikiScalar(key) || key || '攻击';
+        }
+        if (key === 'BladeSlash') return 'Blade slash';
+        if (key === 'BladeStab') return 'Blade stab';
+        return humanizeWikiFieldKey(key) || key || 'attack';
+    }
 
     var TYPE_WIKI_BLOCK_KEY = {
         cooling: 'cooler',
@@ -1104,6 +1245,9 @@
     function getResourcePowerSegments(item) {
         var net = item && item.wiki_fields && item.wiki_fields.resource_network;
         if (!net) return null;
+        var u = net.usage && net.usage.power;
+        var usageMax = u ? Number(u.max != null ? u.max : u.maximum) : NaN;
+        if (Number.isFinite(usageMax) && usageMax > 0) return usageMax;
         var states = Array.isArray(net.states) ? net.states : [];
         var conversionRate = null;
         var highStart = null;
@@ -1126,11 +1270,9 @@
                 if (Number(pr.modifier) === 1 || ri === ranges.length - 1) highStart = start;
             }
         }
-        if (conversionRate != null) return conversionRate;
         if (highStart != null) return highStart;
-        var u = net.usage && net.usage.power;
-        var max = u ? Number(u.max != null ? u.max : u.maximum) : NaN;
-        return Number.isFinite(max) ? max : null;
+        if (conversionRate != null) return conversionRate;
+        return null;
     }
 
     function formatResourcePowerUsageDisplay(item) {
@@ -1140,7 +1282,7 @@
     function rowsFromPowerUsage(item) {
         var text = formatResourcePowerUsageDisplay(item);
         if (!text) return [];
-        return [{ label: '满功率', value: text }];
+        return [{ label: isCatalogUiEnglish() ? 'max power' : '满功率', value: text }];
     }
 
     var POWER_USAGE_COLUMN = {
@@ -1817,6 +1959,7 @@
         var raw = String((entry && (entry.name || entry.type)) || '')
             .trim()
             .toLowerCase();
+        if (isCatalogUiEnglish()) return raw || 'damage';
         return PERSONAL_WEAPON_DAMAGE_LABELS[raw] || wikiFieldLabel(raw) || '伤害';
     }
 
@@ -1824,7 +1967,7 @@
     function listPersonalWeaponShotDamageChips(w) {
         var n = personalWeaponShotDamageNumber(w);
         if (n == null || !Number.isFinite(n)) return [];
-        return [{ label: '单发伤害', value: formatWikiScalar(n) }];
+        return [{ label: isCatalogUiEnglish() ? 'damage per shot' : '单发伤害', value: formatWikiScalar(n) }];
     }
 
     function chipsFromWikiDamageMap(map) {
@@ -1839,7 +1982,8 @@
             seen[key] = true;
             var typeLabel =
                 PERSONAL_WEAPON_DAMAGE_LABELS[String(key).toLowerCase()] || wikiFieldLabel(key) || '伤害';
-            chips.push({ label: typeLabel + '伤害', value: formatWikiScalar(n) });
+            var chipLabel = isCatalogUiEnglish() ? typeLabel : typeLabel + '伤害';
+            chips.push({ label: chipLabel, value: formatWikiScalar(n) });
         }
         order.forEach(pushKey);
         Object.keys(map).forEach(pushKey);
@@ -1853,14 +1997,14 @@
         if (parts.length) {
             return parts.map(function (entry) {
                 return {
-                    label: personalWeaponDamageTypeLabel(entry) + '伤害',
+                    label: personalWeaponDamageTypeLabel(entry),
                     value: formatWikiScalar(entry.damage),
                 };
             });
         }
         var n = personalWeaponShotDamageNumber(w);
         if (n == null || !Number.isFinite(n) || n === 0) return [];
-        return [{ label: '单发伤害', value: formatWikiScalar(n) }];
+        return [{ label: isCatalogUiEnglish() ? 'damage per shot' : '单发伤害', value: formatWikiScalar(n) }];
     }
 
     function formatPersonalWeaponShotDamage(w) {
@@ -2067,6 +2211,12 @@
     }
 
     function formatArmorClassLabel(item) {
+        if (isCatalogUiEnglish()) {
+            var enClass = String((item && item.class_en) || '').trim();
+            if (enClass) return enClass;
+            var rawEn = getArmorSubcategoryRaw(item);
+            return rawEn || null;
+        }
         var raw = getArmorSubcategoryRaw(item);
         if (!raw) {
             var cls = String((item && (item.class_short_zh || item.class_zh)) || '').trim();
@@ -2082,6 +2232,10 @@
     function formatArmorSlotLabel(item) {
         var armor = item && item.wiki_fields && item.wiki_fields.suit_armor;
         var slot = String((armor && (armor.slot || armor.garment_type || armor.armor_type)) || '').trim();
+        if (isCatalogUiEnglish()) {
+            if (slot) return slot;
+            return item && item.type ? String(item.type).replace(/^armor_/, '') : null;
+        }
         if (slot) {
             if (ARMOR_SLOT_ZH[slot]) return ARMOR_SLOT_ZH[slot];
             var localized = formatWikiScalar(slot);
@@ -2369,13 +2523,19 @@
         melee.attack_modes.forEach(function (mode) {
             if (!mode) return;
             var cat = String(mode.category || '').trim();
-            var catLabel = MELEE_ATTACK_CATEGORY_LABEL[cat] || formatWikiScalar(cat) || cat || '攻击';
+            var catLabel = meleeAttackCategoryDisplayLabel(cat);
             var damage = getMeleeModeDamage(mode);
             if (damage != null && damage !== '') {
-                rows.push({ label: catLabel + '伤害', value: formatWikiScalar(damage) });
+                rows.push({
+                    label: catLabel + (isCatalogUiEnglish() ? ' damage' : '伤害'),
+                    value: formatWikiScalar(damage),
+                });
             }
             if (mode.attack_impulse != null && mode.attack_impulse !== '') {
-                rows.push({ label: catLabel + '冲量', value: formatWikiScalar(mode.attack_impulse) });
+                rows.push({
+                    label: catLabel + (isCatalogUiEnglish() ? ' impulse' : '冲量'),
+                    value: formatWikiScalar(mode.attack_impulse),
+                });
             }
             if (mode.damages && typeof mode.damages === 'object') {
                 Object.keys(mode.damages).forEach(function (key) {
@@ -2704,30 +2864,191 @@
     ];
 
     var MINING_MODIFIER_META = {
-        laser_instability: { label: '不稳定性', beneficialWhen: 'negative' },
-        optimal_charge_window_size: { label: '最佳窗口', beneficialWhen: 'positive' },
-        resistance: { label: '抗性', beneficialWhen: 'negative' },
-        optimal_charge_rate: { label: '充能速率', beneficialWhen: 'positive' },
-        cluster_factor: { label: '富集系数', beneficialWhen: 'positive' },
-        inert_materials: { label: '惰性材料过滤', beneficialWhen: 'negative', displayInvert: true },
-        all_charge_rates: { label: '全部充能速率', beneficialWhen: 'positive' },
-        overcharge_rate: { label: '过载速率', beneficialWhen: 'positive' },
-        shatter_damage: { label: '碎裂伤害', beneficialWhen: 'positive' },
+        laser_instability: { label: '不稳定性', labelEn: 'Instability', beneficialWhen: 'negative' },
+        optimal_charge_window_size: { label: '最佳窗口', labelEn: 'Optimal window', beneficialWhen: 'positive' },
+        resistance: { label: '抗性', labelEn: 'Resistance', beneficialWhen: 'negative' },
+        optimal_charge_rate: { label: '充能速率', labelEn: 'Charge rate', beneficialWhen: 'positive' },
+        cluster_factor: { label: '富集系数', labelEn: 'Cluster factor', beneficialWhen: 'positive' },
+        inert_materials: { label: '惰性材料过滤', labelEn: 'Inert filtering', beneficialWhen: 'negative', displayInvert: true },
+        all_charge_rates: { label: '全部充能速率', labelEn: 'All charge rates', beneficialWhen: 'positive' },
+        overcharge_rate: { label: '过载速率', labelEn: 'Overcharge rate', beneficialWhen: 'positive' },
+        shatter_damage: { label: '碎裂伤害', labelEn: 'Shatter damage', beneficialWhen: 'positive' },
     };
+
+    function isCatalogUiEnglish() {
+        return typeof global !== 'undefined' && global.USS_CATALOG_UI_LANG === 'us';
+    }
+
+    var WIKI_TABLE_COLUMN_LABEL_EN = {
+        激光类型: 'Laser type',
+        最佳距离: 'Optimal range',
+        最大距离: 'Max range',
+        距离: 'Range',
+        开采吞吐: 'Extraction throughput',
+        模组槽: 'Module slots',
+        功率传输: 'Power transfer',
+        不稳定性: 'Instability',
+        最佳窗口: 'Optimal window',
+        抗性: 'Resistance',
+        充能速率: 'Charge rate',
+        惰性过滤: 'Inert filtering',
+        持续时间: 'Duration',
+        采矿激光功率: 'Mining laser power',
+        导弹数: 'Missile count',
+        导弹尺寸: 'Missile size',
+    };
+
+    function getWikiColumnDisplayLabel(col, key) {
+        if (!col) {
+            key = key || '';
+            return key.replace(/^wiki_/, '').replace(/_/g, ' ');
+        }
+        if (!isCatalogUiEnglish()) return col.label || col.key || key || '';
+        if (col.label_en) return col.label_en;
+        if (col.label && WIKI_TABLE_COLUMN_LABEL_EN[col.label]) return WIKI_TABLE_COLUMN_LABEL_EN[col.label];
+        var k = col.key || key || '';
+        return k.replace(/^wiki_[a-z]+_/, '').replace(/_/g, ' ') || col.label || k;
+    }
+
+    function miningModifierDisplayLabel(key, meta) {
+        var m = meta || MINING_MODIFIER_META[key] || {};
+        if (isCatalogUiEnglish()) return m.labelEn || m.label || wikiFieldLabel(key);
+        return m.label || wikiFieldLabel(key);
+    }
 
     function getModuleModifierMap(item) {
         var m = item && item.wiki_fields && item.wiki_fields.mining_modifier;
         return m && m.modifier_map;
     }
 
+    var MINING_LOC_MODIFIER_SIGNALS = {
+        optimal_charge_window_size: function (desc) {
+            return /充能绿区范围|最佳充能窗口大小|最佳充能窗口(?!充)/.test(desc);
+        },
+        optimal_charge_rate: function (desc) {
+            return /充能绿区充能速率|最佳充能窗口充能速率|绿区充能速率/.test(desc);
+        },
+        all_charge_rates: function (desc) {
+            return /总充能速率/.test(desc);
+        },
+        resistance: function (desc) {
+            return /开采抗性/.test(desc);
+        },
+        laser_instability: function (desc) {
+            return /激光不稳定性|(?:^|\n)不稳定性：/.test(desc);
+        },
+        inert_materials: function (desc) {
+            return /惰性物质/.test(desc);
+        },
+        overcharge_rate: function (desc) {
+            return /过载速率/.test(desc);
+        },
+        shatter_damage: function (desc) {
+            return /爆裂伤害/.test(desc);
+        },
+    };
+
+    function normalizeMiningLaserClient(ml) {
+        if (!ml) return ml;
+        var lp = ml.laser_power;
+        var minP = lp && (lp.min != null ? lp.min : lp.minimum);
+        var maxP = lp && (lp.max != null ? lp.max : lp.maximum);
+        var pt = Number(ml.power_transfer);
+        if (Number.isFinite(pt) && pt > 5 && maxP > 0 && Math.abs(pt - maxP) < 0.001 && minP != null) {
+            ml.power_transfer = Math.round((Number(minP) / Number(maxP)) * 1000) / 1000;
+        }
+        var thr = Number(ml.extraction_throughput);
+        var extLp = Number(ml.extraction_laser_power);
+        var maxPNum = maxP != null ? Number(maxP) : NaN;
+        if (
+            Number.isFinite(thr) &&
+            (thr > 50 ||
+                (Number.isFinite(extLp) && Math.abs(thr - extLp) < 0.001) ||
+                (Number.isFinite(maxPNum) && maxPNum > 100 && thr >= maxPNum * 0.35))
+        ) {
+            delete ml.extraction_throughput;
+        }
+        var opt = Number(ml.optimal_range);
+        var maxR = Number(ml.maximum_range);
+        if (Number.isFinite(opt) && Number.isFinite(maxR) && maxR < opt * 1.5) {
+            ml.maximum_range = opt * 3;
+        }
+        return ml;
+    }
+
+    var MODULE_POWER_ROW_SOURCE = {
+        POWER_MODIFIER: 'mining_modifier.power_modifier',
+        EXTRACTION_LASER_POWER_DESC: 'description.Extraction Laser Power',
+    };
+
+    function modulePowerRowBySource(item, source) {
+        var rows = moduleDescribedPowerRows(item);
+        for (var i = 0; i < rows.length; i++) {
+            if (rows[i] && rows[i].source === source) return rows[i];
+        }
+        return null;
+    }
+
+    function applyMiningLaserFromOfficialDesc(ml, desc) {
+        if (!ml || !desc) return ml;
+        var text = String(desc);
+        var powerM = text.match(/采矿激光功率[：:]\s*([\d,.]+)\s*[-–—~]\s*([\d,.]+)/);
+        if (powerM) {
+            var min = Number(String(powerM[1]).replace(/,/g, ''));
+            var max = Number(String(powerM[2]).replace(/,/g, ''));
+            if (Number.isFinite(min) && Number.isFinite(max)) {
+                ml.laser_power = { min: min, max: max, minimum: min, maximum: max };
+            }
+        }
+        var optM = text.match(/最佳距离[：:]\s*([\d,.]+)\s*米/);
+        var maxM = text.match(/最大距离[：:]\s*([\d,.]+)\s*米/);
+        if (optM) ml.optimal_range = Number(String(optM[1]).replace(/,/g, ''));
+        if (maxM) ml.maximum_range = Number(String(maxM[1]).replace(/,/g, ''));
+        var mm = ml.modifier_map;
+        if (mm) {
+            Object.keys(mm).forEach(function (key) {
+                var probe = MINING_LOC_MODIFIER_SIGNALS[key];
+                if (probe && !probe(text)) delete mm[key];
+            });
+        }
+        return ml;
+    }
+
+    function getMiningLaserBlock(item) {
+        var src = item && item.wiki_fields && item.wiki_fields.mining_laser;
+        if (!src) return null;
+        if (item.__miningLaserDisplay) return item.__miningLaserDisplay;
+        var ml = JSON.parse(JSON.stringify(src));
+        if (ml.modifier_map) ml.modifier_map = Object.assign({}, ml.modifier_map);
+        var desc = item.mining_official_desc || '';
+        applyMiningLaserFromOfficialDesc(ml, desc);
+        if (ml.modifier_map && ml.optimal_range != null && ml.modifier_map.optimal_charge_window_size != null) {
+            if (
+                Math.abs(Number(ml.modifier_map.optimal_charge_window_size) - Number(ml.optimal_range)) < 0.001
+            ) {
+                delete ml.modifier_map.optimal_charge_window_size;
+            }
+        }
+        if (ml.modifier_map && ml.modifier_map.optimal_charge_rate != null && ml.modifier_map.all_charge_rates != null) {
+            var descText = desc || '';
+            if (!MINING_LOC_MODIFIER_SIGNALS.all_charge_rates(descText)) {
+                delete ml.modifier_map.all_charge_rates;
+            }
+        }
+        normalizeMiningLaserClient(ml);
+        item.__miningLaserDisplay = ml;
+        return ml;
+    }
+
     function getMiningLaserModifierMap(item) {
-        var m = item && item.wiki_fields && item.wiki_fields.mining_laser;
+        var m = getMiningLaserBlock(item);
         return m && m.modifier_map;
     }
 
     function formatMiningModifierPercent(key, val) {
         if (val == null || val === '' || !Number.isFinite(Number(val))) return null;
         var meta = MINING_MODIFIER_META[key] || { label: wikiFieldLabel(key) };
+        var displayLabel = miningModifierDisplayLabel(key, meta);
         var num = Number(val);
         var displayNum = meta.displayInvert ? Math.abs(num) : num;
         if (displayNum === 0) return null;
@@ -2743,7 +3064,7 @@
                   ? num > 0
                   : num === 0;
         var tone = num === 0 ? 'neutral' : isGood ? 'good' : 'bad';
-        return { label: meta.label || wikiFieldLabel(key), text: text, tone: tone, raw: num };
+        return { label: displayLabel, text: text, tone: tone, raw: num };
     }
 
     function modifierCellFromMap(map, key) {
@@ -2764,16 +3085,29 @@
         if (power != null && power !== '' && Number(power) !== 0) {
             var pct = Number(power) * 100;
             var text = (pct > 0 ? '+' : '') + formatFixedDecimal2(pct) + '%';
-            rows.push({ label: '采矿激光功率', value: text, text: text, tone: pct > 0 ? 'good' : 'bad' });
+            rows.push({
+                source: MODULE_POWER_ROW_SOURCE.POWER_MODIFIER,
+                label: isCatalogUiEnglish() ? 'mining laser power' : '采矿激光功率',
+                value: text,
+                text: text,
+                tone: pct > 0 ? 'good' : pct < 0 ? 'bad' : 'neutral',
+            });
         }
         var desc = (item && item.wiki_fields && item.wiki_fields.description_data) || [];
         desc.forEach(function (row) {
-            if (!row || row.name !== 'Extraction Laser Power') return;
+            if (!row || !row.name) return;
+            if (row.name !== 'Extraction Laser Power') return;
             var absolute = parseFloat(row.value);
             if (!Number.isFinite(absolute) || absolute === 100) return;
             var delta = absolute - 100;
             var shown = (delta > 0 ? '+' : '') + formatFixedDecimal2(delta) + '%';
-            rows.push({ label: '开采激光功率', value: shown, text: shown, tone: delta > 0 ? 'good' : 'bad' });
+            rows.push({
+                source: MODULE_POWER_ROW_SOURCE.EXTRACTION_LASER_POWER_DESC,
+                label: isCatalogUiEnglish() ? String(row.name) : '开采激光功率',
+                value: shown,
+                text: shown,
+                tone: delta > 0 ? 'good' : 'bad',
+            });
         });
         return rows;
     }
@@ -2782,11 +3116,25 @@
         return modifierCellFromMap(getModuleModifierMap(item), key);
     }
 
-    function chargeRateModifierCell(map) {
+    function chargeRateModifierCell(map, opts) {
         if (!map) return null;
-        var key = map.all_charge_rates != null && map.all_charge_rates !== '' && Number(map.all_charge_rates) !== 0
-            ? 'all_charge_rates'
-            : 'optimal_charge_rate';
+        var preferOptimal = !(opts && opts.preferAllChargeRates);
+        var opt = map.optimal_charge_rate;
+        var all = map.all_charge_rates;
+        var key;
+        if (
+            preferOptimal &&
+            opt != null &&
+            opt !== '' &&
+            Number.isFinite(Number(opt)) &&
+            Number(opt) !== 0
+        ) {
+            key = 'optimal_charge_rate';
+        } else if (all != null && all !== '' && Number(all) !== 0) {
+            key = 'all_charge_rates';
+        } else {
+            key = 'optimal_charge_rate';
+        }
         return modifierCellFromMap(map, key);
     }
 
@@ -3406,75 +3754,63 @@
                 key: 'wiki_ml_type',
                 label: '激光类型',
                 get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
+                    var m = getMiningLaserBlock(item);
                     return m && m.type ? formatWikiScalar(m.type) : null;
                 },
             },
             {
-                key: 'wiki_m_range',
-                label: '最佳距离',
+                key: 'wiki_ml_range',
+                label: '距离',
+                label_en: 'Range',
                 get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    return m && m.optimal_range != null ? formatWikiScalar(m.optimal_range) + ' m' : null;
+                    var m = getMiningLaserBlock(item);
+                    if (!m) return null;
+                    var opt =
+                        m.optimal_range != null && m.optimal_range !== ''
+                            ? formatWikiScalar(m.optimal_range) + ' m'
+                            : null;
+                    var max =
+                        m.maximum_range != null && m.maximum_range !== ''
+                            ? formatWikiScalar(m.maximum_range) + ' m'
+                            : null;
+                    if (opt && max) return opt + ' ~ ' + max;
+                    return opt || max || null;
                 },
-            },
-            {
-                key: 'wiki_ml_maxrange',
-                label: '最大距离',
-                get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    return m && m.maximum_range != null ? formatWikiScalar(m.maximum_range) + ' m' : null;
+                sortGet: function (item) {
+                    var m = getMiningLaserBlock(item);
+                    var n = m && Number(m.optimal_range);
+                    return Number.isFinite(n) ? n : null;
                 },
             },
             {
                 key: 'wiki_m_throughput',
                 label: '开采吞吐',
                 get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    return m && m.extraction_throughput != null
-                        ? formatWikiScalar(m.extraction_throughput) + ' SCU/s'
-                        : null;
+                    var m = getMiningLaserBlock(item);
+                    var thr = m && m.extraction_throughput != null ? Number(m.extraction_throughput) : NaN;
+                    if (!Number.isFinite(thr) || thr > 50) return null;
+                    return formatWikiScalar(thr) + ' SCU/s';
                 },
             },
             {
                 key: 'wiki_m_slots',
                 label: '模组槽',
                 get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
+                    var m = getMiningLaserBlock(item);
                     return m && m.module_slots != null ? formatWikiScalar(m.module_slots) : null;
-                },
-            },
-            {
-                key: 'wiki_ml_power',
-                label: '功率',
-                get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    var lp = m && m.laser_power;
-                    if (!lp) return null;
-                    var min = lp.min != null ? lp.min : lp.minimum;
-                    var max = lp.max != null ? lp.max : lp.maximum;
-                    if (min == null && max == null) return null;
-                    if (min != null && max != null && Number(min) !== Number(max)) {
-                        return formatWikiScalar(min) + ' – ' + formatWikiScalar(max);
-                    }
-                    return formatWikiScalar(max != null ? max : min);
-                },
-                sortGet: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    var lp = m && m.laser_power;
-                    if (!lp) return null;
-                    var max = lp.max != null ? lp.max : lp.maximum;
-                    var n = Number(max);
-                    return Number.isFinite(n) ? n : null;
                 },
             },
             {
                 key: 'wiki_ml_power_transfer',
                 label: '功率传输',
                 get: function (item) {
-                    var m = item.wiki_fields && item.wiki_fields.mining_laser;
-                    if (!m || m.power_transfer == null || Number(m.power_transfer) === 0) return null;
-                    return formatWikiFieldDisplay('power_transfer', m.power_transfer);
+                    var m = getMiningLaserBlock(item);
+                    var pt = m && m.power_transfer != null ? Number(m.power_transfer) : NaN;
+                    if (!Number.isFinite(pt) || pt === 0 || pt > 5) return null;
+                    if (pt > 0 && pt <= 1) {
+                        return formatFixedDecimal2(pt * 100) + '%';
+                    }
+                    return formatWikiFieldDisplay('power_transfer', pt);
                 },
             },
             {
@@ -3502,7 +3838,7 @@
                 key: 'wiki_ml_charge',
                 label: '充能速率',
                 get: function (item) {
-                    return chargeRateModifierCell(getMiningLaserModifierMap(item));
+                    return chargeRateModifierCell(getMiningLaserModifierMap(item), { preferOptimal: true });
                 },
             },
             {
@@ -3527,8 +3863,7 @@
                 key: 'wiki_sm_laser_power',
                 label: '采矿激光功率',
                 get: function (item) {
-                    var rows = moduleDescribedPowerRows(item);
-                    var hit = rows.filter(function (row) { return row.label === '采矿激光功率'; })[0];
+                    var hit = modulePowerRowBySource(item, MODULE_POWER_ROW_SOURCE.POWER_MODIFIER);
                     return hit ? { text: hit.text, tone: hit.tone } : null;
                 },
             },
@@ -3536,8 +3871,7 @@
                 key: 'wiki_sm_extract_power',
                 label: '开采激光功率',
                 get: function (item) {
-                    var rows = moduleDescribedPowerRows(item);
-                    var hit = rows.filter(function (row) { return row.label === '开采激光功率'; })[0];
+                    var hit = modulePowerRowBySource(item, MODULE_POWER_ROW_SOURCE.EXTRACTION_LASER_POWER_DESC);
                     return hit ? { text: hit.text, tone: hit.tone } : null;
                 },
             },
@@ -4139,7 +4473,7 @@
             if (!flat.length) return [];
             return [
                 {
-                    title: '技术参数',
+                    title: detailSectionDisplayTitle('技术参数'),
                     rows: flat.map(function (r) {
                         var label = r.label;
                         var parts = label.split(' · ');
@@ -4204,37 +4538,45 @@
             if (def.title === '武器性能' && item.type === 'ship_weapon' && block && block.ammunition) {
                 var ammoSpeed = block.ammunition.speed;
                 if (ammoSpeed != null && ammoSpeed !== '' && Number(ammoSpeed) !== 0) {
-                    var speedRow = { label: '弹速', value: formatWikiScalar(ammoSpeed) + ' m/s' };
+                    var speedRow = {
+                        label: isCatalogUiEnglish() ? 'projectile speed' : '弹速',
+                        value: formatWikiScalar(ammoSpeed) + ' m/s',
+                    };
                     var rangeAt = -1;
+                    var rangeLabel = wikiFieldLabel('range', 'ship_weapon');
                     for (var ri = 0; ri < rows.length; ri++) {
-                        if (rows[ri].label === '射程') rangeAt = ri;
+                        if (rows[ri].label === rangeLabel || rows[ri].label === '射程') rangeAt = ri;
                     }
                     if (rangeAt >= 0) rows.splice(rangeAt + 1, 0, speedRow);
                     else rows.push(speedRow);
                 }
             }
             rows = dedupeWikiDetailRows(rows);
-            if (rows.length) sections.push({ title: def.title, rows: rows });
+            if (rows.length) sections.push({ title: detailSectionDisplayTitle(def.title), rows: rows });
         });
         sections = pruneDetailSectionsForItem(item, sections);
         if (item.type === 'weapon_melee' && (wf.sub_type || wf.sub_type_label)) {
             var meleeSubRow = {
-                label: '武器子类',
+                label: isCatalogUiEnglish() ? 'sub type' : '武器子类',
                 value: formatWikiScalar(wf.sub_type_label || wf.sub_type),
             };
             if (sections.length) {
                 sections[0].rows = dedupeWikiDetailRows([meleeSubRow].concat(sections[0].rows || []));
             } else {
-                sections.push({ title: '近战参数', rows: [meleeSubRow] });
+                sections.push({ title: detailSectionDisplayTitle('近战参数'), rows: [meleeSubRow] });
             }
         }
         if (item.type && item.type.indexOf('weapon_') === 0) {
             var slotCount = getWeaponAttachmentSlotCount(item);
             if (slotCount != null && slotCount > 0) {
-                var slotRow = { label: '配件槽', value: formatWikiScalar(slotCount) };
+                var slotRow = {
+                    label: isCatalogUiEnglish() ? 'attachment slots' : '配件槽',
+                    value: formatWikiScalar(slotCount),
+                };
                 var weaponParamSection = null;
+                var weaponParamsTitle = detailSectionDisplayTitle('武器参数');
                 for (var si = 0; si < sections.length; si++) {
-                    if (sections[si].title === '武器参数') {
+                    if (sections[si].title === weaponParamsTitle || sections[si].title === '武器参数') {
                         weaponParamSection = sections[si];
                         break;
                     }
@@ -4244,7 +4586,7 @@
                 } else if (sections.length) {
                     sections[0].rows = dedupeWikiDetailRows((sections[0].rows || []).concat([slotRow]));
                 } else {
-                    sections.push({ title: '武器参数', rows: [slotRow] });
+                    sections.push({ title: detailSectionDisplayTitle('武器参数'), rows: [slotRow] });
                 }
             }
         }
@@ -4252,7 +4594,7 @@
             var fallbackRows = rowsFromWikiObject(block, ['type', 'class', 'fire_mode'], sectionKey);
             fallbackRows = dedupeWikiDetailRows(fallbackRows);
             if (fallbackRows.length) {
-                sections.push({ title: '武器参数', rows: fallbackRows });
+                sections.push({ title: detailSectionDisplayTitle('武器参数'), rows: fallbackRows });
             }
         }
         return sections;
@@ -4304,6 +4646,28 @@
         return [];
     }
 
+    function auditDetailSectionsForCatalogEnglish(sections) {
+        if (!isCatalogUiEnglish()) return [];
+        var issues = [];
+        (sections || []).forEach(function (sec, si) {
+            var title = sec && sec.title;
+            if (title && /[\u4e00-\u9fff]/.test(String(title))) {
+                issues.push({ kind: 'section_title', index: si, value: title });
+            }
+            (sec && sec.rows ? sec.rows : []).forEach(function (row, ri) {
+                if (row && row.label && /[\u4e00-\u9fff]/.test(String(row.label))) {
+                    issues.push({
+                        kind: 'row_label',
+                        section: title,
+                        index: ri,
+                        value: row.label,
+                    });
+                }
+            });
+        });
+        return issues;
+    }
+
     global.ShipComponentWiki = {
         formatFixedDecimal2: formatFixedDecimal2,
         formatWikiScalar: formatWikiScalar,
@@ -4332,6 +4696,15 @@
         flattenWikiFields: flattenWikiFields,
         groupWikiFieldsForDetail: groupWikiFieldsForDetail,
         getWikiTableColumns: getWikiTableColumns,
+        getWikiColumnDisplayLabel: getWikiColumnDisplayLabel,
+        isCatalogUiEnglish: isCatalogUiEnglish,
+        detailSectionDisplayTitle: detailSectionDisplayTitle,
+        auditDetailSectionsForCatalogEnglish: auditDetailSectionsForCatalogEnglish,
+        getResourcePowerSegments: getResourcePowerSegments,
+        formatResourcePowerUsageDisplay: formatResourcePowerUsageDisplay,
+        modulePowerRowBySource: modulePowerRowBySource,
+        MODULE_POWER_ROW_SOURCE: MODULE_POWER_ROW_SOURCE,
+        getMiningLaserBlock: getMiningLaserBlock,
         formatPersonalWeaponShotDamage: formatPersonalWeaponShotDamage,
         formatVehicleWeaponShotDamage: formatVehicleWeaponShotDamage,
         vehicleWeaponDpsNumber: vehicleWeaponDpsNumber,

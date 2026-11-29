@@ -1,6 +1,13 @@
 (function () {
     if (typeof document === 'undefined') return;
 
+    var UI_LANG_LS_KEY = 'uss_sc_catalog_ui_lang';
+    var detailUiLang = 'cn';
+    var detailTypes = {};
+    var currentDetailItem = null;
+    var currentDetailMeta = null;
+    var currentDetailRequestedId = '';
+
     var API_BASE = (
         (typeof window !== 'undefined' &&
             (window.USS_SC_COMPONENTS_API_BASE || window.USS_AUTH_API_BASE || window.USS_REGISTER_API_BASE)) ||
@@ -148,9 +155,64 @@
         return /^[a-z][a-z0-9]*(_[a-z0-9]+)+$/.test(v);
     }
 
+    function readCatalogUiLang() {
+        try {
+            var raw = localStorage.getItem(UI_LANG_LS_KEY);
+            if (raw === 'us' || raw === 'cn') return raw;
+        } catch (e) {
+            /* ignore */
+        }
+        return 'cn';
+    }
+
+    function isCatalogEnglish() {
+        return detailUiLang === 'us';
+    }
+
+    function syncDetailUiLangGlobal() {
+        window.USS_CATALOG_UI_LANG = detailUiLang || 'cn';
+        try {
+            document.body.classList.toggle('sc-catalog-lang-us', isCatalogEnglish());
+            document.body.classList.toggle('sc-catalog-lang-cn', !isCatalogEnglish());
+        } catch (e) {
+            /* ignore */
+        }
+    }
+
+    function resolveDetailTypeLabel(item) {
+        if (!item) return '—';
+        if (isCatalogEnglish()) {
+            if (item.type_label_en != null && String(item.type_label_en).trim() !== '') {
+                return String(item.type_label_en).trim();
+            }
+            var tEn = detailTypes[item.type];
+            if (tEn && tEn.label_en) return String(tEn.label_en).trim();
+            return item.type || '—';
+        }
+        if (item.type_label_zh) return item.type_label_zh;
+        var tZh = detailTypes[item.type];
+        if (tZh && tZh.label_zh) return tZh.label_zh;
+        return TYPE_LABELS[item.type] || item.type || '—';
+    }
+
+    function resolveDetailClass(item) {
+        if (!item) return '—';
+        if (isCatalogEnglish()) return item.class_en || '—';
+        return item.class_zh || item.class_short_zh || '—';
+    }
+
+    function detailFieldLabel(cn, en) {
+        return isCatalogEnglish() ? en : cn;
+    }
+
     function resolveDetailDisplayName(item) {
         var zh = String((item && item.name_zh) || '').trim();
         var en = String((item && (item.name_en || item.name)) || '').trim();
+        if (isCatalogEnglish()) {
+            var primaryEn = en || '—';
+            if (isPlaceholderItemName(en)) primaryEn = '—';
+            return { primary: primaryEn, subtitle: '' };
+        }
         var slugOverride = DISPLAY_NAME_OVERRIDES_BY_SLUG[String((item && item.slug) || '').toLowerCase()];
         if (slugOverride) zh = slugOverride;
         if (isPlaceholderItemName(zh)) zh = '';
@@ -168,42 +230,42 @@
     }
 
     var TYPE_LABELS = {
-        cooling: '散热',
-        power: '电源',
+        cooling: '冷却器',
+        power: '发电机',
         shield: '护盾',
         quantum: '量子驱动器',
-        jump: '跳跃驱动器',
+        jump: '跳跃模块',
         radar: '雷达',
-        ship_weapon: '舰炮',
-        ship_turret: '舰船炮台',
+        ship_weapon: '武器',
+        ship_turret: '炮塔',
         ship_emp: 'EMP',
         ship_missile: '导弹',
         missile_rack: '导弹架',
-        mining_laser: '矿头',
-        ship_module: '模组',
-        mining_gadget: '采矿器具',
-        salvage_scraper: '刮削模块',
+        mining_laser: '采矿激光',
+        ship_module: '采矿模组',
+        mining_gadget: '器具',
+        salvage_scraper: '刮削波束',
         fuel_nozzle: '燃料喷嘴',
         personal_weapon: '武器',
         personal_armor: '护甲',
         magazine: '弹匣',
-        attachment_ironsight: '瞄具',
-        attachment_barrel: '枪口',
-        attachment_bottom: '下挂',
-        attachment_utility: '实用配件',
-        attachment_missile: '发射器导弹',
-        attachment_other: '其他配件',
+        attachment_ironsight: '瞄具附件',
+        attachment_barrel: '枪管',
+        attachment_bottom: '枪管下挂件',
+        attachment_utility: '工具',
+        attachment_missile: '导弹',
+        attachment_other: '其他',
         weapon_pistol: '手枪',
         weapon_smg: '冲锋枪',
-        weapon_rifle: '突击步枪',
+        weapon_rifle: '步枪',
         weapon_sniper: '狙击枪',
         weapon_shotgun: '霰弹枪',
-        weapon_lmg: '机枪',
+        weapon_lmg: '轻机枪',
         weapon_launcher: '发射器',
         weapon_crossbow: '十字弩',
-        weapon_throwable: '投掷物',
-        weapon_melee: '近战',
-        weapon_misc: '工具/杂项',
+        weapon_throwable: '可投掷物品',
+        weapon_melee: '近战武器',
+        weapon_misc: '工具',
         armor_helmet: '头盔',
         armor_torso: '胸甲',
         armor_legs: '腿甲',
@@ -434,6 +496,27 @@
             seen[val] = true;
             parts.push(val);
         }
+        if (isCatalogEnglish()) {
+            if (
+                loc.star_system_en ||
+                loc.planet_en ||
+                loc.city_en ||
+                loc.moon_en ||
+                loc.outpost_en ||
+                loc.space_station_en
+            ) {
+                push(loc.star_system_en);
+                push(loc.planet_en);
+                push(loc.city_en || loc.moon_en || loc.outpost_en || loc.space_station_en);
+                return parts;
+            }
+            if (loc.location_label_en) {
+                splitLocSegments(loc.location_label_en).forEach(push);
+                return parts;
+            }
+            splitLocSegments(loc.terminal_name || '').forEach(push);
+            return parts;
+        }
         if (loc.star_system_zh || loc.planet_zh || loc.city_zh || loc.moon_zh || loc.outpost_zh || loc.space_station_zh) {
             push(loc.star_system_zh);
             push(loc.planet_zh);
@@ -445,6 +528,27 @@
     }
 
     function terminalBrandLabel(loc, places) {
+        if (isCatalogEnglish()) {
+            var name = String(loc.terminal_name || '').trim();
+            if (!name) return '';
+            var segs = splitLocSegments(name);
+            if (segs.length <= 1) {
+                segs = name
+                    .split(/\s+-\s+/)
+                    .map(function (s) {
+                        return s.trim();
+                    })
+                    .filter(Boolean);
+            }
+            var i;
+            for (i = segs.length - 1; i >= 0; i--) {
+                if (places.indexOf(segs[i]) < 0 && !shouldOmitLocSegment(segs[i])) return segs[i];
+            }
+            for (i = segs.length - 1; i >= 0; i--) {
+                if (places.indexOf(segs[i]) < 0) return segs[i];
+            }
+            return segs[segs.length - 1] || name;
+        }
         var brands = (typeof window !== 'undefined' && window.USS_TERMINAL_BRANDS) || {};
         var fromCode = loc.terminal_code ? String(brands[loc.terminal_code] || '').trim() : '';
         if (fromCode) return fromCode;
@@ -478,7 +582,8 @@
             parts.push(val);
         }
         places.forEach(push);
-        splitLocSegments(loc.terminal_name_zh || '').forEach(function (seg) {
+        var terminalSegSrc = isCatalogEnglish() ? loc.terminal_name : loc.terminal_name_zh;
+        splitLocSegments(terminalSegSrc || '').forEach(function (seg) {
             if (shouldOmitLocSegment(seg)) return;
             push(seg);
         });
@@ -563,6 +668,7 @@
 
     function formatLocalizedWikiScalar(val) {
         if (val == null || val === '') return '—';
+        if (isCatalogEnglish()) return String(val);
         var wiki = window.ShipComponentWiki;
         if (wiki && wiki.formatWikiScalar) {
             var localized = wiki.formatWikiScalar(val);
@@ -573,14 +679,17 @@
 
     function buildWeaponGroupHighlights(item) {
         var chips = [
-            { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-            { label: '尺寸', value: item.size_label || item.size || '—' },
+            { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+            { label: detailFieldLabel('尺寸', 'Size'), value: item.size_label || item.size || '—' },
         ];
         var wf = item.wiki_fields || {};
         var wiki = window.ShipComponentWiki;
         if (item.type === 'ship_weapon') {
             var weapon = vehicleWeaponWiki(item);
-            chips.push({ label: '武器类型', value: formatLocalizedWikiScalar(weapon && weapon.type) });
+            chips.push({
+                label: detailFieldLabel('武器类型', 'Weapon type'),
+                value: formatLocalizedWikiScalar(weapon && weapon.type),
+            });
             if (wiki && typeof wiki.detailPersonalWeaponShotDamageChips === 'function') {
                 (wiki.detailPersonalWeaponShotDamageChips(weapon) || []).forEach(function (chip) {
                     chips.push({
@@ -591,13 +700,13 @@
             }
         } else if (item.type === 'ship_turret') {
             chips.push({
-                label: '炮台类型',
+                label: detailFieldLabel('炮台类型', 'Sub type'),
                 value: formatLocalizedWikiScalar(wf.sub_type_label || wf.sub_type),
             });
         } else if (item.type === 'ship_missile') {
             var missile = wf.missile;
             chips.push({
-                label: '信号类型',
+                label: detailFieldLabel('信号类型', 'Signal type'),
                 value: formatLocalizedWikiScalar(missile && missile.signal_type),
             });
             if (wiki && typeof wiki.detailPersonalWeaponShotDamageChips === 'function') {
@@ -611,11 +720,25 @@
         } else if (item.type === 'missile_rack') {
             var rack = wf.missile_rack || {};
             var count = rack.missile_count != null ? rack.missile_count : wf.max_missiles;
-            chips.push({ label: '导弹数', value: formatWikiChipValue(count) });
+            chips.push({
+                label: detailFieldLabel('导弹数', 'Missile count'),
+                value: formatWikiChipValue(count),
+            });
         } else {
-            chips.push({ label: '等级用途', value: item.class_zh || item.class_short_zh || '—' });
+            chips.push({
+                label: detailFieldLabel('等级用途', 'Class'),
+                value: resolveDetailClass(item),
+            });
         }
         return chips;
+    }
+
+    function wikiChipNumberLocale() {
+        return isCatalogEnglish() ? 'en-US' : 'zh-CN';
+    }
+
+    function rpmChipSuffix() {
+        return isCatalogEnglish() ? ' RPM' : ' 发/分';
     }
 
     function formatWikiChipValue(val, suffix) {
@@ -627,7 +750,7 @@
             text =
                 f && f.formatFixedDecimal2
                     ? f.formatFixedDecimal2(n)
-                    : n.toLocaleString('zh-CN', {
+                    : n.toLocaleString(wikiChipNumberLocale(), {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
                       });
@@ -645,18 +768,18 @@
         var chips;
         if (item.type === 'armor_backpack') {
             chips = [
-                { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                { label: '质量', value: formatMass(item.mass) },
-                { label: '储物容量', value: formatBackpackCargoScu(item) },
+                { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
+                { label: detailFieldLabel('储物容量', 'Cargo capacity'), value: formatBackpackCargoScu(item) },
             ];
         } else if (group === 'fps_weapon') {
             var weapon = personalWeaponWiki(item);
             var wiki = window.ShipComponentWiki;
             if (item.type === 'weapon_melee' && wiki) {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
                     {
-                        label: '挥砍伤害',
+                        label: detailFieldLabel('挥砍伤害', 'Blade slash damage'),
                         value: formatWikiChipValue(
                             wiki.formatMeleeCategoryDamage
                                 ? wiki.formatMeleeCategoryDamage(item, 'BladeSlash')
@@ -664,7 +787,7 @@
                         ),
                     },
                     {
-                        label: '刺击伤害',
+                        label: detailFieldLabel('刺击伤害', 'Blade stab damage'),
                         value: formatWikiChipValue(
                             wiki.formatMeleeCategoryDamage
                                 ? wiki.formatMeleeCategoryDamage(item, 'BladeStab')
@@ -674,10 +797,19 @@
                 ];
             } else if (item.type === 'weapon_throwable' && wiki) {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '伤害类型', value: formatWikiChipValue(wiki.formatGrenadeDamageType && wiki.formatGrenadeDamageType(item)) },
-                    { label: '伤害', value: formatWikiChipValue(wiki.formatGrenadeDamage && wiki.formatGrenadeDamage(item)) },
-                    { label: '作用范围', value: formatWikiChipValue(wiki.formatGrenadeAreaOfEffect && wiki.formatGrenadeAreaOfEffect(item)) },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    {
+                        label: detailFieldLabel('伤害类型', 'Damage type'),
+                        value: formatWikiChipValue(wiki.formatGrenadeDamageType && wiki.formatGrenadeDamageType(item)),
+                    },
+                    {
+                        label: detailFieldLabel('伤害', 'Damage'),
+                        value: formatWikiChipValue(wiki.formatGrenadeDamage && wiki.formatGrenadeDamage(item)),
+                    },
+                    {
+                        label: detailFieldLabel('作用范围', 'Area of effect'),
+                        value: formatWikiChipValue(wiki.formatGrenadeAreaOfEffect && wiki.formatGrenadeAreaOfEffect(item)),
+                    },
                 ];
             } else {
             var hasCombatStats =
@@ -700,7 +832,7 @@
                 if (!dmgChips.length) {
                     dmgChips = [
                         {
-                            label: '单发伤害',
+                            label: detailFieldLabel('单发伤害', 'Damage per shot'),
                             value: formatWikiChipValue(weapon && weapon.damage_per_shot),
                         },
                     ];
@@ -712,16 +844,17 @@
                         };
                     });
                 }
-                chips = [{ label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true }].concat(
+                chips = [{ label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true }].concat(
                     dmgChips
                 );
+                var magazineCapLabel = detailFieldLabel('弹匣容量', 'Magazine capacity');
                 chips.push(
                     {
-                        label: '射速',
-                        value: formatWikiChipValue(rpmNum, ' 发/分'),
+                        label: detailFieldLabel('射速', 'Rate of fire'),
+                        value: formatWikiChipValue(rpmNum, rpmChipSuffix()),
                     },
                     {
-                        label: '弹匣容量',
+                        label: magazineCapLabel,
                         value: formatWikiChipValue(
                             wiki && typeof wiki.getPersonalWeaponMagazineCapacity === 'function'
                                 ? wiki.getPersonalWeaponMagazineCapacity(weapon, item)
@@ -733,29 +866,35 @@
                     }
                 );
                 chips = chips.filter(function (chip) {
-                    if (chip.label !== '弹匣容量') return true;
+                    if (chip.label !== magazineCapLabel) return true;
                     var v = String(chip.value == null ? '' : chip.value);
                     return v && v !== '—' && Number(v) !== 0;
                 });
             } else {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '武器类型', value: (weapon && weapon.type) || TYPE_LABELS[item.type] || '—' },
-                    { label: '质量', value: formatMass(item.mass) },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    {
+                        label: detailFieldLabel('武器类型', 'Weapon type'),
+                        value:
+                            (weapon && weapon.type) ||
+                            (isCatalogEnglish() ? resolveDetailTypeLabel(item) : TYPE_LABELS[item.type]) ||
+                            '—',
+                    },
+                    { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
                 ];
             }
             }
         } else if (group === 'fps_armor') {
             var wiki = window.ShipComponentWiki;
             chips = [
-                { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
+                { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
                 {
-                    label: '护甲等级',
+                    label: detailFieldLabel('护甲等级', 'Class'),
                     value:
                         (wiki && wiki.formatArmorClassLabel && wiki.formatArmorClassLabel(item)) || '—',
                 },
                 {
-                    label: '部位',
+                    label: detailFieldLabel('部位', 'Slot'),
                     value:
                         (wiki && wiki.formatArmorSlotLabel && wiki.formatArmorSlotLabel(item)) || '—',
                 },
@@ -771,22 +910,31 @@
             var mod = wf.weapon_modifier;
             if (item.type === 'magazine') {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
                     {
-                        label: '最大弹药',
+                        label: detailFieldLabel('最大弹药', 'Max ammo'),
                         value: formatWikiChipValue(
                             wiki && wiki.getMagazineCapacityValue
                                 ? wiki.getMagazineCapacityValue(mag)
                                 : mag && (mag.max_ammo_count != null ? mag.max_ammo_count : mag.initial_ammo_count)
                         ),
                     },
-                    { label: '弹速', value: formatWikiChipValue(ammo && ammo.speed, ' m/s') },
+                    {
+                        label: detailFieldLabel('弹速', 'Projectile speed'),
+                        value: formatWikiChipValue(ammo && ammo.speed, ' m/s'),
+                    },
                 ];
             } else if (item.type === 'attachment_ironsight') {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '放大倍率', value: formatWikiChipValue(sight && sight.zoom_scale, '×') },
-                    { label: '最大射程', value: formatWikiChipValue(sight && sight.max_range, ' m') },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    {
+                        label: detailFieldLabel('放大倍率', 'Zoom scale'),
+                        value: formatWikiChipValue(sight && sight.zoom_scale, '×'),
+                    },
+                    {
+                        label: detailFieldLabel('最大射程', 'Max range'),
+                        value: formatWikiChipValue(sight && sight.max_range, ' m'),
+                    },
                 ];
             } else if (item.type === 'attachment_barrel') {
                 var barrelBase = mod && mod.base ? mod.base : null;
@@ -808,52 +956,70 @@
                 var fireMult =
                     barrelBase && barrelBase.fire_rate_multiplier != null ? barrelBase.fire_rate_multiplier : null;
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '伤害修正', value: damageChip },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    { label: detailFieldLabel('伤害修正', 'Damage modifier'), value: damageChip },
                 ];
                 if (soundMult != null && soundMult !== 1) {
-                    chips.push({ label: '声响系数', value: formatWikiChipValue(soundMult) });
+                    chips.push({
+                        label: detailFieldLabel('声响系数', 'Sound radius multiplier'),
+                        value: formatWikiChipValue(soundMult),
+                    });
                 }
                 if (fireMult != null && fireMult !== 1) {
-                    chips.push({ label: '射速系数', value: formatWikiChipValue(fireMult) });
+                    chips.push({
+                        label: detailFieldLabel('射速系数', 'Fire rate multiplier'),
+                        value: formatWikiChipValue(fireMult),
+                    });
                 }
                 if (chips.length < 4 && stab && stab.spread != null) {
-                    chips.push({ label: '散布', value: formatWikiChipValue(stab.spread) });
+                    chips.push({
+                        label: detailFieldLabel('散布', 'Spread'),
+                        value: formatWikiChipValue(stab.spread),
+                    });
                 }
                 if (chips.length === 2) {
-                    chips.push({ label: '声响系数', value: '—' });
+                    chips.push({
+                        label: detailFieldLabel('声响系数', 'Sound radius multiplier'),
+                        value: '—',
+                    });
                 }
             } else if (item.type === 'attachment_bottom') {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '激光射程', value: formatWikiChipValue(laser && laser.range, ' m') },
-                    { label: '质量', value: formatMass(item.mass) },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    {
+                        label: detailFieldLabel('激光射程', 'Laser range'),
+                        value: formatWikiChipValue(laser && laser.range, ' m'),
+                    },
+                    { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
                 ];
             } else if (item.type === 'attachment_utility' || item.type === 'attachment_missile') {
                 var modFlat = wf.weapon_modifier || {};
                 var dmgMult = modFlat.base ? modFlat.base.damage_multiplier : modFlat.damage_multiplier;
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '伤害修正', value: formatWikiChipValue(dmgMult) },
-                    { label: '质量', value: formatMass(item.mass) },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    { label: detailFieldLabel('伤害修正', 'Damage modifier'), value: formatWikiChipValue(dmgMult) },
+                    { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
                 ];
             } else {
                 chips = [
-                    { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                    { label: '质量', value: formatMass(item.mass) },
-                    { label: '尺寸', value: item.size_label || item.size || '—' },
+                    { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                    { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
+                    { label: detailFieldLabel('尺寸', 'Size'), value: item.size_label || item.size || '—' },
                 ];
             }
         } else if (group === 'weapon') {
             chips = buildWeaponGroupHighlights(item);
         } else {
             chips = [
-                { label: '最低买入价', value: formatPrice(item.price_buy_min), accent: true },
-                { label: '尺寸', value: item.size_label || item.size || '—' },
-                { label: '等级用途', value: item.class_zh || item.class_short_zh || '—' },
+                { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                { label: detailFieldLabel('尺寸', 'Size'), value: item.size_label || item.size || '—' },
+                { label: detailFieldLabel('等级用途', 'Class'), value: resolveDetailClass(item) },
             ];
             if (group !== 'mining') {
-                chips.splice(1, 0, { label: '等级', value: item.grade || item.grade_letter || '—' });
+                chips.splice(1, 0, {
+                    label: detailFieldLabel('等级', 'Grade'),
+                    value: item.grade || item.grade_letter || '—',
+                });
             }
         }
         els.highlights.className = 'sc-detail-hero-stats sc-detail-hero-stats--' + chips.length;
@@ -916,6 +1082,11 @@
     }
 
     function formatManufacturerLabel(item) {
+        if (isCatalogEnglish()) {
+            var enMfg = String((item && item.manufacturer) || '').trim();
+            if (/^<=\s*PLACEHOLDER\s*=>$/i.test(enMfg) || /placeholder/i.test(enMfg)) return '—';
+            return enMfg || '—';
+        }
         if (typeof window.ussFormatManufacturerLabel === 'function') {
             return window.ussFormatManufacturerLabel(item);
         }
@@ -933,19 +1104,19 @@
         var rows;
         if (item.type && item.type.indexOf('armor_') === 0 && item.type !== 'armor_backpack') {
             rows = [
-                { label: '制造商', value: formatManufacturerLabel(item) },
-                { label: '质量', value: formatMass(item.mass) },
-                { label: '体积', value: formatVolume(item.volume) },
+                { label: detailFieldLabel('制造商', 'Manufacturer'), value: formatManufacturerLabel(item) },
+                { label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) },
+                { label: detailFieldLabel('体积', 'Volume'), value: formatVolume(item.volume) },
             ];
         } else {
             rows = [
-                { label: '类型', value: TYPE_LABELS[item.type] || item.type },
-                { label: '制造商', value: formatManufacturerLabel(item) },
+                { label: detailFieldLabel('类型', 'Type'), value: resolveDetailTypeLabel(item) },
+                { label: detailFieldLabel('制造商', 'Manufacturer'), value: formatManufacturerLabel(item) },
             ];
             if (item.type !== 'armor_backpack') {
-                rows.push({ label: '质量', value: formatMass(item.mass) });
+                rows.push({ label: detailFieldLabel('质量', 'Mass'), value: formatMass(item.mass) });
                 rows.push({
-                    label: '体积',
+                    label: detailFieldLabel('体积', 'Volume'),
                     value: formatVolume(item.volume),
                 });
             }
@@ -956,28 +1127,40 @@
             (throwCols || []).forEach(function (col) {
                 if (!col || col.key.indexOf('wiki_wt_') !== 0) return;
                 var val = col.get(item);
-                if (val) rows.push({ label: col.label, value: val });
+                if (val) {
+                    var colLabel = col.label;
+                    if (isCatalogEnglish() && window.ShipComponentWiki && window.ShipComponentWiki.getWikiColumnDisplayLabel) {
+                        colLabel = window.ShipComponentWiki.getWikiColumnDisplayLabel(col, col.key);
+                    }
+                    rows.push({ label: colLabel, value: val });
+                }
             });
             if (item.size_label) {
-                rows.push({ label: '尺寸', value: item.size_label });
+                rows.push({ label: detailFieldLabel('尺寸', 'Size'), value: item.size_label });
             }
         } else if (item.type === 'weapon_melee' && window.ShipComponentWiki) {
             var meleeCols = window.ShipComponentWiki.getWikiTableColumns('weapon_melee');
             (meleeCols || []).forEach(function (col) {
                 if (!col || col.key.indexOf('wiki_mw_') !== 0) return;
                 var val = col.get(item);
-                if (val) rows.push({ label: col.label, value: val });
+                if (val) {
+                    var colLabel = col.label;
+                    if (isCatalogEnglish() && window.ShipComponentWiki && window.ShipComponentWiki.getWikiColumnDisplayLabel) {
+                        colLabel = window.ShipComponentWiki.getWikiColumnDisplayLabel(col, col.key);
+                    }
+                    rows.push({ label: colLabel, value: val });
+                }
             });
             if (item.size_label) {
-                rows.push({ label: '尺寸', value: item.size_label });
+                rows.push({ label: detailFieldLabel('尺寸', 'Size'), value: item.size_label });
             }
         }
         if (item.max_speed != null && !item.wiki_fields) {
-            rows.push({ label: '最高速度', value: formatSpeed(item.max_speed) });
+            rows.push({ label: detailFieldLabel('最高速度', 'Max speed'), value: formatSpeed(item.max_speed) });
         }
         if (item.wiki_fields && window.ShipComponentWiki && window.ShipComponentWiki.formatComponentDurabilityDisplay) {
             var durability = window.ShipComponentWiki.formatComponentDurabilityDisplay(item);
-            if (durability) rows.push({ label: '组件耐久', value: durability });
+            if (durability) rows.push({ label: detailFieldLabel('组件耐久', 'Durability'), value: durability });
         }
 
         els.basics.innerHTML = renderFieldGridHtml(rows);
@@ -1048,6 +1231,11 @@
 
     function purchaseLocationSortKey(loc) {
         if (!loc) return '';
+        if (isCatalogEnglish()) {
+            if (loc.star_system_en) return String(loc.star_system_en).trim();
+            var labelEn = String(loc.location_label_en || '').split(/\s*[·•]\s*/)[0];
+            return String(labelEn || '').trim();
+        }
         if (loc.star_system_zh) return String(loc.star_system_zh).trim();
         var label = String(loc.location_label_zh || '').split(/\s*[·•]\s*/)[0];
         return String(label || '').trim();
@@ -1055,11 +1243,14 @@
 
     function sortPurchaseLocations(locs) {
         return (locs || []).slice().sort(function (a, b) {
-            var system = purchaseLocationSortKey(a).localeCompare(purchaseLocationSortKey(b), 'zh-CN');
+            var locale = isCatalogEnglish() ? 'en' : 'zh-CN';
+            var system = purchaseLocationSortKey(a).localeCompare(purchaseLocationSortKey(b), locale);
             if (system) return system;
-            var fields = ['planet_zh', 'city_zh', 'moon_zh', 'outpost_zh', 'space_station_zh', 'terminal_name_zh'];
+            var fields = isCatalogEnglish()
+                ? ['planet_en', 'city_en', 'moon_en', 'outpost_en', 'space_station_en', 'terminal_name']
+                : ['planet_zh', 'city_zh', 'moon_zh', 'outpost_zh', 'space_station_zh', 'terminal_name_zh'];
             for (var i = 0; i < fields.length; i++) {
-                var diff = String((a && a[fields[i]]) || '').localeCompare(String((b && b[fields[i]]) || ''), 'zh-CN');
+                var diff = String((a && a[fields[i]]) || '').localeCompare(String((b && b[fields[i]]) || ''), locale);
                 if (diff) return diff;
             }
             return 0;
@@ -1068,13 +1259,24 @@
 
     function renderLocations(item) {
         if (!els.locations) return;
+        var locSectionTitle = document.querySelector('.sc-detail-section--locations .sc-blueprint-mission-section-title');
+        if (locSectionTitle) {
+            locSectionTitle.textContent = detailFieldLabel('购买地点', 'Purchase locations');
+        }
         var locs = sortPurchaseLocations(item.purchase_locations || []);
         if (!locs.length) {
-            els.locations.innerHTML = '<p class="sc-detail-empty">暂无购买地点数据</p>';
+            els.locations.innerHTML =
+                '<p class="sc-detail-empty">' +
+                escapeHtml(detailFieldLabel('暂无购买地点数据', 'No purchase locations')) +
+                '</p>';
             return;
         }
         var html =
-            '<table class="sc-loc-table sc-detail-loc-table"><thead><tr><th class="sc-loc-th-location">地点</th><th class="sc-loc-th-price">买入价</th></tr></thead><tbody>';
+            '<table class="sc-loc-table sc-detail-loc-table"><thead><tr><th class="sc-loc-th-location">' +
+            escapeHtml(detailFieldLabel('地点', 'Location')) +
+            '</th><th class="sc-loc-th-price">' +
+            escapeHtml(detailFieldLabel('买入价', 'Buy price')) +
+            '</th></tr></thead><tbody>';
         locs.forEach(function (loc) {
             html +=
                 '<tr><td class="sc-loc-cell">' +
@@ -1091,6 +1293,7 @@
         if (!meta) return '—';
         if (meta.data_source === 'wiki') return 'Star Citizen Wiki';
         if (meta.data_source === 'uex') return 'UEX';
+        if (isCatalogEnglish() && meta.data_source_label_en) return meta.data_source_label_en;
         if (meta.data_source_label_zh) return meta.data_source_label_zh;
         return '—';
     }
@@ -1762,6 +1965,37 @@
         });
     }
 
+    async function loadTypesCatalog() {
+        try {
+            var res = await fetch(apiUrl('/api/sc/components/types'));
+            var data = await res.json();
+            if (data.ok && data.types) detailTypes = data.types;
+            if (currentDetailItem) {
+                renderItem({ item: currentDetailItem, meta: currentDetailMeta }, currentDetailRequestedId);
+            }
+        } catch (e) {
+            /* ignore */
+        }
+    }
+
+    function bindCatalogUiLangWatch() {
+        window.addEventListener('storage', function (e) {
+            if (e.key !== UI_LANG_LS_KEY) return;
+            detailUiLang = readCatalogUiLang();
+            syncDetailUiLangGlobal();
+            if (currentDetailItem) {
+                renderItem({ item: currentDetailItem, meta: currentDetailMeta }, currentDetailRequestedId);
+            }
+        });
+        window.addEventListener('uss-catalog-ui-lang', function () {
+            detailUiLang = readCatalogUiLang();
+            syncDetailUiLangGlobal();
+            if (currentDetailItem) {
+                renderItem({ item: currentDetailItem, meta: currentDetailMeta }, currentDetailRequestedId);
+            }
+        });
+    }
+
     function renderFootnote(meta) {
         if (!els.footnote || !meta) return;
         var parts = [shortSourceLabel(meta)];
@@ -1789,7 +2023,7 @@
 
         if (els.typeBadge) {
             els.typeBadge.className = 'sc-type-badge sc-type-badge--' + (item.type || 'unknown');
-            els.typeBadge.textContent = TYPE_LABELS[item.type] || item.type || '—';
+            els.typeBadge.textContent = resolveDetailTypeLabel(item);
         }
         if (els.titleZh) els.titleZh.textContent = names.primary;
         if (els.titleEn) {
@@ -1800,10 +2034,28 @@
         renderHighlights(item);
         renderBasics(item);
         renderSpecs(item);
+        if (isCatalogEnglish() && window.ShipComponentWiki && item && item.wiki_fields) {
+            var wiki = window.ShipComponentWiki;
+            var specSections = wiki.groupWikiFieldsForDetail(item);
+            var audit =
+                typeof wiki.auditDetailSectionsForCatalogEnglish === 'function'
+                    ? wiki.auditDetailSectionsForCatalogEnglish(specSections)
+                    : [];
+            if (audit.length) {
+                try {
+                    console.warn('[USS catalog US] detail section audit', item.type, item.id_item, audit);
+                } catch (e) {
+                    /* ignore */
+                }
+            }
+        }
+        var basicsTitle = document.querySelector('.sc-detail-section--basics .sc-blueprint-mission-section-title');
+        if (basicsTitle) {
+            basicsTitle.textContent = detailFieldLabel('基础信息', 'Basic information');
+        }
         renderLocations(item);
         renderBlueprintMissions(item);
         renderFootnote(meta);
-        currentDetailItem = item;
         renderImage(item);
         bindDetailImageUpload(item);
         if (window.ShipComponentWeaponLoadout && els.loadout) {
@@ -1815,6 +2067,9 @@
         syncDetailUrlId(item.id_item || item.uuid || requestedId);
         updateBackLink(item);
         updateShipNavHighlight(item);
+        currentDetailItem = item;
+        currentDetailMeta = meta;
+        currentDetailRequestedId = String(requestedId || '');
     }
 
     function updateShipNavHighlight(item) {
@@ -2184,29 +2439,38 @@
         });
     }
 
-    function backLinkLabel(href) {
-        if (isReturningFromBlueprintCrafting()) return '← 返回制造蓝图';
+    function backLinkAriaLabel(href) {
+        if (isReturningFromBlueprintCrafting()) {
+            return isCatalogEnglish() ? 'Back to blueprint crafting' : '返回制造蓝图';
+        }
         var path = '';
-        try { path = new URL(href || '', window.location.href).pathname; } catch (e) { path = String(href || ''); }
-        if (/sales-terminals/i.test(path)) return '← 返回终端';
-        if (path && !isCatalogListPath(path)) return '← 返回上一页';
-        return '← 返回列表';
+        try {
+            path = new URL(href || '', window.location.href).pathname;
+        } catch (e) {
+            path = String(href || '');
+        }
+        if (/sales-terminals/i.test(path)) {
+            return isCatalogEnglish() ? 'Back to terminals' : '返回终端';
+        }
+        if (path && !isCatalogListPath(path)) {
+            return isCatalogEnglish() ? 'Go back' : '返回上一页';
+        }
+        return isCatalogEnglish() ? 'Back to list' : '返回列表';
+    }
+
+    function applyBackLinkState(link, item) {
+        if (!link) return;
+        link.href = resolveListReturnHref(item);
+        link.setAttribute('aria-label', backLinkAriaLabel(link.href));
+        bindBackLinkRestore();
     }
 
     function updateBackLink(item) {
-        var link = document.getElementById('scDetailBackLink');
-        if (!link) return;
-        link.href = resolveListReturnHref(item);
-        link.textContent = backLinkLabel(link.href);
-        bindBackLinkRestore();
+        applyBackLinkState(document.getElementById('scDetailBackLink'), item);
     }
 
     function initBackLinkEarly() {
-        var link = document.getElementById('scDetailBackLink');
-        if (!link) return;
-        link.href = resolveListReturnHref(null);
-        link.textContent = backLinkLabel(link.href);
-        bindBackLinkRestore();
+        applyBackLinkState(document.getElementById('scDetailBackLink'), null);
     }
 
     function detailFailureText(message) {
@@ -2261,15 +2525,19 @@
         window.ShipComponentWeaponLoadout.refreshDetailPanel(currentDetailItem, els.loadout);
     });
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () {
-            initBackLinkEarly();
-            bindDetailImageUpload(null);
-            load();
-        });
-    } else {
+  function bootDetailPage() {
+        detailUiLang = readCatalogUiLang();
+        syncDetailUiLangGlobal();
+        bindCatalogUiLangWatch();
         initBackLinkEarly();
         bindDetailImageUpload(null);
+        loadTypesCatalog();
         load();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootDetailPage);
+    } else {
+        bootDetailPage();
     }
 })();

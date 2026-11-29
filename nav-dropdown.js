@@ -335,6 +335,13 @@
 
     mergeCatalogNav();
 
+    if (!document.querySelector('script[src*="nav-mega-i18n.js"]')) {
+        var navI18n = document.createElement('script');
+        navI18n.src = 'nav-mega-i18n.js?v=1';
+        navI18n.defer = true;
+        document.body.appendChild(navI18n);
+    }
+
     if (!document.querySelector('script[src*="visit-tracker.js"]')) {
         var vs = document.createElement('script');
         vs.src = 'visit-tracker.js?v=2';

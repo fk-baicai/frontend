@@ -21,11 +21,32 @@
         fps_armor: 'equipment',
     };
 
+    function catalogUiEnglish() {
+        if (typeof window !== 'undefined' && window.USS_CATALOG_UI_LANG === 'us') return true;
+        try {
+            return localStorage.getItem('uss_sc_catalog_ui_lang') === 'us';
+        } catch (e) {
+            return false;
+        }
+    }
+
     function missionBriefingZh(detail, summary) {
         var zh = detail && detail.description_zh ? String(detail.description_zh).trim() : '';
         if (zh) return zh;
         if (summary && summary.description_zh) return String(summary.description_zh).trim();
         return '';
+    }
+
+    function missionBriefingEn(detail, summary) {
+        var en = detail && detail.description_en ? String(detail.description_en).trim() : '';
+        if (en) return en;
+        if (summary && summary.description_en) return String(summary.description_en).trim();
+        return '';
+    }
+
+    function missionBriefingBody(detail, summary) {
+        if (catalogUiEnglish()) return missionBriefingEn(detail, summary);
+        return missionBriefingZh(detail, summary);
     }
 
     function isUsableMissionDetail(detail) {
@@ -1370,25 +1391,32 @@
     function renderMissionDetailBody(detail, navContext, summary, variantSource) {
         if (!detail) return '<p class="sc-acquire-empty">暂无任务详情</p>';
         var ctx = navContext || readNavContext();
-        var body = missionBriefingZh(detail, summary);
+        var body = missionBriefingBody(detail, summary);
         var html = '<div class="sc-blueprint-mission-detail-inner">';
         html += renderMissionSummarySections(detail.fields, detail, ['overview']);
         if (body) {
             html +=
                 '<section class="sc-blueprint-mission-section sc-blueprint-mission-section--briefing">' +
-                '<h4 class="sc-blueprint-mission-section-title">任务简报</h4>' +
+                '<h4 class="sc-blueprint-mission-section-title">' +
+                escapeHtml(catalogUiEnglish() ? 'Mission briefing' : '任务简报') +
+                '</h4>' +
                 '<div class="sc-blueprint-mission-desc">' +
                 formatMissionBody(body) +
                 '</div></section>';
-        } else if (detail.description_en) {
+        } else if (!catalogUiEnglish() && detail.description_en) {
             html +=
                 '<section class="sc-blueprint-mission-section sc-blueprint-mission-section--briefing">' +
                 '<h4 class="sc-blueprint-mission-section-title">任务简报</h4>' +
                 '<p class="sc-acquire-empty">任务简报暂未汉化</p></section>';
+        } else if (catalogUiEnglish()) {
+            html +=
+                '<section class="sc-blueprint-mission-section sc-blueprint-mission-section--briefing">' +
+                '<h4 class="sc-blueprint-mission-section-title">Mission briefing</h4>' +
+                '<p class="sc-acquire-empty">No mission briefing in database</p></section>';
         }
         html += renderMissionFieldSections(detail.fields, detail, ctx);
         html += renderMissionSummarySections(detail.fields, detail, MISSION_SUMMARY_DEFERRED_IDS);
-        if (!detail.loc_matched && detail.description_en && !detail.description_zh) {
+        if (!catalogUiEnglish() && !detail.loc_matched && detail.description_en && !detail.description_zh) {
             html += '<p class="sc-blueprint-mission-loc-note">该任务暂未匹配到完整译文</p>';
         }
         html += '</div>';

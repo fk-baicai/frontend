@@ -128,7 +128,21 @@
         return '';
     };
 
+    function catalogUiEnglish() {
+        if (root.USS_CATALOG_UI_LANG === 'us') return true;
+        try {
+            return localStorage.getItem('uss_sc_catalog_ui_lang') === 'us';
+        } catch (e) {
+            return false;
+        }
+    }
+
     root.ussFormatManufacturerLabel = function (item) {
+        if (catalogUiEnglish()) {
+            var en = String((item && item.manufacturer) || '').trim();
+            if (!en || /^<=\s*PLACEHOLDER\s*=>$/i.test(en) || /placeholder/i.test(en)) return '—';
+            return en;
+        }
         var m = (item && (item.manufacturer_zh || item.manufacturer)) || '';
         if (!m || /^<=\s*PLACEHOLDER\s*=>$/i.test(m) || /placeholder/i.test(m)) return '—';
         m = String(m).trim();
