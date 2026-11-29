@@ -20,6 +20,7 @@
         typeBadge: document.getElementById('scDetailTypeBadge'),
         titleZh: document.getElementById('scDetailTitleZh'),
         titleEn: document.getElementById('scDetailTitleEn'),
+        componentNote: document.getElementById('scDetailComponentNote'),
         highlights: document.getElementById('scDetailHighlights'),
         basics: document.getElementById('scDetailBasics'),
         specs: document.getElementById('scDetailSpecs'),
@@ -2029,6 +2030,24 @@
         if (els.titleEn) {
             els.titleEn.textContent = names.subtitle;
             els.titleEn.hidden = !names.subtitle;
+        }
+        var componentNoteId =
+            item.id_item != null && String(item.id_item).trim() ? String(item.id_item).trim() : String(requestedId || '').trim();
+        if (els.componentNote) {
+            if (componentNoteId) {
+                els.componentNote.hidden = false;
+                els.componentNote.setAttribute('data-component-note', componentNoteId);
+                els.componentNote.setAttribute('data-label', names.primary || '');
+                els.componentNote.setAttribute('aria-label', '查看' + (names.primary || '配件') + '的留言');
+            } else {
+                els.componentNote.hidden = true;
+                els.componentNote.removeAttribute('data-component-note');
+                els.componentNote.removeAttribute('data-label');
+                els.componentNote.removeAttribute('data-count');
+            }
+            if (window.ItemNotes && typeof window.ItemNotes.paint === 'function') {
+                window.ItemNotes.paint();
+            }
         }
 
         renderHighlights(item);

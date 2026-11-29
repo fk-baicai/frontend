@@ -137,23 +137,43 @@
     }
 
     function noteKind(btn) {
-        return btn && btn.hasAttribute("data-site-note") ? "site" : "mission";
+        if (btn && btn.hasAttribute("data-site-note")) return "site";
+        if (btn && btn.hasAttribute("data-component-note")) return "component";
+        return "mission";
     }
 
     function noteId(btn) {
         if (!btn) return "";
-        return btn.getAttribute("data-site-note") || btn.getAttribute("data-mission-note") || "";
+        return (
+            btn.getAttribute("data-site-note") ||
+            btn.getAttribute("data-component-note") ||
+            btn.getAttribute("data-mission-note") ||
+            ""
+        );
+    }
+
+    function noteDefaultTitle(kind) {
+        if (kind === "site") return "站点";
+        if (kind === "component") return "配件";
+        return "任务";
     }
 
     function noteUrl(id, kind) {
         var base = String(window.USS_AUTH_API_BASE || "").replace(/\/$/, "");
         if (kind === "site") return base + "/api/site/notes/" + encodeURIComponent(id);
+        if (kind === "component") return base + "/api/sc/components/" + encodeURIComponent(id) + "/notes";
         return base + "/api/missions/" + encodeURIComponent(id) + "/notes";
     }
 
     function noteButtons(id) {
         return document.querySelectorAll(
-            '[data-mission-note="' + CSS.escape(id) + '"], [data-site-note="' + CSS.escape(id) + '"]'
+            '[data-mission-note="' +
+                CSS.escape(id) +
+                '"], [data-site-note="' +
+                CSS.escape(id) +
+                '"], [data-component-note="' +
+                CSS.escape(id) +
+                '"]'
         );
     }
 
@@ -167,12 +187,15 @@
     }
 
     function paintAll() {
-        Array.prototype.forEach.call(document.querySelectorAll("[data-mission-note], [data-site-note]"), function (btn) {
+        Array.prototype.forEach.call(
+            document.querySelectorAll("[data-mission-note], [data-site-note], [data-component-note]"),
+            function (btn) {
             if (!btn.querySelector("svg") && !String(btn.textContent || "").trim()) btn.innerHTML = ICON;
             var id = noteId(btn);
             var count = counts[id];
             if (count) btn.setAttribute("data-count", String(count));
-        });
+            }
+        );
     }
 
     function closeNotes() {
@@ -189,7 +212,7 @@
 
     function open(id, title, kind) {
         if (!id) return;
-        kind = kind === "site" ? "site" : "mission";
+        kind = kind === "site" ? "site" : kind === "component" ? "component" : "mission";
         closeNotes();
         var mask = el("div", "min-note-mask");
         mask.id = "missionNoteMask";
@@ -197,7 +220,7 @@
         panel.setAttribute("role", "dialog");
         panel.setAttribute("aria-modal", "true");
         var head = el("div", "min-note-head");
-        head.appendChild(el("h3", "min-note-title", (title || "任务") + " · 留言"));
+        head.appendChild(el("h3", "min-note-title", (title || noteDefaultTitle(kind)) + " · 留言"));
         var close = el("button", "min-note-close", "关闭");
         close.type = "button";
         close.addEventListener("click", closeNotes);
@@ -369,7 +392,7 @@
     }
 
     document.addEventListener("click", function (ev) {
-        var btn = ev.target.closest("[data-mission-note], [data-site-note]");
+        var btn = ev.target.closest("[data-mission-note], [data-site-note], [data-component-note]");
         if (!btn) return;
         ev.preventDefault();
         ev.stopPropagation();
@@ -379,9 +402,15 @@
     var base = String(window.USS_AUTH_API_BASE || "").replace(/\/$/, "");
     Promise.all([
         fetch(base + "/api/missions/notes/summary").then(function (res) { return res.json(); }).catch(function () { return {}; }),
-        fetch(base + "/api/site/notes/summary").then(function (res) { return res.json(); }).catch(function () { return {}; })
+        fetch(base + "/api/site/notes/summary").then(function (res) { return res.json(); }).catch(function () { return {}; }),
+        fetch(base + "/api/sc/components/notes/summary").then(function (res) { return res.json(); }).catch(function () { return {}; }),
     ]).then(function (parts) {
-        counts = Object.assign({}, (parts[0] && parts[0].counts) || {}, (parts[1] && parts[1].counts) || {});
+        counts = Object.assign(
+            {},
+            (parts[0] && parts[0].counts) || {},
+            (parts[1] && parts[1].counts) || {},
+            (parts[2] && parts[2].counts) || {}
+        );
         paintAll();
     }).catch(function () { paintAll(); });
 

@@ -1389,6 +1389,79 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
     transition: background 0.12s ease;
 }
 
+.sc-name-with-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    min-width: 0;
+    width: 100%;
+}
+
+.sc-name-with-note .sc-name-wrap,
+.sc-name-with-note > .sc-name-link {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sc-name-with-note .sc-mission-note {
+    flex: none;
+    margin-top: 0.12rem;
+    width: 1.5rem;
+    height: 1.5rem;
+    color: rgba(168, 206, 228, 0.45);
+}
+
+.sc-name-with-note .sc-mission-note svg {
+    width: 0.82rem;
+    height: 0.82rem;
+}
+
+.sc-name-with-note .sc-mission-note:hover,
+.sc-name-with-note .sc-mission-note:focus-visible {
+    color: rgba(142, 224, 255, 0.75);
+    background: rgba(0, 240, 255, 0.08);
+}
+
+.sc-name-with-note .sc-mission-note[data-count]::after {
+    background: rgba(142, 224, 255, 0.65);
+}
+
+.sc-detail-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+    max-width: 100%;
+    min-width: 0;
+}
+
+.sc-detail-title-row .sc-detail-title {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sc-detail-component-note {
+    flex: none;
+    margin-top: 0.45rem;
+    width: 1.65rem;
+    height: 1.65rem;
+    color: rgba(168, 206, 228, 0.52);
+}
+
+.sc-detail-component-note svg {
+    width: 0.88rem;
+    height: 0.88rem;
+}
+
+.sc-detail-component-note:hover,
+.sc-detail-component-note:focus-visible {
+    color: rgba(142, 224, 255, 0.82);
+    background: rgba(0, 240, 255, 0.1);
+}
+
+.sc-detail-component-note[data-count]::after {
+    background: rgba(142, 224, 255, 0.7);
+}
+
 .sc-mission-note {
     position: relative;
     flex: none;

@@ -337,7 +337,7 @@
 
     if (!document.querySelector('script[src*="nav-mega-i18n.js"]')) {
         var navI18n = document.createElement('script');
-        navI18n.src = 'nav-mega-i18n.js?v=1';
+        navI18n.src = 'nav-mega-i18n.js?v=2';
         navI18n.defer = true;
         document.body.appendChild(navI18n);
     }

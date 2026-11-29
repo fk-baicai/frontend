@@ -162,7 +162,7 @@
     }
 
     function loadNavLocConfig() {
-        return fetch('nav-mega-loc-keys.json?v=1')
+        return fetch('nav-mega-loc-keys.json?v=2')
             .then(function (r) {
                 return r.json();
             })

@@ -1532,6 +1532,24 @@
         return raw != null ? String(raw).trim() : '';
     }
 
+    function createComponentNoteButton(componentId, label) {
+        if (!componentId) return null;
+        var note = document.createElement('span');
+        note.className = 'sc-mission-note';
+        note.setAttribute('role', 'button');
+        note.tabIndex = 0;
+        note.setAttribute('data-component-note', componentId);
+        note.setAttribute('data-label', label || '');
+        note.setAttribute('aria-label', '查看' + (label || '配件') + '的留言');
+        return note;
+    }
+
+    function paintComponentNoteButtons() {
+        if (window.ItemNotes && typeof window.ItemNotes.paint === 'function') {
+            window.ItemNotes.paint();
+        }
+    }
+
     function isShipComponentsListPath(pathname) {
         return /\/ship-components(?:\.html)?$/i.test(String(pathname || ''));
     }
@@ -5424,6 +5442,8 @@
 
             var leaderInfo = getArmorVariantLeaderInfo(item.id_item);
             var isVariantChild = isArmorVariantChildRow(item.id_item);
+            var nameHost = document.createElement('div');
+            nameHost.className = 'sc-name-with-note';
             if (leaderInfo || isVariantChild) {
                 var wrap = document.createElement('div');
                 wrap.className =
@@ -5454,10 +5474,13 @@
                     wrap.appendChild(branch);
                 }
                 wrap.appendChild(link);
-                td.appendChild(wrap);
+                nameHost.appendChild(wrap);
             } else {
-                td.appendChild(link);
+                nameHost.appendChild(link);
             }
+            var noteBtn = createComponentNoteButton(componentId, names.primary);
+            if (noteBtn) nameHost.appendChild(noteBtn);
+            td.appendChild(nameHost);
             wireNameCellImagePreview(td, item);
             if (
                 isFpsGroupKey(state.group) &&
@@ -5782,6 +5805,7 @@
         syncExpandedShellClass();
         syncTableRowStripes();
         scheduleSyncTableColumns();
+        paintComponentNoteButtons();
     }
 
     function collapseAllExpanded() {

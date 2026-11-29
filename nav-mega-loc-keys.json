@@ -1,42 +1,10 @@
 {
-  "version": 1,
+  "version": 2,
   "panels": {
     "navMegaMarket": "mobiGlas_notification_shop_title",
     "navMegaSales": "room_ship_terminals",
     "navMegaShip": "ui_inventory_tab_vehicle",
-    "navMegaEquipment": "ui_Equipment",
-    "navMegaTools": "ui_inventory_filter_category_name_gadgets"
+    "navMegaEquipment": "ui_Equipment"
   },
-  "links": [
-    {
-      "hrefContains": "blueprint-crafting",
-      "title": "Blueprints",
-      "desc": "SelectABlueprintToCraft"
-    },
-    {
-      "hrefContains": "executive-hangar",
-      "title": "ExecutiveHangar_P0_L1"
-    },
-    {
-      "hrefContains": "missions",
-      "title": "ui_CIFPSSelectContract"
-    },
-    {
-      "hrefContains": "sales-terminals",
-      "title": "room_ship_terminals"
-    },
-    {
-      "hrefContains": "minerals",
-      "title": "ui_inventory_filter_category_name_mineablefps"
-    },
-    {
-      "hrefContains": "cargo-grid",
-      "title": "crafting_ui_jobdestination_machinecargogrid,P",
-      "desc": "crafting_ui_jobdestination_machinecargogrid,P"
-    },
-    {
-      "hrefContains": "server-ip",
-      "title": "vehicle_room_server"
-    }
-  ]
+  "links": []
 }
