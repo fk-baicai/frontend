@@ -908,6 +908,15 @@
         return isHqPointsItem(order.items[0]) || isHqPointsItem(order.items[1]);
     }
 
+    function isFleetExclusiveListing(order) {
+        if (!order) return false;
+        if (String(order.tradeType || '') === 'lottery') {
+            var audience = order.lottery && order.lottery.audience;
+            return audience !== 'public';
+        }
+        return isHqPointsListing(order);
+    }
+
     function hqPointsSuggestItem() {
         return {
             id_item: 'uss-hq-points',
@@ -5235,6 +5244,9 @@
             renderManageOrderCardHtml: renderManageOrderCardHtml,
             renderListingCardHtml: renderListingCardHtml,
             renderSellerProfileHtml: renderSellerProfileHtml,
+            isSuperAdminSession: isSuperAdminSession,
+            isFleetExclusiveListing: isFleetExclusiveListing,
+            isHqPointsListing: isHqPointsListing,
             openListingDetail: openListingDetail,
             cardMediaHtml: cardMediaHtml,
             primaryCategory: primaryCategory,

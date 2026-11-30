@@ -3177,6 +3177,77 @@ body.market-seller-body .market-seller-card__body {
     margin: 0 var(--home-content-pad-x, 40px) 0.85rem;
 }
 
+.market-seller-head__tools {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.market-seller-fleet-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    margin-left: 0.12rem;
+    padding: 0.14rem 0.28rem 0.14rem 0.48rem;
+    border: 0;
+    border-left: 1px solid rgba(95, 184, 255, 0.22);
+    border-radius: 0;
+    background: transparent;
+    color: rgba(184, 220, 240, 0.48);
+    font-family: var(--font-ui, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.market-seller-fleet-switch::before {
+    content: "";
+    width: 22px;
+    height: 12px;
+    border-radius: 999px;
+    background: rgba(184, 220, 240, 0.22);
+    box-shadow: inset 8px 0 0 0 rgba(232, 244, 255, 0.55);
+    flex: 0 0 auto;
+}
+
+.market-seller-fleet-switch:hover {
+    color: #e8f4ff;
+}
+
+.market-seller-fleet-switch:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.45);
+}
+
+.market-seller-fleet-switch.is-on {
+    color: #8ee0ff;
+}
+
+.market-seller-fleet-switch.is-on::before {
+    background: rgba(57, 255, 154, 0.28);
+    box-shadow: inset -8px 0 0 0 #39ff9a;
+}
+
+.market-seller-fleet-switch__text {
+    display: inline-block;
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    vertical-align: middle;
+    transition: max-width 0.28s ease, opacity 0.22s ease;
+}
+
+.market-seller-fleet-switch:hover .market-seller-fleet-switch__text,
+.market-seller-fleet-switch:focus-visible .market-seller-fleet-switch__text,
+.market-seller-fleet-switch.is-label-reveal .market-seller-fleet-switch__text {
+    max-width: 5.5rem;
+    opacity: 1;
+}
+
 .market-seller-head__back {
     color: rgba(148, 186, 212, 0.9);
     font-size: 0.8125rem;

@@ -14,6 +14,52 @@
     var makerLabel = maker.querySelector('.scat-maker-label');
     var makerFace = maker.querySelector('.scat-maker-logo');
     var columns = 3;
+    var view = 'price';
+    var loaners = [];
+    var rentals = [];
+    var dataReady = { price: false, loaner: false, rental: false };
+    var viewLoading = false;
+    var nameZhMap = null;
+    var sheetEl = document.getElementById('scatSheet');
+    var subtabs = document.getElementById('scatSubtabs');
+    var toolsEl = document.getElementById('scatTools') || document.querySelector('.scat-tools');
+    var shipCatalogRoot = document.getElementById('scShipCatalog');
+    var VIEW_SHEET_LABEL = {
+        price: '舰船价格表',
+        loaner: '借船表',
+        rental: '租船表',
+    };
+    var LOANER_SCHEMA_MIN = 2;
+
+    function isConceptLoanerOwner(ship) {
+        return ship && (ship.concept === true || ship.flyable === false);
+    }
+
+    function normalizeLoanerPayload(data) {
+        var list = (data && data.ships) || [];
+        if (data && data.schema === LOANER_SCHEMA_MIN && data.policy === 'concept-only') {
+            return list.filter(isConceptLoanerOwner);
+        }
+        return list.filter(function (ship) {
+            if (!ship) return false;
+            if (ship.flyable === true && ship.concept !== true) return false;
+            return Array.isArray(ship.loaners) && ship.loaners.length > 0;
+        });
+    }
+
+    function invalidateLoanerCacheIfStale(data) {
+        if (!data || data.schema === LOANER_SCHEMA_MIN) return false;
+        var poisoned = (data.ships || []).some(function (ship) {
+            return ship && ship.flyable === true && ship.concept !== true;
+        });
+        return poisoned || data.schema !== LOANER_SCHEMA_MIN;
+    }
+
+    var VIEW_HEAD = {
+        price: ['图鉴', '名称', '船厂', '＄价格', 'auec价格'],
+        loaner: ['图鉴', '名称', '船厂', '借出飞船'],
+        rental: ['图鉴', '名称', '船厂', '租赁价 · 地点'],
+    };
 
     var FOCUS_ZH = {
         starter: '初学者',
@@ -172,14 +218,22 @@
 
     function sheetTags(ship) {
         var tags = [];
+        if (view === 'loaner') {
+            tags.push('概念');
+            return tags;
+        }
+        if (view === 'rental') {
+            return tags;
+        }
         if (ship.resident) tags.push('常驻');
+        else tags.push('限时');
         if (ship.flyable) tags.push(isGround(ship) ? '可驾驶' : '可飞');
         else tags.push('概念');
         return tags;
     }
 
     function tagsHtml(tags) {
-        var kind = { '常驻': 'is-resident', '可飞': 'is-fly', '可驾驶': 'is-fly', '概念': 'is-concept' };
+        var kind = { '常驻': 'is-resident', '限时': 'is-limited', '可飞': 'is-fly', '可驾驶': 'is-fly', '概念': 'is-concept' };
         return tags.map(function (tag) {
             return '<span class="' + (kind[tag] || '') + '">' + escapeHtml(tag) + '</span>';
         }).join('');
@@ -204,6 +258,16 @@
         var logo = ship.makerLogo || MAKER_LOGO[ship.makerEn] || MAKER_LOGO[ship.makerCode] || '';
         if (/kruger\.png(?:\?|$)/.test(logo)) return logo.split('?')[0] + '?v=3';
         return logo;
+    }
+
+    function makerColHtml(ship) {
+        var logo = makerLogo(ship);
+        return (
+            '<div class="scat-maker-col">' +
+            '<div class="scat-logo">' + (logo ? '<img src="' + escapeHtml(logo) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
+            '<div class="scat-maker"><span>' + escapeHtml(makerText(ship)) + '</span></div>' +
+            '</div>'
+        );
     }
 
     function displayNameZh(ship) {
@@ -236,15 +300,66 @@
         return (n / 10000).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + 'W aUEC';
     }
 
+    function shortRentPlace(place) {
+        var raw = String(place || '').trim();
+        if (!raw) return '';
+        var code = raw.match(/^([^\s]+-L\d+)/i);
+        if (code) return code[1];
+        return raw.replace(/空间站/g, '').replace(/轨道/g, '').replace(/讣闻站/g, '讣闻').trim();
+    }
+
+    function rentText(ship) {
+        var min = Number(ship.rentMin);
+        var max = Number(ship.rentMax);
+        function fmt(n) {
+            return (n / 10000).toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + 'W aUEC';
+        }
+        if (!Number.isFinite(min) || min <= 0) return '-';
+        if (Number.isFinite(max) && max > min) {
+            var lo = fmt(min);
+            var hi = fmt(max);
+            if (lo === hi) return lo;
+            return lo + '–' + hi;
+        }
+        return fmt(min);
+    }
+
+    function loanerDisplayLabels(ship) {
+        return (ship.loaners || []).map(function (row) {
+            var zh = displayNameZh(row);
+            var en = String(row.name || '').trim();
+            if (zh && en && zh.toLowerCase() !== en.toLowerCase()) return zh;
+            return zh || en || '';
+        }).filter(Boolean);
+    }
+
+    function loanerListSpans(ship) {
+        var labels = loanerDisplayLabels(ship);
+        if (!labels.length) return '<span class="is-loaner">—</span>';
+        return labels
+            .map(function (label, index) {
+                return '<span class="is-loaner is-p' + (index % 4) + '">' + escapeHtml(label) + '</span>';
+            })
+            .join('<span class="scat-place-sep"> / </span>');
+    }
+
+    function currentRows() {
+        if (view === 'loaner') return loaners;
+        if (view === 'rental') return rentals;
+        return ships;
+    }
+
     function visible() {
         var q = String(search.value || '').trim().toLowerCase();
         var who = makerValue;
-        return ships.filter(function (ship) {
+        return currentRows().filter(function (ship) {
             var ground = isGround(ship);
             if (who && ship.makerZh !== who && ship.makerEn !== who && makerText(ship) !== who) return false;
-            if (filter === 'resident' && !ship.resident) return false;
-            if (filter === 'flyable' && (!ship.flyable || ground)) return false;
-            if (filter === 'ground' && (!ship.flyable || !ground)) return false;
+            if (view === 'price') {
+                if (filter === 'resident' && !ship.resident) return false;
+                if (filter === 'flyable' && (!ship.flyable || ground)) return false;
+                if (filter === 'ground' && (!ship.flyable || !ground)) return false;
+            }
             if (!q) return true;
             return (ship._q || '').indexOf(q) >= 0;
         });
@@ -256,7 +371,7 @@
     }
 
     function renderHead() {
-        var labels = ['图鉴', '名称', '船厂', '＄价格', 'auec价格'];
+        var labels = VIEW_HEAD[view] || VIEW_HEAD.price;
         var html = '';
         for (var i = 0; i < columns; i += 1) {
             html += '<div class="scat-colhead">' + labels.map(function (label) {
@@ -264,7 +379,10 @@
             }).join('') + '</div>';
         }
         head.innerHTML = html;
-        if (sheet) sheet.style.setProperty('--scat-cols', String(columns));
+        if (sheet) {
+            sheet.style.setProperty('--scat-cols', String(columns));
+            sheet.classList.toggle('scat-sheet--cols-4', labels.length === 4);
+        }
     }
 
     function shipBlock(ship) {
@@ -289,15 +407,77 @@
             '<article class="scat-ship' + (selectedIds[String(ship.id || '')] ? ' is-selected' : '') + '" data-ship-id="' + escapeHtml(String(ship.id || '')) + '">' +
             '<div class="scat-art">' + (img ? '<img src="' + escapeHtml(img) + '" alt="" loading="lazy">' : '') + '</div>' +
             '<div class="scat-name">' + nameHtml + '</div>' +
-            '<div class="scat-logo">' + (makerLogo(ship) ? '<img src="' + escapeHtml(makerLogo(ship)) + '" alt="" onerror="this.remove()">' : '') + '</div>' +
+            makerColHtml(ship) +
             '<div class="scat-usd">' + escapeHtml(usdText(ship)) + '</div>' +
             '<div class="scat-auec">' + escapeHtml(auecText(ship)) + '</div>' +
             '<div class="scat-role"><span>' + escapeHtml(roleText(ship)) + '</span></div>' +
-            '<div class="scat-maker"><span>' + escapeHtml(makerText(ship)) + '</span></div>' +
             '<div class="scat-tags">' + tagsHtml(tags) + '</div>' +
             '<div class="scat-place" data-places="' + escapeHtml(placeList.join('\n')) + '" title="' + escapeHtml(placeList.join(' / ')) + '">' + places + '</div>' +
             '</article>'
         );
+    }
+
+    function shipBlockRental(ship) {
+        var img = artUrl(ship);
+        var zh = displayNameZh(ship);
+        var en = ship.name || '';
+        var hasZh = zh && en && zh.toLowerCase() !== en.toLowerCase();
+        var nameInner = hasZh
+            ? '<span class="scat-zh">' + escapeHtml(zh) + '</span><span class="scat-en">' + escapeHtml(en) + '</span>'
+            : '<span class="scat-zh">' + escapeHtml(zh || en) + '</span>';
+        var nameHtml = ship.url
+            ? '<a href="' + escapeHtml(ship.url) + '" target="_blank" rel="noopener">' + nameInner + '</a>'
+            : nameInner;
+        var placeFull = (ship.places || []).map(function (place) {
+            return String(place || '').replace(/空间站/g, '').replace(/轨道/g, '').replace(/讣闻站/g, '讣闻').trim();
+        }).filter(Boolean);
+        var placeShort = placeFull.map(shortRentPlace);
+        var places = placeShort.map(function (place, index) {
+            return '<span class="is-place is-p' + (index % 4) + '"' + (index > 1 ? ' hidden' : '') + '>' + escapeHtml(place) + '</span>';
+        }).join('');
+        return (
+            '<article class="scat-ship scat-ship--rental' + (selectedIds[String(ship.id || '')] ? ' is-selected' : '') + '" data-ship-id="' + escapeHtml(String(ship.id || '')) + '">' +
+            '<div class="scat-art">' + (img ? '<img src="' + escapeHtml(img) + '" alt="" loading="lazy">' : '') + '</div>' +
+            '<div class="scat-name">' + nameHtml + '</div>' +
+            makerColHtml(ship) +
+            '<div class="scat-auec">' + escapeHtml(rentText(ship)) + '</div>' +
+            '<div class="scat-role"><span>' + escapeHtml(roleText(ship)) + '</span></div>' +
+            '<div class="scat-place" data-places="' + escapeHtml(placeShort.join('\n')) + '" title="' + escapeHtml(placeFull.join(' / ')) + '">' + places + '</div>' +
+            '</article>'
+        );
+    }
+
+    function shipBlockLoaner(ship) {
+        var tags = sheetTags(ship);
+        var img = artUrl(ship);
+        var zh = displayNameZh(ship);
+        var en = ship.name || '';
+        var hasZh = zh && en && zh.toLowerCase() !== en.toLowerCase();
+        var nameInner = hasZh
+            ? '<span class="scat-zh">' + escapeHtml(zh) + '</span><span class="scat-en">' + escapeHtml(en) + '</span>'
+            : '<span class="scat-zh">' + escapeHtml(zh || en) + '</span>';
+        var nameHtml = ship.url
+            ? '<a href="' + escapeHtml(ship.url) + '" target="_blank" rel="noopener">' + nameInner + '</a>'
+            : nameInner;
+        var loanerLabels = loanerDisplayLabels(ship);
+        var loanerTitle = loanerLabels.join(' / ');
+        return (
+            '<article class="scat-ship scat-ship--loaner' + (selectedIds[String(ship.id || '')] ? ' is-selected' : '') + '" data-ship-id="' + escapeHtml(String(ship.id || '')) + '">' +
+            '<div class="scat-art">' + (img ? '<img src="' + escapeHtml(img) + '" alt="" loading="lazy">' : '') + '</div>' +
+            '<div class="scat-name">' + nameHtml + '</div>' +
+            makerColHtml(ship) +
+            '<div class="scat-loan-cell" title="' + escapeHtml(loanerTitle) + '">' +
+            '<div class="scat-place" data-places="' + escapeHtml(loanerLabels.join('\n')) + '">' + loanerListSpans(ship) + '</div>' +
+            '</div>' +
+            '<div class="scat-role"><span>' + escapeHtml(roleText(ship)) + '</span>' + (tags.length ? ' <span class="scat-inline-tags">' + tagsHtml(tags) + '</span>' : '') + '</div>' +
+            '</article>'
+        );
+    }
+
+    function blockForShip(ship) {
+        if (view === 'loaner') return shipBlockLoaner(ship);
+        if (view === 'rental') return shipBlockRental(ship);
+        return shipBlock(ship);
     }
 
     var selectedIds = {};
@@ -439,7 +619,8 @@
         renderHead();
         var rows = visible();
         var ordered = columnMajor(rows, columns);
-        grid.innerHTML = ordered.length ? ordered.map(shipBlock).join('') : '<p class="scat-status">没有符合条件的飞船</p>';
+        var empty = view === 'loaner' ? '没有符合条件的借船记录' : view === 'rental' ? '没有符合条件的租赁飞船' : '没有符合条件的飞船';
+        grid.innerHTML = ordered.length ? ordered.map(blockForShip).join('') : '<p class="scat-status">' + empty + '</p>';
         bindArt();
         startPlaces();
         fitNames();
@@ -467,9 +648,101 @@
         makerMenu.hidden = true;
     }
 
+    function indexRowSearch(ship) {
+        var loanerQ = (ship.loaners || []).map(function (row) {
+            return [row.name, row.nameZh, makerText(row)].join(' ');
+        }).join(' ');
+        ship._q = [ship.name, ship.nameZh, ship.makerZh, ship.makerEn, makerText(ship), roleText(ship), (ship.places || []).join(' '), loanerQ, (ship.loanerLabels || []).join(' ')]
+            .join(' ')
+            .toLowerCase();
+    }
+
+    function applyNameZhToList(list, map) {
+        applyNameZh(list, map);
+        list.forEach(function (ship) {
+            (ship.loaners || []).forEach(function (row) {
+                if (needsNameZh(row)) resolveNameZhClient(row, map);
+            });
+        });
+    }
+
+    function syncViewChrome() {
+        if (sheetEl) sheetEl.setAttribute('aria-label', VIEW_SHEET_LABEL[view] || VIEW_SHEET_LABEL.price);
+        if (toolsEl) {
+            toolsEl.classList.toggle('is-loaner-view', view === 'loaner');
+            toolsEl.classList.toggle('is-rental-view', view === 'rental');
+        }
+        if (subtabs) {
+            subtabs.querySelectorAll('.scat-subtab').forEach(function (btn) {
+                var on = btn.getAttribute('data-ship-view') === view;
+                btn.classList.toggle('is-on', on);
+                btn.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+        }
+        if (shipCatalogRoot) shipCatalogRoot.setAttribute('data-ship-view', view);
+        var title = document.getElementById('scatTitle');
+        if (title && !shipCatalogRoot) title.textContent = VIEW_SHEET_LABEL[view] || '舰船表';
+    }
+
+    function setView(next, silent) {
+        if (next !== 'price' && next !== 'loaner' && next !== 'rental') next = 'price';
+        if (view === next && dataReady[next]) {
+            if (next === 'loaner' && loaners.length && loaners.some(function (s) { return s.flyable === true && s.concept !== true; })) {
+                dataReady.loaner = false;
+            } else {
+                syncViewChrome();
+                if (nameZhMap) {
+                    if (next === 'loaner') applyNameZhToList(loaners, nameZhMap);
+                    else if (next === 'rental') applyNameZhToList(rentals, nameZhMap);
+                    else applyNameZhToList(ships, nameZhMap);
+                }
+                if (!silent) render();
+                return Promise.resolve();
+            }
+        }
+        view = next;
+        syncViewChrome();
+        filter = 'all';
+        document.querySelectorAll('.scat-filter').forEach(function (el) {
+            el.classList.toggle('is-on', el.getAttribute('data-filter') === 'all');
+        });
+        if (dataReady[next]) {
+            fillMakers();
+            render();
+            return Promise.resolve();
+        }
+        if (viewLoading) return Promise.resolve();
+        viewLoading = true;
+        grid.innerHTML = '<p class="scat-status">加载中…</p>';
+        var path = next === 'loaner' ? '/api/ships/loaners' : next === 'rental' ? '/api/ships/rentals' : '/api/ships/catalog';
+        var bust = next === 'loaner' ? '?schema=' + LOANER_SCHEMA_MIN : '';
+        return fetch(apiUrl(path + bust), { cache: 'no-store' })
+            .then(function (res) { return res.json(); })
+            .then(function (data) {
+                if (next === 'loaner' && invalidateLoanerCacheIfStale(data) && console && console.warn) {
+                    console.warn('[ship-catalog] 借船表 API 为旧版数据，已在前端过滤可飞船');
+                }
+                var list = next === 'loaner' ? normalizeLoanerPayload(data) : (data.ships || []);
+                applyNameZhToList(list, nameZhMap);
+                list.forEach(indexRowSearch);
+                if (next === 'loaner') loaners = list;
+                else if (next === 'rental') rentals = list;
+                else ships = list;
+                dataReady[next] = true;
+                fillMakers();
+                render();
+            })
+            .catch(function () {
+                grid.innerHTML = '<p class="scat-status">飞船表暂时没有拉到</p>';
+            })
+            .finally(function () {
+                viewLoading = false;
+            });
+    }
+
     function fillMakers() {
         var seen = {};
-        ships.forEach(function (ship) {
+        currentRows().forEach(function (ship) {
             var label = makerText(ship);
             if (!label || seen[label]) return;
             seen[label] = makerLogo(ship);
@@ -487,7 +760,7 @@
     }
 
     grid.addEventListener('click', function (event) {
-        var price = event.target.closest('.scat-usd, .scat-auec');
+        var price = event.target.closest('.scat-usd, .scat-auec, .scat-rent-cell, .scat-rent-price');
         if (!price || !grid.contains(price)) return;
         var ship = price.closest('.scat-ship');
         if (!ship) return;
@@ -531,6 +804,24 @@
     document.addEventListener('click', function (event) {
         if (!maker.contains(event.target)) closeMaker();
     });
+    if (subtabs) {
+        subtabs.addEventListener('click', function (event) {
+            var btn = event.target.closest('.scat-subtab[data-ship-view]');
+            if (!btn) return;
+            var next = btn.getAttribute('data-ship-view');
+            setView(next);
+            try {
+                var url = new URL(window.location.href);
+                url.searchParams.set('shipView', next);
+                history.replaceState(null, '', url.pathname + url.search);
+            } catch (e) {
+                /* ignore */
+            }
+            if (window.USSShipCatalogBridge && typeof window.USSShipCatalogBridge.onViewChange === 'function') {
+                window.USSShipCatalogBridge.onViewChange(next);
+            }
+        });
+    }
     window.addEventListener('resize', function () {
         var next = readColumns();
         if (next !== columns) render();
@@ -541,30 +832,144 @@
         }
     });
 
+    function nameTokens(value) {
+        return String(value || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    }
+
+    function hasTokenSequence(hay, needle) {
+        if (!needle.length || hay.length < needle.length) return false;
+        var i;
+        for (i = 0; i <= hay.length - needle.length; i += 1) {
+            var ok = true;
+            var j;
+            for (j = 0; j < needle.length; j += 1) {
+                if (hay[i + j] !== needle[j]) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) return true;
+        }
+        return false;
+    }
+
+    function nameZhLookupCandidates(name) {
+        var raw = String(name || '').trim();
+        if (!raw) return [];
+        var list = [raw];
+        function push(part) {
+            if (part && list.indexOf(part) < 0) list.push(part);
+        }
+        push(raw.replace(/\s+Starlifter$/i, '').trim());
+        push(raw.replace(/\s+Rescue$/i, '').trim());
+        push(raw.replace(/\s+Medivac$/i, '').trim());
+        return list;
+    }
+
+    function tokenModelsMatch(got, model) {
+        if (!model.length || !got.length) return false;
+        if (hasTokenSequence(got, model)) return true;
+        if (model.length > got.length && hasTokenSequence(model, got)) return true;
+        return false;
+    }
+
+    function lookupNameZhDict(ship, map) {
+        if (!ship || !map) return '';
+        var byName = map.byName || {};
+        var byMaker = map.byMakerName || {};
+        var code = String((ship && ship.makerCode) || '').toUpperCase();
+        var candidates = nameZhLookupCandidates(ship.name);
+        var i;
+        for (i = 0; i < candidates.length; i += 1) {
+            var raw = candidates[i];
+            if (code && byMaker[code + '|' + raw]) return byMaker[code + '|' + raw];
+            if (byName[raw]) return byName[raw];
+            var lower = raw.toLowerCase();
+            var hitKey = '';
+            Object.keys(byName).forEach(function (key) {
+                if (hitKey) return;
+                if (key.toLowerCase() === lower) hitKey = key;
+            });
+            if (hitKey) return byName[hitKey];
+            var model = nameTokens(raw);
+            if (!model.length) continue;
+            var best = '';
+            var bestExtra = Infinity;
+            Object.keys(byName).forEach(function (key) {
+                var got = nameTokens(key);
+                if (!tokenModelsMatch(got, model)) return;
+                var extra = Math.abs(got.length - model.length);
+                if (code && byMaker[code + '|' + key]) {
+                    if (extra < bestExtra) {
+                        best = byMaker[code + '|' + key];
+                        bestExtra = extra;
+                    }
+                    return;
+                }
+                if (extra < bestExtra) {
+                    best = byName[key];
+                    bestExtra = extra;
+                }
+            });
+            if (best) return best;
+        }
+        return '';
+    }
+
+    function needsNameZh(ship) {
+        var name = String(ship.name || '').trim();
+        var zh = String(ship.nameZh || '').trim();
+        if (!zh) return true;
+        if (zh.toLowerCase() === name.toLowerCase()) return true;
+        return /^[a-z0-9][a-z0-9\s.\-/]*$/i.test(zh);
+    }
+
+    function resolveNameZhClient(ship, map) {
+        if (!ship) return;
+        var got = lookupNameZhDict(ship, map);
+        if (got) ship.nameZh = got;
+    }
+
     function applyNameZh(list, map) {
-        var byName = (map && map.byName) || {};
-        var byMaker = (map && map.byMakerName) || {};
+        if (!map) return;
         list.forEach(function (ship) {
-            if (ship.nameZh) return;
-            var name = String(ship.name || '').trim();
-            ship.nameZh = byMaker[(ship.makerCode || '') + '|' + name] || byName[name] || '';
+            if (needsNameZh(ship)) resolveNameZhClient(ship, map);
         });
     }
 
+    function readInitialView() {
+        try {
+            if (shipCatalogRoot && shipCatalogRoot.getAttribute('data-ship-view')) {
+                return shipCatalogRoot.getAttribute('data-ship-view');
+            }
+            var url = new URL(window.location.href);
+            return url.searchParams.get('shipView') || 'price';
+        } catch (e) {
+            return 'price';
+        }
+    }
+
+    window.USSShipCatalog = {
+        setView: function (next, silent) {
+            return setView(next, !!silent);
+        },
+        getView: function () {
+            return view;
+        },
+    };
+
+    try {
+        window.dispatchEvent(new CustomEvent('uss-ship-catalog-ready'));
+    } catch (e) {
+        /* ignore */
+    }
+
     Promise.all([
-        fetch(apiUrl('/api/ships/catalog')).then(function (res) { return res.json(); }),
-        fetch('ship-name-zh.json?v=1').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; })
+        fetch('/api/ships/name-zh').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; }),
+        fetch('ship-name-zh.json?v=4').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; }),
     ]).then(function (parts) {
-        var data = parts[0] || {};
-        ships = data.ships || [];
-        applyNameZh(ships, parts[1]);
-        ships.forEach(function (ship) {
-            ship._q = [ship.name, ship.nameZh, ship.makerZh, ship.makerEn, makerText(ship), roleText(ship), (ship.places || []).join(' ')]
-                .join(' ')
-                .toLowerCase();
-        });
-        fillMakers();
-        render();
+        nameZhMap = parts[0] || parts[1];
+        return setView(readInitialView());
     }).catch(function () {
         renderHead();
         grid.innerHTML = '<p class="scat-status">飞船表暂时没有拉到</p>';

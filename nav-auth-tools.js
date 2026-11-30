@@ -128,7 +128,25 @@
         }
     }
 
+    function ensureAvatarFrameAssets() {
+        if (!document.getElementById('ussAvatarFrameStyle')) {
+            var frameBase = String(window.USS_AUTH_API_BASE || window.USS_REGISTER_API_BASE || '').replace(
+                /\/$/,
+                ''
+            );
+            var frameImg = (frameBase || '') + '/api/site/avatar-frame.png?v=af2';
+            document.documentElement.style.setProperty('--uss-frame-img', 'url("' + frameImg + '")');
+        }
+        if (!document.querySelector('script[src*="avatar-frame.js"]')) {
+            var frameScript = document.createElement('script');
+            frameScript.src = 'avatar-frame.js?v=17';
+            frameScript.defer = true;
+            document.body.appendChild(frameScript);
+        }
+    }
+
     function syncNavAccount() {
+        ensureAvatarFrameAssets();
         ensureNavAccount();
         var btn = document.getElementById('navLoginBtn');
         var guestWrap = document.getElementById('navLoginGuestWrap');
@@ -144,7 +162,10 @@
             img.src = avatarSrc(sess);
             img.alt = '用户头像';
             img.setAttribute('data-avatar-handle', String(sess.bindingId || '').trim().toLowerCase());
-            if (window.UssAvatarFrame) window.UssAvatarFrame.paint(img);
+            if (window.UssAvatarFrame) {
+                if (typeof window.UssAvatarFrame.paint === 'function') window.UssAvatarFrame.paint(img);
+                else if (typeof window.UssAvatarFrame.refresh === 'function') window.UssAvatarFrame.refresh();
+            }
             img.onerror = function () {
                 img.onerror = null;
                 img.src = defaultAvatarSrc();
@@ -163,6 +184,7 @@
         syncNavAccount();
     }
 
+    ensureAvatarFrameAssets();
     ensureAuthStack();
     syncToolsNav();
 

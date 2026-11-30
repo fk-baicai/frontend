@@ -1,17 +1,17 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>蓝图制造 · USSXC</title>
     <meta name="description" content="星际公民蓝图制造模拟：选择蓝图、配置矿石品质，预测成品属性。">
-    <link rel="stylesheet" href="styles.css?v=20261128m">
+    <link rel="stylesheet" href="styles.css?v=20261130j">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="stylesheet" href="blueprint-crafting.css?v=97">
-    <link rel="stylesheet" href="page-share.css?v=9">
+    <link rel="stylesheet" href="blueprint-crafting.css?v=121">
+    <link rel="stylesheet" href="page-share.css?v=10">
     <link rel="stylesheet" href="ship-components.css?v=164">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
@@ -30,36 +30,21 @@
         <div class="logo">
             <a aria-label='首页' href='/'><img src="fleet-logo.webp" alt="舰队 LOGO" decoding="async"></a>
         </div>
-        <div class="nav-links" role="navigation" aria-label="站点导航"><div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaMarket" aria-controls="navMegaMarket">
-                    商城
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
+        <div class="nav-links" role="navigation" aria-label="站点导航">
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-market-link" href="/market.html" style="text-decoration:none">商城</a>
+            </div>
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-catalog-link" href="/ship-components" style="text-decoration:none">组件</a>
             </div>
             <div class="nav-dropdown nav-tools-gated" id="navToolsWrap">
-                <button type="button" class="nav-dropdown-toggle is-current-page" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaTools" aria-controls="navMegaTools">
+                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaTools" aria-controls="navMegaTools">
                     工具
                     <span class="nav-dropdown-caret" aria-hidden="true"></span>
                 </button>
             </div>
-            <div class="nav-dropdown" id="navSalesWrap">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaSales" aria-controls="navMegaSales">
-                    终端
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaShip" aria-controls="navMegaShip">
-                    舰船
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaEquipment" aria-controls="navMegaEquipment">
-                    装备
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
+            
+
             
         </div>
         </div>
@@ -88,7 +73,7 @@
                 <ul class="nav-mega-list">
                     <li class="nav-mega-link-row"><a href="ship-components?group=component" class="nav-mega-link" data-nav-ship-group="component" id="navMegaLinkShipComponent"><span class="nav-mega-link-title">载具部件</span><span class="nav-mega-link-desc">冷却器 · 发电机 · 护盾 · 量子驱动器 · 跳跃模块 · 雷达</span></a><a href="ship-components?group=weapon" class="nav-mega-link" data-nav-ship-group="weapon" id="navMegaLinkShipWeapon"><span class="nav-mega-link-title">武器</span><span class="nav-mega-link-desc">武器 · 导弹 · 导弹架 · 炮塔</span></a><a href="ship-components?group=fuel_nozzle" class="nav-mega-link" data-nav-ship-group="fuel_nozzle" id="navMegaLinkShipFuelNozzle"><span class="nav-mega-link-title">燃料喷嘴</span><span class="nav-mega-link-desc">氢燃料 · 量子燃料</span></a></li>
                     <li class="nav-mega-link-row"><a href="ship-components?group=mining" class="nav-mega-link" data-nav-ship-group="mining" id="navMegaLinkShipMining"><span class="nav-mega-link-title">采矿</span><span class="nav-mega-link-desc">采矿激光 · 采矿模组 · 器具</span></a><a href="ship-components?group=salvage" class="nav-mega-link" data-nav-ship-group="salvage" id="navMegaLinkShipSalvage"><span class="nav-mega-link-title">刮削波束</span><span class="nav-mega-link-desc">刮削波束</span></a></li>
-                    <li><a href="ship-catalog" class="nav-mega-link" id="navMegaLinkShipCatalog"><span class="nav-mega-link-title">舰船价格表</span><span class="nav-mega-link-desc">现金 · aUEC · 购买地点</span></a></li>
+                    <li><a href="ship-catalog" class="nav-mega-link" id="navMegaLinkShipCatalog"><span class="nav-mega-link-title">舰船表</span><span class="nav-mega-link-desc">价格 · 借船 · 租船</span></a></li>
 </ul>
             </div>
         </div>
@@ -109,7 +94,9 @@
         <div class="nav-mega-inner">
             <div class="nav-mega-col">
                 <ul class="nav-mega-list">
-                    <li class="nav-mega-tools-row">
+                    
+                    <li class="nav-mega-tools-row"><a class="nav-mega-link" data-nav-sales-in-tools href="/sales-terminals"><span class="nav-mega-link-title">终端</span><span class="nav-mega-link-desc">星系 · 星球 · 卫星 · 站点 · 在售物品</span></a></li>
+<li class="nav-mega-tools-row">
                         <a class='nav-mega-link is-current' data-nav-blueprint-page href='/blueprint-crafting'><span class="nav-mega-link-title">蓝图制造</span><span class="nav-mega-link-desc">选择蓝图 · 配置材料品质 · 模拟成品属性</span></a>
                         <a class='nav-mega-link' href='/executive-hangar'><span class="nav-mega-link-title">行政机库</span><span class="nav-mega-link-desc">Pyro 行政机库周期与插卡窗口</span></a>
                     </li>
@@ -131,6 +118,49 @@
     <main class="bp-main">
         <div id="bpGate" class="bp-gate is-hidden" role="alert"></div>
 
+        <div id="bpOwnBatchDialog" class="bp-own-batch" hidden>
+            <button type="button" class="bp-own-batch__backdrop" id="bpOwnBatchBackdrop" tabindex="-1" aria-label="关闭"></button>
+            <div class="bp-own-batch__panel" role="dialog" aria-modal="true" aria-labelledby="bpOwnBatchTitle">
+                <header class="bp-own-batch__head">
+                    <div class="bp-own-batch__head-text">
+                        <h2 class="bp-own-batch__title" id="bpOwnBatchTitle">批量管理已拥有</h2>
+                        <p class="bp-own-batch__sub">在本窗口调整已拥有标记；点击「确认保存」进入二次确认，滑块推至末端后写入本机。提交后窗口保持打开，便于继续核对。</p>
+                    </div>
+                    <button type="button" class="bp-own-batch__close" id="bpOwnBatchClose" aria-label="关闭">&times;</button>
+                </header>
+                <div class="bp-own-batch__tools" role="toolbar" aria-label="全库批量">
+                    <button type="button" class="bp-own-batch__filter is-action" id="bpOwnBatchMarkAll" title="变更待提交，需完成确认">
+                        全部已拥有
+                    </button>
+                    <button type="button" class="bp-own-batch__filter is-action" id="bpOwnBatchMarkNone" title="变更待提交，需完成确认">
+                        全部未拥有
+                    </button>
+                </div>
+                <div class="bp-own-batch__body" id="bpOwnBatchBody"></div>
+                <footer class="bp-own-batch__foot">
+                    <button type="button" class="bp-own-batch__foot-btn" id="bpOwnBatchCancel">取消</button>
+                    <button type="button" class="bp-own-batch__foot-btn bp-own-batch__foot-btn--primary" id="bpOwnBatchConfirm" disabled>确认保存</button>
+                </footer>
+                <div id="bpOwnBatchSaveSheet" class="bp-own-batch__save-sheet" hidden>
+                    <h3 class="bp-own-batch__save-title" id="bpOwnBatchSaveTitle">提交「我的蓝图」已拥有标记</h3>
+                    <p class="bp-own-batch__save-hint">请将滑块拖至轨道末端以启用写入；未达阈值不会提交变更。</p>
+                    <div class="bp-own-batch__slide" id="bpOwnBatchSlide">
+                        <div class="bp-own-batch__slide-track" id="bpOwnBatchSlideTrack">
+                            <div class="bp-own-batch__slide-fill" id="bpOwnBatchSlideFill" aria-hidden="true"></div>
+                            <span class="bp-own-batch__slide-label" id="bpOwnBatchSlideLabel">向右滑动以提交</span>
+                        </div>
+                        <button
+                            type="button"
+                            class="bp-own-batch__slide-knob"
+                            id="bpOwnBatchSlideKnob"
+                            aria-label="向右滑动滑块以完成确认"
+                        ></button>
+                    </div>
+                    <button type="button" class="bp-own-batch__save-back" id="bpOwnBatchSaveBack">取消提交</button>
+                </div>
+            </div>
+        </div>
+
         <div class="bp-shell">
             <aside class="bp-sidebar" aria-label="蓝图列表">
                 <header class="bp-sidebar__head">
@@ -146,8 +176,16 @@
                 </header>
 
                 <div class="bp-own" id="bpOwnScope" hidden>
-                    <button type="button" class="bp-own__btn is-active" data-scope="all">全部蓝图</button>
-                    <button type="button" class="bp-own__btn" data-scope="mine">我的蓝图</button>
+                    <div class="bp-own__main">
+                        <button type="button" class="bp-own__btn is-active" data-scope="all">全部蓝图</button>
+                        <button type="button" class="bp-own__btn" data-scope="mine">我的蓝图</button>
+                        <button type="button" class="bp-mark-switch is-on" id="bpMarkOwned" role="switch" aria-checked="true" aria-label="在全部蓝图中标注已拥有"><span class="bp-mark-switch__text" aria-hidden="true">标注已有</span></button>
+                    </div>
+                    <button type="button" class="bp-own-gear" id="bpOwnBatchGear" hidden aria-label="批量管理已拥有蓝图" title="批量管理已拥有">
+                        <svg class="bp-own-gear__icon" viewBox="0 0 1024 1024" width="16" height="16" fill="currentColor" aria-hidden="true">
+                            <path d="M841.638649 555.271526c1.775436-14.201443 3.106758-28.625968 3.106758-43.271526 0-14.645558-1.331321-29.069059-3.106758-43.271526l93.865831-73.449849c8.432043-6.656607 10.873652-18.639522 5.325285-28.40391l-88.76158-153.779386c-5.547343-9.54233-17.087167-13.536294-27.072589-9.54233l-110.508883 44.602847c-22.856567-17.530258-47.931662-32.397874-75.003228-43.715641L622.841457 86.830601c-1.997494-10.429537-11.095709-18.639522-22.190395-18.639522l-177.523159 0c-11.095709 0-20.192901 8.209986-21.968337 18.639522l-16.643052 117.609605c-27.072589 11.316743-52.147684 25.962302-75.003228 43.715641l-110.50786-44.602847c-9.985422-3.771907-21.524223 0-27.072589 9.54233l-88.76158 153.779386c-5.547343 9.54233-3.106758 21.524223 5.325285 28.40391l93.643774 73.449849c-1.775436 14.201443-3.106758 28.625968-3.106758 43.271526 0 14.645558 1.331321 29.069059 3.106758 43.271526l-93.643774 73.449849c-8.432043 6.656607-10.873652 18.639522-5.325285 28.40391l88.76158 153.779386c5.547343 9.54233 17.086144 13.536294 27.072589 9.54233l110.508883-44.602847c22.856567 17.530258 47.931662 32.397874 75.003228 43.715641l16.643052 117.609605c1.775436 10.429537 10.873652 18.639522 21.968337 18.639522l177.523159 0c11.095709 0 20.192901-8.209986 21.968337-18.639522l16.643052-117.609605c27.072589-11.316743 52.147684-25.962302 75.003228-43.715641l110.50786 44.602847c9.985422 3.771907 21.525246 0 27.072589-9.54233l88.76158-153.779386c5.547343-9.54233 3.106758-21.524223-5.325285-28.40391L841.638649 555.271526zM511.88846 667.332764c-85.876879 0-155.332764-69.455885-155.332764-155.332764s69.455885-155.332764 155.332764-155.332764c85.876879 0 155.332764 69.455885 155.332764 155.332764S597.765339 667.332764 511.88846 667.332764z"/>
+                        </svg>
+                    </button>
                 </div>
 
                 <div class="bp-sidebar__search">
@@ -297,8 +335,31 @@
         </div>
     </main>
 
-    <script src="nav-dropdown.js?v=19" defer></script>
-    <script src="nav-auth-tools.js?v=4" defer></script>
+    <div id="bpConfirmDialog" class="bp-confirm" hidden>
+        <button type="button" class="bp-confirm__backdrop" id="bpConfirmBackdrop" tabindex="-1" aria-label="关闭"></button>
+        <div
+            class="bp-confirm__panel"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="bpConfirmTitle"
+            aria-describedby="bpConfirmMessage"
+        >
+            <header class="bp-confirm__head">
+                <h2 class="bp-confirm__title" id="bpConfirmTitle">请确认</h2>
+                <button type="button" class="bp-confirm__close" id="bpConfirmClose" aria-label="关闭">&times;</button>
+            </header>
+            <div class="bp-confirm__body">
+                <p class="bp-confirm__message" id="bpConfirmMessage"></p>
+            </div>
+            <footer class="bp-confirm__foot">
+                <button type="button" class="bp-own-batch__foot-btn" id="bpConfirmCancel">继续编辑</button>
+                <button type="button" class="bp-own-batch__foot-btn bp-own-batch__foot-btn--primary" id="bpConfirmOk">确认</button>
+            </footer>
+        </div>
+    </div>
+
+    <script src="nav-dropdown.js?v=32" defer></script>
+    <script src="nav-auth-tools.js?v=5" defer></script>
     <script src="api-error.js"></script>
     <script src="community-image-lightbox.js" defer></script>
     <script src="sc-display-format.js?v=3"></script>
@@ -306,8 +367,8 @@
     <script src="ship-component-weapon-loadout.js?v=20" defer></script>
     <script src="item-notes.js?v=9" defer></script>
     <script src="ship-component-blueprints.js?v=67" defer></script>
-    <script src="blueprint-crafting.js?v=91" defer></script>
-    <script src="page-share.js?v=75" defer></script>
+    <script src="blueprint-crafting.js?v=116" defer></script>
+    <script src="page-share.js?v=79" defer></script>
     <script src="site-footer.js?v=40" defer></script>
 </body>
 </html>

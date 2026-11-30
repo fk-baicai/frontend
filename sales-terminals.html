@@ -1,11 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>终端 · USSXC</title>
     <meta name="description" content="星际公民终端：按商店查看现在可以用 aUEC 买到的物品和舰船。">
-    <link rel="stylesheet" href="styles.css?v=20261128m">
+    <link rel="stylesheet" href="styles.css?v=20261130i">
     <link rel="stylesheet" href="ship-components.css?v=103">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600&family=Rajdhani:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap">
     <link rel="stylesheet" href="sales-terminals.css?v=67">
@@ -27,11 +27,12 @@
         <div class="logo">
             <a aria-label='首页' href='/'><img src="fleet-logo.webp" alt="舰队 LOGO" decoding="async"></a>
         </div>
-        <div class="nav-links" role="navigation" aria-label="站点导航"><div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaMarket" aria-controls="navMegaMarket">
-                    商城
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
+        <div class="nav-links" role="navigation" aria-label="站点导航">
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-market-link" href="/market.html" style="text-decoration:none">商城</a>
+            </div>
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-catalog-link" href="/ship-components" style="text-decoration:none">组件</a>
             </div>
             <div class="nav-dropdown nav-tools-gated" id="navToolsWrap">
                 <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaTools" aria-controls="navMegaTools">
@@ -39,24 +40,8 @@
                     <span class="nav-dropdown-caret" aria-hidden="true"></span>
                 </button>
             </div>
-            <div class="nav-dropdown" id="navSalesWrap">
-                <button type="button" class="nav-dropdown-toggle is-current-page" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaSales" aria-controls="navMegaSales">
-                    终端
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaShip" aria-controls="navMegaShip">
-                    舰船
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
-            <div class="nav-dropdown">
-                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaEquipment" aria-controls="navMegaEquipment">
-                    装备
-                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
-                </button>
-            </div>
+            
+
             
         </div>
         </div>
@@ -85,7 +70,7 @@
                 <ul class="nav-mega-list">
                     <li class="nav-mega-link-row"><a href="ship-components?group=component" class="nav-mega-link" data-nav-ship-group="component" id="navMegaLinkShipComponent"><span class="nav-mega-link-title">载具部件</span><span class="nav-mega-link-desc">冷却器 · 发电机 · 护盾 · 量子驱动器 · 跳跃模块 · 雷达</span></a><a href="ship-components?group=weapon" class="nav-mega-link" data-nav-ship-group="weapon" id="navMegaLinkShipWeapon"><span class="nav-mega-link-title">武器</span><span class="nav-mega-link-desc">武器 · 导弹 · 导弹架 · 炮塔</span></a><a href="ship-components?group=fuel_nozzle" class="nav-mega-link" data-nav-ship-group="fuel_nozzle" id="navMegaLinkShipFuelNozzle"><span class="nav-mega-link-title">燃料喷嘴</span><span class="nav-mega-link-desc">氢燃料 · 量子燃料</span></a></li>
                     <li class="nav-mega-link-row"><a href="ship-components?group=mining" class="nav-mega-link" data-nav-ship-group="mining" id="navMegaLinkShipMining"><span class="nav-mega-link-title">采矿</span><span class="nav-mega-link-desc">采矿激光 · 采矿模组 · 器具</span></a><a href="ship-components?group=salvage" class="nav-mega-link" data-nav-ship-group="salvage" id="navMegaLinkShipSalvage"><span class="nav-mega-link-title">刮削波束</span><span class="nav-mega-link-desc">刮削波束</span></a></li>
-                    <li><a href="ship-catalog" class="nav-mega-link" id="navMegaLinkShipCatalog"><span class="nav-mega-link-title">舰船价格表</span><span class="nav-mega-link-desc">现金 · aUEC · 购买地点</span></a></li>
+                    <li><a href="ship-catalog" class="nav-mega-link" id="navMegaLinkShipCatalog"><span class="nav-mega-link-title">舰船表</span><span class="nav-mega-link-desc">价格 · 借船 · 租船</span></a></li>
 </ul>
             </div>
         </div>
@@ -106,7 +91,9 @@
         <div class="nav-mega-inner">
             <div class="nav-mega-col">
                 <ul class="nav-mega-list">
-                    <li class="nav-mega-tools-row">
+                    
+                    <li class="nav-mega-tools-row"><a class="nav-mega-link" data-nav-sales-in-tools href="/sales-terminals"><span class="nav-mega-link-title">终端</span><span class="nav-mega-link-desc">星系 · 星球 · 卫星 · 站点 · 在售物品</span></a></li>
+<li class="nav-mega-tools-row">
                         <a class='nav-mega-link' data-nav-blueprint-page href='/blueprint-crafting'><span class="nav-mega-link-title">蓝图制造</span><span class="nav-mega-link-desc">选择蓝图 · 配置材料品质 · 模拟成品属性</span></a>
                         <a class='nav-mega-link' href='/executive-hangar'><span class="nav-mega-link-title">行政机库</span><span class="nav-mega-link-desc">Pyro 行政机库周期与插卡窗口</span></a>
                     </li>
@@ -183,10 +170,10 @@
         </section>
     </main>
     <script src="site-footer.js?v=40" defer></script>
-    <script src="nav-dropdown.js?v=19" defer></script>
-    <script src="nav-auth-tools.js?v=4" defer></script>
+    <script src="nav-dropdown.js?v=31" defer></script>
+    <script src="nav-auth-tools.js?v=5" defer></script>
     <script src="community-image-lightbox.js?v=5" defer></script>
-    <script src="page-share.js?v=75" defer></script>
+    <script src="page-share.js?v=79" defer></script>
     <script src="sales-terminal-brands.js?v=1" defer></script>
     <script src="sales-terminals.js?v=95" defer></script>
 </body>

@@ -76,6 +76,11 @@
         fps_magazine: 'magazine',
     };
     var GROUP_ORDER = ['component', 'weapon', 'mining', 'salvage', 'fuel_nozzle', 'fps_weapon', 'fps_magazine', 'fps_armor'];
+    var SHIP_CATALOG_VIEWS = [
+        { id: 'price', label_zh: '舰船价格表', label_en: 'Ship prices' },
+        { id: 'loaner', label_zh: '借船表', label_en: 'Loaners' },
+        { id: 'rental', label_zh: '租船表', label_en: 'Rentals' },
+    ];
     var TYPE_ORDER_BY_GROUP = {
         component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar'],
         weapon: ['ship_weapon', 'ship_missile', 'missile_rack', 'ship_turret', 'ship_emp'],
@@ -273,9 +278,31 @@
         if (isCatalogEnglish()) {
             var cfg = state.groups && state.groups.ship_catalog;
             if (cfg && cfg.label_en) return String(cfg.label_en).trim();
-            return 'ship_catalog';
+            return 'Ships';
         }
-        return '舰船价格表';
+        return '舰船表';
+    }
+
+    function shipCatalogViewLabel(viewId) {
+        var hit = SHIP_CATALOG_VIEWS.find(function (row) {
+            return row.id === viewId;
+        });
+        if (!hit) return viewId;
+        return isCatalogEnglish() ? hit.label_en : hit.label_zh;
+    }
+
+    function navigateToShipCatalogView(viewId) {
+        if (!viewId) viewId = 'price';
+        if (state.shipCatalogView === viewId) return;
+        state.shipCatalogView = viewId;
+        updateUrlState();
+        updateHero();
+        renderTabs();
+        if (window.USSShipCatalog && typeof window.USSShipCatalog.setView === 'function') {
+            window.USSShipCatalog.setView(viewId);
+        }
+        var root = document.getElementById('scShipCatalog');
+        if (root) root.setAttribute('data-ship-view', viewId);
     }
 
     function facetAllTagLabel() {
@@ -434,6 +461,7 @@
             damage_type: '',
             signal_type: '',
         },
+        shipCatalogView: 'price',
     };
 
     var ACQUIRE_BTN_LABEL = '获取';
@@ -2803,6 +2831,10 @@
                 state.group = group === 'equipment' ? 'fps_weapon' : group;
             }
             if (type && group !== 'module' && group !== 'ship_catalog') state.type = type;
+            if (state.group === 'ship_catalog') {
+                var shipView = url.searchParams.get('shipView');
+                if (shipView === 'loaner' || shipView === 'rental' || shipView === 'price') state.shipCatalogView = shipView;
+            }
             if (!type && state.group && DEFAULT_TYPE_BY_GROUP[state.group]) {
                 state.type = DEFAULT_TYPE_BY_GROUP[state.group];
             }
@@ -2862,6 +2894,11 @@
             var url = new URL(window.location.href);
             url.searchParams.set('group', state.group);
             url.searchParams.set('type', state.type);
+            if (state.group === 'ship_catalog') {
+                url.searchParams.set('shipView', state.shipCatalogView || 'price');
+            } else {
+                url.searchParams.delete('shipView');
+            }
             var q = els.search ? String(els.search.value || '').trim() : '';
             if (q) url.searchParams.set('q', q);
             else url.searchParams.delete('q');
@@ -2938,8 +2975,9 @@
         if (state.group === 'ship_catalog') {
             if (els.heroKicker) els.heroKicker.textContent = 'SHIPS';
             var shipCatalogTitle = shipCatalogTabLabel();
+            var shipSubTitle = shipCatalogViewLabel(state.shipCatalogView);
             if (els.heroTitle) els.heroTitle.textContent = shipCatalogTitle;
-            document.title = shipCatalogTitle + ' · USSXC';
+            document.title = shipCatalogTitle + ' · ' + shipSubTitle + ' · USSXC';
             if (els.leadNav) els.leadNav.innerHTML = '';
             return;
         }
@@ -3058,6 +3096,23 @@
 
     function renderTabs() {
         if (!els.tabs) return;
+        if (state.group === 'ship_catalog') {
+            els.tabs.innerHTML = '';
+            SHIP_CATALOG_VIEWS.forEach(function (row) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'sc-tab' + (row.id === state.shipCatalogView ? ' is-active' : '');
+                btn.setAttribute('role', 'tab');
+                btn.setAttribute('aria-selected', row.id === state.shipCatalogView ? 'true' : 'false');
+                btn.textContent = shipCatalogViewLabel(row.id);
+                btn.dataset.shipView = row.id;
+                btn.addEventListener('click', function () {
+                    navigateToShipCatalogView(row.id);
+                });
+                els.tabs.appendChild(btn);
+            });
+            return;
+        }
         ensureTypeInGroup();
         els.tabs.innerHTML = '';
         var filtered = typesForGroup(state.group);
@@ -3105,7 +3160,15 @@
         if (isWikiMode()) cls += ' sc-source-wiki';
         document.body.className = cls;
         var shipCatalog = document.getElementById('scShipCatalog');
-        if (shipCatalog) shipCatalog.hidden = state.group !== 'ship_catalog';
+        if (shipCatalog) {
+            shipCatalog.hidden = state.group !== 'ship_catalog';
+            if (state.group === 'ship_catalog') {
+                shipCatalog.setAttribute('data-ship-view', state.shipCatalogView || 'price');
+                if (window.USSShipCatalog && typeof window.USSShipCatalog.setView === 'function') {
+                    window.USSShipCatalog.setView(state.shipCatalogView || 'price');
+                }
+            }
+        }
         applyCatalogView();
         rebuildTableStructure();
         syncTableColumns();
@@ -6498,6 +6561,23 @@
 
     async function init() {
         parseUrlState();
+        window.USSShipCatalogBridge = {
+            onViewChange: function (viewId) {
+                if (viewId !== 'price' && viewId !== 'loaner' && viewId !== 'rental') return;
+                if (state.shipCatalogView === viewId) return;
+                state.shipCatalogView = viewId;
+                updateUrlState();
+                renderTabs();
+                updateHero();
+            },
+        };
+        function syncShipCatalogViewFromState() {
+            if (state.group !== 'ship_catalog') return;
+            if (!window.USSShipCatalog || typeof window.USSShipCatalog.setView !== 'function') return;
+            window.USSShipCatalog.setView(state.shipCatalogView || 'price');
+        }
+        window.addEventListener('uss-ship-catalog-ready', syncShipCatalogViewFromState);
+        if (window.USSShipCatalog) syncShipCatalogViewFromState();
         wireCategoryPointer();
         bindLeadNavOnce();
         bindSortHeaders();
@@ -6578,6 +6658,7 @@
         } catch (e) {
             /* ignore */
         }
+        applyUrlStateFromHistory();
     });
 
     if (document.readyState === 'loading') {

@@ -72,6 +72,7 @@
 
     function applyCatalogPanels(data) {
         if (!data || !data.types) return;
+        if (document.querySelector('.nav-catalog-link')) return;
         var types = data.types;
         var groups = data.groups || {};
         document.querySelectorAll('[data-nav-ship-group]').forEach(function (link) {
@@ -120,6 +121,7 @@
         if (!NAV_LOC_CONFIG) return;
         var panels = NAV_LOC_CONFIG.panels || {};
         Object.keys(panels).forEach(function (panelId) {
+            if (panelId === 'navMegaTools') return;
             var panel = document.getElementById(panelId);
             var key = panels[panelId];
             var zh = locMemo[key];

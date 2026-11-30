@@ -343,6 +343,22 @@
  font: inherit;
  font-size: 0.75rem;
  cursor: pointer;
+ opacity: 0;
+ pointer-events: none;
+ transition: opacity 0.15s ease;
+}
+
+.min-note-item:hover .min-note-delete,
+.min-note-reply-item:hover > .min-note-delete {
+ opacity: 1;
+ pointer-events: auto;
+}
+
+.min-note-delete:focus-visible {
+ opacity: 1;
+ pointer-events: auto;
+ outline: 1px solid rgba(255, 140, 140, 0.45);
+ outline-offset: 2px;
 }
 .min-note-reply,
 .min-note-reply-cancel {

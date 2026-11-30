@@ -222,8 +222,16 @@
         return map;
     }
 
+    function isMissionPlaceholderText(value) {
+        var s = String(value || '').trim();
+        if (!s) return false;
+        if (/^<=\s*PLACEHOLDER\s*=>$/i.test(s)) return true;
+        return /<=\s*PLACEHOLDER\s*=>/i.test(s);
+    }
+
     function shouldSkipHighlight(label, value) {
         if (!value) return true;
+        if (label === '等级要求' && isMissionPlaceholderText(value)) return true;
         if (label === '战斗任务' && value === '否') return true;
         if (label === '防守目标' && value !== '是') return true;
         if (label === '可共享' && value !== '是') return true;
@@ -811,8 +819,120 @@
         return html;
     }
 
+    function missionContractsPageHref(ref) {
+        ref = String(ref || '').trim();
+        if (!ref) return '';
+        try {
+            var url = new URL('missions.html', window.location.href);
+            url.searchParams.set('open', ref);
+            return url.pathname + url.search;
+        } catch (e) {
+            return '/missions?open=' + encodeURIComponent(ref);
+        }
+    }
+
+    function renderPrerequisiteMissions(detail) {
+        var groups = detail && detail.prerequisite_groups;
+        if (!Array.isArray(groups) || !groups.length) return '';
+        var enUi = catalogUiEnglish();
+        var html = '<div class="sc-mission-prereq-groups">';
+        groups.forEach(function (group) {
+            var chips = [];
+            (group.missions || []).forEach(function (m) {
+                if (!m) return;
+                var ref = String(m.uuid || m.debug_name || '').trim();
+                var label = enUi
+                    ? String(m.title_en || m.title_zh || '').trim()
+                    : String(m.title_zh || m.title_en || '').trim();
+                if (!label) return;
+                if (ref) {
+                    chips.push(
+                        '<button type="button" class="sc-mission-chip sc-mission-chip--link sc-mission-prereq-link" data-prerequisite-mission-ref="' +
+                            escapeHtml(ref) +
+                            '">' +
+                            escapeHtml(label) +
+                            '</button>'
+                    );
+                } else {
+                    chips.push('<span class="sc-mission-chip">' + escapeHtml(label) + '</span>');
+                }
+            });
+            (group.required_tags || []).forEach(function (tag) {
+                var t = String(tag || '').trim();
+                if (t) chips.push('<span class="sc-mission-chip sc-mission-chip--tag">' + escapeHtml(t) + '</span>');
+            });
+            (group.excluded_tags || []).forEach(function (tag) {
+                var t = String(tag || '').trim();
+                if (t) chips.push('<span class="sc-mission-chip sc-mission-chip--tag sc-mission-chip--tag-excluded">' + escapeHtml(t) + '</span>');
+            });
+            if (chips.length) {
+                html += '<div class="sc-mission-chips sc-mission-chips--prereq">' + chips.join('') + '</div>';
+            }
+        });
+        html += '</div>';
+        return html;
+    }
+
+    async function navigateToPrerequisiteMission(container, ref) {
+        ref = String(ref || '').trim();
+        if (!ref) return;
+        var panelRoot = container.closest('[data-blueprint-panel]') || container;
+        var missions = missionsForContainer(container);
+        var hit = missions.find(function (m) {
+            return missionRef(m) === ref || String(m.uuid || '') === ref;
+        });
+        if (hit) {
+            var mref = missionRef(hit);
+            var toggle = container.querySelector(
+                '.sc-blueprint-mission-toggle[data-mission-ref="' + cssEscape(mref) + '"]'
+            );
+            if (toggle) {
+                toggle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                var item = toggle.closest('.sc-blueprint-mission-item');
+                if (item && !item.classList.contains('is-open')) {
+                    await toggleMissionDetail(container, mref);
+                }
+                return;
+            }
+        }
+        var onContracts =
+            /missions(?:\.html)?$/i.test(window.location.pathname) ||
+            document.getElementById('mcBoard');
+        if (onContracts) {
+            try {
+                var detail = await fetchMissionDetail(ref, '');
+                var q = String(detail.title_zh || detail.title_en || '').trim();
+                window.dispatchEvent(
+                    new CustomEvent('uss-open-mission-contract', {
+                        detail: { ref: ref, q: q },
+                    })
+                );
+                return;
+            } catch (e) {
+                /* fall through */
+            }
+        }
+        if (!/missions(?:\.html)?$/i.test(window.location.pathname)) {
+            window.location.href = missionContractsPageHref(ref);
+        }
+    }
+
     function renderMissionFieldValue(row, wide, detail, valueClass, navContext) {
         var cls = valueClass || 'sc-mission-field-value';
+        if (row.label === '前置任务') {
+            var prereqHtml = renderPrerequisiteMissions(detail);
+            if (prereqHtml) {
+                return (
+                    '<div class="' +
+                    cls +
+                    ' ' +
+                    cls +
+                    '--wide sc-mission-field-value--prereq">' +
+                    prereqHtml +
+                    '</div>'
+                );
+            }
+        }
         if (row.label === '蓝图掉落') {
             return renderBlueprintPools(row.value, detail && detail.blueprint_pools, navContext).replace(
                 /sc-mission-field-value/g,
@@ -1878,6 +1998,12 @@
                 navigatePoolItemRef(chipResolve.getAttribute('data-pool-item-ref'), readNavContext(container));
                 return;
             }
+            var prereqLink = ev.target.closest('.sc-mission-prereq-link[data-prerequisite-mission-ref]');
+            if (prereqLink && container.contains(prereqLink)) {
+                ev.preventDefault();
+                navigateToPrerequisiteMission(container, prereqLink.getAttribute('data-prerequisite-mission-ref'));
+                return;
+            }
             var variantBtn = ev.target.closest('.sc-mission-variant-btn');
             if (variantBtn && container.contains(variantBtn)) {
                 ev.preventDefault();
@@ -2028,6 +2154,7 @@
         fetchMissionDetail: fetchMissionDetail,
         prefetchMissionDetails: prefetchMissionDetails,
         renderMissionListHtml: renderMissionListHtml,
+        navigateToPrerequisiteMission: navigateToPrerequisiteMission,
         clearCache: function () {
             prefetchSerial += 1;
             listCache = Object.create(null);

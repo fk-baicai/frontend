@@ -1428,8 +1428,8 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
 
 .sc-detail-title-row {
     display: flex;
-    align-items: flex-start;
-    gap: 0.5rem;
+    align-items: flex-end;
+    gap: 0.35rem;
     max-width: 100%;
     min-width: 0;
 }
@@ -1437,29 +1437,31 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
 .sc-detail-title-row .sc-detail-title {
     flex: 1 1 auto;
     min-width: 0;
+    margin-bottom: 0;
 }
 
-.sc-detail-component-note {
+.sc-detail-component-note.sc-mission-note {
     flex: none;
-    margin-top: 0.45rem;
-    width: 1.65rem;
-    height: 1.65rem;
-    color: rgba(168, 206, 228, 0.52);
+    margin: 0;
+    align-self: flex-end;
+    width: 1.5rem;
+    height: 1.5rem;
+    color: rgba(168, 206, 228, 0.45);
 }
 
-.sc-detail-component-note svg {
-    width: 0.88rem;
-    height: 0.88rem;
+.sc-detail-component-note.sc-mission-note svg {
+    width: 0.82rem;
+    height: 0.82rem;
 }
 
-.sc-detail-component-note:hover,
-.sc-detail-component-note:focus-visible {
-    color: rgba(142, 224, 255, 0.82);
-    background: rgba(0, 240, 255, 0.1);
+.sc-detail-component-note.sc-mission-note:hover,
+.sc-detail-component-note.sc-mission-note:focus-visible {
+    color: rgba(142, 224, 255, 0.75);
+    background: rgba(0, 240, 255, 0.08);
 }
 
-.sc-detail-component-note[data-count]::after {
-    background: rgba(142, 224, 255, 0.7);
+.sc-detail-component-note.sc-mission-note[data-count]::after {
+    background: rgba(142, 224, 255, 0.65);
 }
 
 .sc-mission-note {
@@ -1471,6 +1473,14 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
     place-items: center;
     border-radius: 8px;
     color: #8ee0ff;
+}
+
+.sc-detail-title-row .sc-detail-component-note.sc-mission-note {
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    box-sizing: border-box;
+    padding-bottom: 0.06em;
 }
 
 .sc-mission-note svg {
@@ -1571,6 +1581,22 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
  font: inherit;
  font-size: 0.75rem;
  cursor: pointer;
+ opacity: 0;
+ pointer-events: none;
+ transition: opacity 0.15s ease;
+}
+
+.min-note-item:hover .min-note-delete,
+.min-note-reply-item:hover > .min-note-delete {
+ opacity: 1;
+ pointer-events: auto;
+}
+
+.min-note-delete:focus-visible {
+ opacity: 1;
+ pointer-events: auto;
+ outline: 1px solid rgba(255, 140, 140, 0.45);
+ outline-offset: 2px;
 }
 .min-note-reply,
 .min-note-reply-cancel {
@@ -1600,6 +1626,18 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
     object-fit: cover;
     border: 1px solid rgba(95, 184, 255, 0.28);
     flex: none;
+}
+
+.min-note-person .uss-avatar-frame.uss-has-frame {
+    width: 36px;
+    height: 36px;
+    flex: none;
+}
+
+.min-note-person .uss-avatar-frame.uss-has-frame > img.min-note-avatar {
+    width: 100%;
+    height: 100%;
+    border: none;
 }
 .min-note-meta { min-width: 0; flex: 1; }
 .min-note-rank {
@@ -1767,6 +1805,16 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
 .sc-mission-summary-item--reward .sc-mission-summary-value--tag {
     color: inherit;
     font-weight: inherit;
+}
+
+/* 报酬区 aUEC 与下方声望标签左缘对齐（列表 reward 仍用右对齐样式） */
+.sc-mission-summary-value--tag .sc-blueprint-mission-reward.sc-price {
+    justify-content: flex-start;
+    text-align: left;
+    margin-left: 0;
+    min-width: 0;
+    padding-left: 0;
+    padding-right: 0;
 }
 
 .sc-mission-summary-item--warn .sc-mission-summary-value {
@@ -3133,11 +3181,11 @@ body.sc-catalog-lang-us .sc-table thead th.sc-col-wiki-stat .sc-sort-btn {
 }
 
 .sc-detail-subtitle {
-    margin: 4px 0 0;
+    margin: 0.12rem 0 0;
     font-size: clamp(0.875rem, 1.15vw, 0.95rem);
     font-weight: 400;
     letter-spacing: 0.02em;
-    line-height: 1.45;
+    line-height: 1.35;
     color: rgba(180, 215, 235, 0.62);
 }
 
@@ -4272,6 +4320,26 @@ body.sc-img-desk-open {
         font-size: 0.6rem;
     }
 
+    .sc-detail-title-row {
+        align-items: flex-end;
+        gap: 0.28rem;
+    }
+
+    .sc-detail-title-row .sc-detail-component-note.sc-mission-note {
+        /* 与移动端标题行盒同高，图标贴底，对齐汉字下沿 */
+        width: 1.08rem;
+        height: calc(1.02rem * 1.22);
+        min-height: 0;
+        margin: 0;
+        padding: 0 0 0.03rem;
+        align-self: flex-end;
+    }
+
+    .sc-detail-title-row .sc-detail-component-note.sc-mission-note svg {
+        width: 0.76rem;
+        height: 0.76rem;
+    }
+
     .sc-detail-page .sc-detail-title {
         margin-top: 0.22rem;
         font-size: 1.02rem;
@@ -4281,10 +4349,10 @@ body.sc-img-desk-open {
     }
 
     .sc-detail-page .sc-detail-subtitle {
-        margin-top: 1px;
+        margin-top: 0.02rem;
         margin-bottom: 0;
         font-size: 0.7rem;
-        line-height: 1.3;
+        line-height: 1.22;
     }
 
     .sc-detail-hero-inner:has(.sc-detail-hero-media:not([hidden])) .sc-detail-hero-media,
@@ -6426,7 +6494,6 @@ a.sc-loc-level--terminal:focus-visible {
 }
 
 body.sc-group-ship_catalog .sc-filter-deck__search,
-body.sc-group-ship_catalog .sc-nav-row--minor,
 body.sc-group-ship_catalog .sc-catalog-tools,
 body.sc-group-ship_catalog .sc-view-toggle,
 body.sc-group-ship_catalog .sc-table-shell,
@@ -6444,4 +6511,8 @@ body.sc-group-ship_catalog .sc-ship-catalog {
     margin: 0;
     padding: 0.35rem 0 1rem;
     zoom: 0.92;
+}
+
+body.ship-components-body.sc-group-ship_catalog #scShipCatalog .scat-subtabs {
+    display: none;
 }

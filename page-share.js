@@ -853,6 +853,126 @@
         }));
     }
 
+    function trimSellerPageClone(clone) {
+        if (!clone) return;
+        var root = clone.id === 'sellerPage' ? clone : clone.querySelector('#sellerPage');
+        if (!root) return;
+        var tools = root.querySelector('#sellerAdminTools');
+        if (tools && tools.parentNode) tools.parentNode.removeChild(tools);
+        var back = root.querySelector('.market-seller-head__back');
+        if (back && back.parentNode) back.parentNode.removeChild(back);
+    }
+
+    function trimBlueprintPageClone(clone) {
+        if (!clone) return;
+        var removeSel =
+            '#bpOwnBatchGear, .bp-own-gear, #bpMarkOwned, .bp-mark-switch, ' +
+            '#bpOwnToggle, .bp-own-toggle, .uss-share-btn';
+        clone.querySelectorAll(removeSel).forEach(function (n) {
+            if (n.parentNode) n.parentNode.removeChild(n);
+        });
+        var ownRow = clone.querySelector('.bp-own');
+        if (ownRow) {
+            ownRow.querySelectorAll('[hidden]').forEach(function (n) {
+                if (n.parentNode) n.parentNode.removeChild(n);
+            });
+        }
+    }
+
+    function loosenBlueprintShareText(clone) {
+        if (!clone || !clone.ownerDocument) return;
+        var style = clone.ownerDocument.createElement('style');
+        style.textContent =
+            '.bp-sidebar__title,.bp-list-item__name,.bp-filter__label,.bp-filter__select{line-height:1.4!important;letter-spacing:normal!important;}' +
+            '.bp-hero__name,.bp-detail-empty__title,.bp-card__title{letter-spacing:0.06em!important;}';
+        if (clone.ownerDocument.head) clone.ownerDocument.head.appendChild(style);
+    }
+
+    function blueprintShareTheme(live) {
+        var craft = live && live.closest ? live.closest('.bp-craft-body') : null;
+        var pageBg = craft ? getComputedStyle(craft).backgroundColor : getComputedStyle(document.body).backgroundColor;
+        var sidebar = live && live.querySelector ? live.querySelector('.bp-sidebar') : null;
+        var panelBg = sidebar ? getComputedStyle(sidebar).backgroundColor : 'rgb(14, 41, 67)';
+        if (!pageBg || pageBg === 'transparent' || pageBg === 'rgba(0, 0, 0, 0)') pageBg = 'rgb(18, 45, 72)';
+        if (!panelBg || panelBg === 'transparent' || panelBg === 'rgba(0, 0, 0, 0)') panelBg = 'rgb(14, 41, 67)';
+        return { pageBg: pageBg, panelBg: panelBg };
+    }
+
+    function paintNodeShareColors(src, dst) {
+        if (!src || !dst) return;
+        var cs;
+        try {
+            cs = getComputedStyle(src);
+        } catch (e) {
+            return;
+        }
+        if (cs.backgroundColor && cs.backgroundColor !== 'transparent' && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+            dst.style.backgroundColor = cs.backgroundColor;
+        }
+        if (cs.color) dst.style.color = cs.color;
+        if (cs.borderTopWidth && cs.borderTopWidth !== '0px') {
+            dst.style.borderTopColor = cs.borderTopColor;
+            dst.style.borderRightColor = cs.borderRightColor;
+            dst.style.borderBottomColor = cs.borderBottomColor;
+            dst.style.borderLeftColor = cs.borderLeftColor;
+        }
+        var fill = cs.getPropertyValue('-webkit-text-fill-color');
+        if (fill && fill !== 'transparent' && fill !== 'rgba(0, 0, 0, 0)') {
+            dst.style.webkitTextFillColor = fill;
+        }
+    }
+
+    var BP_SHARE_PAINT_SEL =
+        '.bp-sidebar,.bp-detail,.bp-search,.bp-filter__select,.bp-list-item,.bp-list-item.is-active,.bp-list-item.is-owned,' +
+        '.bp-list-item__badge,.bp-list-item__badge--mission,.bp-detail-empty,.bp-hero,.bp-card,.bp-card__head,.bp-missions-bar,' +
+        '.bp-sidebar__count,.bp-sidebar__title,.bp-own__btn.is-active,.bp-filter__label';
+
+    function paintBlueprintShareColors(live, cloned) {
+        if (!live || !cloned || !live.classList || !live.classList.contains('bp-shell')) return;
+        var theme = blueprintShareTheme(live);
+        cloned.style.backgroundColor = theme.pageBg;
+        cloned.style.setProperty('--navbar-bg', theme.panelBg);
+        cloned.style.setProperty('--bp-panel-bg', theme.panelBg);
+        cloned.style.setProperty('--home-page-bg', theme.pageBg);
+
+        var doc = cloned.ownerDocument;
+        if (doc && doc.head) {
+            var inj = doc.createElement('style');
+            inj.setAttribute('data-share-bp-theme', '1');
+            inj.textContent =
+                '.bp-shell{background-color:' +
+                theme.pageBg +
+                ' !important;}' +
+                '.bp-sidebar,.bp-detail{background-color:' +
+                theme.panelBg +
+                ' !important;background-image:none !important;}' +
+                '.bp-search,.bp-filter__select{background-color:' +
+                theme.panelBg +
+                ' !important;}';
+            doc.head.appendChild(inj);
+        }
+
+        BP_SHARE_PAINT_SEL.split(',').forEach(function (sel) {
+            sel = sel.trim();
+            if (!sel) return;
+            var a = live.querySelectorAll(sel);
+            var b = cloned.querySelectorAll(sel);
+            var n = Math.min(a.length, b.length);
+            for (var i = 0; i < n; i++) paintNodeShareColors(a[i], b[i]);
+        });
+
+        [['.bp-sidebar', '.bp-sidebar'], ['.bp-detail', '.bp-detail']].forEach(function (pair) {
+            var a = live.querySelector(pair[0]);
+            var b = cloned.querySelector(pair[1]);
+            if (!a || !b) return;
+            var acs = getComputedStyle(a);
+            b.style.backgroundColor = acs.backgroundColor;
+            b.style.backgroundImage = acs.backgroundImage === 'none' ? 'none' : acs.backgroundImage;
+            b.style.borderColor = acs.borderColor;
+            b.style.color = acs.color;
+        });
+    }
+
     function trimMarketDetailClone(clone) {
         if (!clone) return;
         var removeSel =
@@ -1117,6 +1237,11 @@
                 if (prop.indexOf('--bp-') === 0) copy.style.setProperty(prop, bcs.getPropertyValue(prop));
             }
         }
+        var theme = blueprintShareTheme(live);
+        copy.style.setProperty('--bp-panel-bg', theme.panelBg);
+        copy.style.setProperty('--navbar-bg', theme.panelBg);
+        copy.style.setProperty('--home-page-bg', theme.pageBg);
+        copy.style.backgroundColor = theme.pageBg;
         copy.style.display = 'grid';
         copy.style.width = Math.ceil(shell.width) + 'px';
         copy.style.height = Math.ceil(shell.height) + 'px';
@@ -1369,6 +1494,9 @@
         if (!live || !cloned) return;
         try { pinBlueprintFrame(live, cloned); } catch (ePinBp) {}
         try { pinKioskFrame(live, cloned); } catch (ePinSt) {}
+        try {
+            if (live.classList && live.classList.contains('bp-shell')) paintBlueprintShareColors(live, cloned);
+        } catch (eBpColor) {}
         var pixel = scale > 0 ? scale : 1;
         var nodes = [cloned];
         if (cloned.querySelectorAll) nodes = nodes.concat(Array.prototype.slice.call(cloned.querySelectorAll('*')));
@@ -1471,9 +1599,26 @@
         return loadPainter.task;
     }
 
+    function loosenMarketShareText(cloned) {
+        if (!cloned || !cloned.ownerDocument) return;
+        var style = cloned.ownerDocument.createElement('style');
+        style.textContent =
+            '.market-detail__price{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif !important;letter-spacing:normal !important;font-weight:700 !important;line-height:1.4 !important;}' +
+            '.market-detail__title,.market-detail__cat{line-height:1.45 !important;letter-spacing:normal !important;}' +
+            '.market-detail__dl dt{padding-right:0.55rem !important;line-height:1.5 !important;letter-spacing:normal !important;}' +
+            '.market-detail__dl dd{line-height:1.55 !important;padding-top:0.12rem !important;padding-bottom:0.12rem !important;letter-spacing:normal !important;}' +
+            '.market-seller-card__name,.market-seller-card__handle,.market-seller-card__subline,.market-seller-card__rank{line-height:1.4 !important;letter-spacing:normal !important;}' +
+            '.market-seller-card__review-name,.market-seller-card__review-text,.market-seller-card__review-time{line-height:1.45 !important;letter-spacing:normal !important;}';
+        if (cloned.ownerDocument.head) cloned.ownerDocument.head.appendChild(style);
+    }
+
     function rasterOptions(el, used, w, h, pin, marketDetail) {
+        var shotBg = null;
+        if (el && el.classList && el.classList.contains('bp-shell')) {
+            shotBg = blueprintShareTheme(el).pageBg;
+        }
         var opts = {
-            backgroundColor: null,
+            backgroundColor: shotBg,
             scale: used,
             useCORS: true,
             logging: false,
@@ -1486,7 +1631,16 @@
                     Array.prototype.forEach.call(cloned.querySelectorAll('.uss-share-btn'), function (btn) {
                         if (btn.parentNode) btn.parentNode.removeChild(btn);
                     });
-                    if (marketDetail) trimMarketDetailClone(cloned);
+                    if (marketDetail) {
+                        trimMarketDetailClone(cloned);
+                        loosenMarketShareText(cloned);
+                    } else if (el && el.id === 'sellerPage') {
+                        trimSellerPageClone(cloned);
+                        loosenMarketShareText(cloned);
+                    } else if (el && el.classList && el.classList.contains('bp-shell')) {
+                        trimBlueprintPageClone(cloned);
+                        loosenBlueprintShareText(cloned);
+                    }
                     var shipCatalog = cloned.querySelector('.sc-ship-catalog');
                     if (shipCatalog) shipCatalog.style.zoom = '1';
                 } catch (eClone) {}
@@ -1499,33 +1653,60 @@
         return opts;
     }
 
+    function scaledZoomHosts(el) {
+        var hosts = [];
+        var node = el;
+        while (node && node.nodeType === 1) {
+            var zoom = '';
+            try { zoom = getComputedStyle(node).zoom || ''; } catch (eZoom) { zoom = ''; }
+            if (zoom && zoom !== '1' && zoom !== 'normal') hosts.push(node);
+            node = node.parentElement;
+        }
+        return hosts;
+    }
+
     async function raster(el) {
         var paint = await loadPainter();
-        var marketDetail = isMarketDetailHost(el);
-        var box = marketDetail ? captureMarketDetailBox(el) : captureBox(el);
-        var w = box.w;
-        var h = box.h;
-        var maxSide = 8192;
-        var scale = 2;
-        if (w * scale > maxSide) scale = maxSide / w;
-        if (h * scale > maxSide) scale = Math.min(scale, maxSide / h);
-        if (scale < 0.25) scale = 0.25;
-        var attempts = [scale];
-        if (scale > 1) attempts.push(Math.min(1, scale));
-        if (scale > 0.5) attempts.push(0.5);
-        var lastErr = null;
-        var pin = el.classList && (el.classList.contains('bp-shell') || el.classList.contains('st-kiosk'));
-        for (var a = 0; a < attempts.length; a++) {
-            var used = attempts[a];
-            try {
-                var canvas = await paint(el, rasterOptions(el, used, w, h, pin, marketDetail));
-                if (!canvas || !canvas.width || !canvas.height) throw new Error('empty');
-                return { canvas: canvas, scale: used, mime: 'image/png' };
-            } catch (err) {
-                lastErr = err;
+        var zoomHosts = scaledZoomHosts(el);
+        var zoomPrev = zoomHosts.map(function (node) { return node.style.zoom; });
+        zoomHosts.forEach(function (node) { node.style.zoom = '1'; });
+        if (zoomHosts.length && el) void el.getBoundingClientRect();
+        try {
+            var marketDetail = isMarketDetailHost(el);
+            var box = marketDetail ? captureMarketDetailBox(el) : captureBox(el);
+            var w = box.w;
+            var h = box.h;
+            var maxSide = 8192;
+            var scale = 2;
+            if (w * scale > maxSide) scale = maxSide / w;
+            if (h * scale > maxSide) scale = Math.min(scale, maxSide / h);
+            if (scale < 0.25) scale = 0.25;
+            var attempts = [scale];
+            if (scale > 1) attempts.push(Math.min(1, scale));
+            if (scale > 0.5) attempts.push(0.5);
+            var lastErr = null;
+            var pin = el.classList && (el.classList.contains('bp-shell') || el.classList.contains('st-kiosk'));
+            for (var a = 0; a < attempts.length; a++) {
+                var used = attempts[a];
+                try {
+                    var canvas = await paint(el, rasterOptions(el, used, w, h, pin, marketDetail));
+                    if (!canvas || !canvas.width || !canvas.height) throw new Error('empty');
+                    var bpTheme = el.classList && el.classList.contains('bp-shell') ? blueprintShareTheme(el) : null;
+                    return {
+                        canvas: canvas,
+                        scale: used,
+                        mime: 'image/png',
+                        pageBg: bpTheme && bpTheme.pageBg,
+                        footerBg: bpTheme && bpTheme.panelBg
+                    };
+                } catch (err) {
+                    lastErr = err;
+                }
             }
+            throw lastErr || new Error('生成图片失败');
+        } finally {
+            zoomHosts.forEach(function (node, i) { node.style.zoom = zoomPrev[i] || ''; });
         }
-        throw lastErr || new Error('生成图片失败');
     }
 
     function fitShareUrl(ctx, url, maxWidth, scale) {
@@ -1564,11 +1745,13 @@
         canvas.width = src.width;
         canvas.height = src.height + footerH;
         var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#122d48';
+        var pageBg = shot.pageBg || '#122d48';
+        var footerBg = shot.footerBg || '#0e2943';
+        ctx.fillStyle = pageBg;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(src, 0, 0);
         var y = src.height;
-        ctx.fillStyle = '#0e2943';
+        ctx.fillStyle = footerBg;
         ctx.fillRect(0, y, canvas.width, footerH);
         ctx.fillStyle = 'rgba(95, 184, 255, 0.22)';
         ctx.fillRect(0, y, canvas.width, Math.max(1, Math.round(scale)));
@@ -1580,7 +1763,7 @@
         ctx.textBaseline = 'middle';
         var label = fitShareUrl(ctx, 'USSXC.ORG', textMax, scale);
         ctx.fillText(label, pad, y + footerH / 2);
-        drawQr(ctx, url, qx, qy, qrPx, '#0e2943');
+        drawQr(ctx, url, qx, qy, qrPx, footerBg);
         return canvas;
     }
 
@@ -1644,6 +1827,16 @@
     async function share(host, btn) {
         btn = btn || (host && host.querySelector('.uss-share-btn'));
         if (btn) btn.disabled = true;
+        var batchDlg = null;
+        var hadBatchOpen = false;
+        if (host && host.classList && host.classList.contains('bp-shell')) {
+            batchDlg = document.getElementById('bpOwnBatchDialog');
+            if (batchDlg && !batchDlg.hidden) {
+                hadBatchOpen = true;
+                batchDlg.hidden = true;
+                document.body.classList.remove('bp-own-batch-open');
+            }
+        }
         try {
             var url = (host && host.getAttribute && host.getAttribute('data-share-url')) || location.href.split('#')[0];
             var shot = await raster(host);
@@ -1653,6 +1846,10 @@
         } catch (err) {
             toast(err && err.message === 'long' ? '图片较长，已下载' : (err && err.message === 'download' ? '无法复制，已下载图片' : '生成图片失败'));
         } finally {
+            if (hadBatchOpen && batchDlg) {
+                batchDlg.hidden = false;
+                document.body.classList.add('bp-own-batch-open');
+            }
             if (btn) btn.disabled = false;
         }
     }

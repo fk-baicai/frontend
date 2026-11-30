@@ -1,7 +1,104 @@
 (function () {
     var API = (window.USS_AUTH_API_BASE || 'http://127.0.0.1:3789').replace(/\/$/, '');
+    var LS_FLEET_EXCLUSIVE = 'ussMarketSellerShowFleetExclusive';
     var seller = '';
     try { seller = new URLSearchParams(location.search).get('seller') || ''; } catch (e) { seller = ''; }
+
+    var allOrders = [];
+    var showFleetExclusive = false;
+    var fleetSwitchLabelTimer = null;
+
+    function readShowFleetExclusive() {
+        try {
+            var raw = localStorage.getItem(LS_FLEET_EXCLUSIVE);
+            if (raw == null) return false;
+            return raw === '1';
+        } catch (e1) { /* ignore */ }
+        return false;
+    }
+
+    function writeShowFleetExclusive(on) {
+        try {
+            localStorage.setItem(LS_FLEET_EXCLUSIVE, on ? '1' : '0');
+        } catch (e2) { /* ignore */ }
+    }
+
+    function fleetExclusive(order) {
+        if (window.UssMarket && typeof window.UssMarket.isFleetExclusiveListing === 'function') {
+            return window.UssMarket.isFleetExclusiveListing(order);
+        }
+        return false;
+    }
+
+    function filterOrders(orders) {
+        if (showFleetExclusive) return orders;
+        return (orders || []).filter(function (order) {
+            return !fleetExclusive(order);
+        });
+    }
+
+    function revealFleetSwitchLabel(btn) {
+        if (!btn) return;
+        btn.classList.add('is-label-reveal');
+        if (fleetSwitchLabelTimer) clearTimeout(fleetSwitchLabelTimer);
+        fleetSwitchLabelTimer = setTimeout(function () {
+            btn.classList.remove('is-label-reveal');
+            fleetSwitchLabelTimer = null;
+        }, 3200);
+    }
+
+    function syncFleetSwitch(btn) {
+        if (!btn) return;
+        btn.classList.toggle('is-on', !!showFleetExclusive);
+        btn.setAttribute('aria-checked', showFleetExclusive ? 'true' : 'false');
+        btn.title = showFleetExclusive
+            ? '当前显示抽奖与积分互换；点击后按对外访客隐藏'
+            : '当前已隐藏抽奖与积分互换（对外预览）；点击后恢复显示';
+        btn.setAttribute('aria-label', btn.title);
+    }
+
+    function renderSellerList(orders) {
+        var listEl = document.getElementById('sellerList');
+        var emptyEl = document.getElementById('sellerEmpty');
+        if (!listEl) return;
+        var visible = filterOrders(orders);
+        if (!visible.length) {
+            listEl.innerHTML = '';
+            if (emptyEl) {
+                emptyEl.hidden = false;
+                emptyEl.textContent = orders.length
+                    ? '当前筛选下没有可展示的商品。开启右上角开关可显示抽奖与积分互换挂单。'
+                    : '这位卖家当前没有在售商品。';
+            }
+            return;
+        }
+        if (emptyEl) emptyEl.hidden = true;
+        if (window.UssMarket && typeof window.UssMarket.renderListingCardHtml === 'function') {
+            listEl.innerHTML = visible.map(function (order) {
+                return window.UssMarket.renderListingCardHtml(order);
+            }).join('');
+        } else {
+            listEl.innerHTML = '<p class="market-empty">商品加载失败。</p>';
+        }
+    }
+
+    function setupSuperAdminToggle() {
+        var tools = document.getElementById('sellerAdminTools');
+        var btn = document.getElementById('sellerFleetExclusive');
+        var isAdmin = window.UssMarket && typeof window.UssMarket.isSuperAdminSession === 'function'
+            && window.UssMarket.isSuperAdminSession();
+        if (!isAdmin || !tools || !btn) return;
+        tools.hidden = false;
+        showFleetExclusive = readShowFleetExclusive();
+        syncFleetSwitch(btn);
+        btn.addEventListener('click', function () {
+            showFleetExclusive = !showFleetExclusive;
+            writeShowFleetExclusive(showFleetExclusive);
+            syncFleetSwitch(btn);
+            revealFleetSwitchLabel(btn);
+            renderSellerList(allOrders);
+        });
+    }
 
     function boot() {
         var listEl = document.getElementById('sellerList');
@@ -17,6 +114,7 @@
                 window.UssPageShare.share(pageEl, shareBtn);
             });
         }
+        setupSuperAdminToggle();
         if (!listEl) return;
         if (!seller) {
             listEl.innerHTML = '';
@@ -26,34 +124,30 @@
             }
             return;
         }
-        if (listEl) listEl.innerHTML = '<p class="market-empty">加载中…</p>';
+        listEl.innerHTML = '<p class="market-empty">加载中…</p>';
         var headers = { Accept: 'application/json' };
         try {
             var raw = sessionStorage.getItem('ussHangzhouAuthSession') || localStorage.getItem('ussHangzhouAuthSession');
             var sess = raw ? JSON.parse(raw) : null;
             if (sess && sess.token) headers.Authorization = 'Bearer ' + sess.token;
-        } catch (e) { /* ignore */ }
+        } catch (e3) { /* ignore */ }
         fetch(API + '/api/market/orders?orderType=sell&limit=200&seller=' + encodeURIComponent(seller), { headers: headers })
             .then(function (r) { return r.json(); })
             .then(function (data) {
-                var orders = (data && data.orders) || [];
-                if (!orders.length) {
+                allOrders = (data && data.orders) || [];
+                if (!allOrders.length) {
                     listEl.innerHTML = '';
-                    if (emptyEl) emptyEl.hidden = false;
+                    if (emptyEl) {
+                        emptyEl.hidden = false;
+                        emptyEl.textContent = '这位卖家当前没有在售商品。';
+                    }
                     return;
                 }
-                if (emptyEl) emptyEl.hidden = true;
-                var sellerInfo = orders[0].seller || {};
+                var sellerInfo = allOrders[0].seller || {};
                 if (profileEl && window.UssMarket && typeof window.UssMarket.renderSellerProfileHtml === 'function') {
                     profileEl.innerHTML = window.UssMarket.renderSellerProfileHtml(sellerInfo, '出售者信息', { compact: true });
                 }
-                if (window.UssMarket && typeof window.UssMarket.renderListingCardHtml === 'function') {
-                    listEl.innerHTML = orders.map(function (order) {
-                        return window.UssMarket.renderListingCardHtml(order);
-                    }).join('');
-                } else {
-                    listEl.innerHTML = '<p class="market-empty">商品加载失败。</p>';
-                }
+                renderSellerList(allOrders);
             })
             .catch(function () {
                 listEl.innerHTML = '';
@@ -62,15 +156,13 @@
                     emptyEl.textContent = '商品加载失败。';
                 }
             });
-        if (listEl) {
-            listEl.addEventListener('click', function (ev) {
-                var card = ev.target.closest && ev.target.closest('[data-order-id]');
-                if (!card || !listEl.contains(card)) return;
-                var id = card.getAttribute('data-order-id');
-                if (!id) return;
-                location.href = 'market.html?order=' + encodeURIComponent(id);
-            });
-        }
+        listEl.addEventListener('click', function (ev) {
+            var card = ev.target.closest && ev.target.closest('[data-order-id]');
+            if (!card || !listEl.contains(card)) return;
+            var id = card.getAttribute('data-order-id');
+            if (!id) return;
+            location.href = 'market.html?order=' + encodeURIComponent(id);
+        });
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

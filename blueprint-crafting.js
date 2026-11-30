@@ -140,6 +140,13 @@
         items: [],
         catalog: [],
         owned: {},
+        markOwned: true,
+        batchOwnedDraft: null,
+        batchSaving: false,
+        batchConfirmFlash: false,
+        batchSlideProgress: 0,
+        batchExpandedGroups: {},
+        batchExpandedTypes: {},
         scope: 'all',
         selectedId: null,
         blueprint: null,
@@ -545,16 +552,20 @@
         });
     }
 
-    function renderGroupSelect() {
-        if (!el.groupSelect) return;
-        el.groupSelect.innerHTML = '';
-        var hasCurrent = false;
+    function enumerateSidebarGroupKeys() {
         var groupKeys = GROUP_ORDER.slice();
         Object.keys((state.meta && state.meta.counts_by_group) || {}).forEach(function (g) {
             if (g === 'other' || g === 'module') return;
             if (groupKeys.indexOf(g) < 0) groupKeys.push(g);
         });
-        groupKeys.forEach(function (groupKey) {
+        return groupKeys;
+    }
+
+    function renderGroupSelect() {
+        if (!el.groupSelect) return;
+        el.groupSelect.innerHTML = '';
+        var hasCurrent = false;
+        enumerateSidebarGroupKeys().forEach(function (groupKey) {
             var count = groupCount(groupKey);
             if (count === 0 || count == null) return;
             var meta = GROUP_META[groupKey] ||
@@ -710,7 +721,7 @@
         btn.setAttribute('data-uuid', item.uuid);
         btn.setAttribute('role', 'option');
         var isActive = state.selectedId === item.uuid;
-        var owned = !!(item.uuid && state.owned[item.uuid]);
+        var owned = showsOwnedMark(item.uuid);
         btn.className = 'bp-list-item' + (isActive ? ' is-active' : '') + (owned ? ' is-owned' : '');
         btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
 
@@ -1155,6 +1166,26 @@
         return (groups[groupKey] && groups[groupKey].label_zh) || (GROUP_META[groupKey] && GROUP_META[groupKey].label_zh) || groupKey;
     }
 
+    function batchNavGroupForItem(item) {
+        var g = (item && item.nav_group) || 'other';
+        return g === 'module' ? 'mining' : g;
+    }
+
+    function blueprintBatchRowMeta(item) {
+        var parts = [];
+        var group = groupTabLabel(batchNavGroupForItem(item));
+        var type = item.type_label_zh || typeLabel(item.nav_type);
+        if (group) parts.push(group);
+        if (type && type !== group) parts.push(type);
+        appendBlueprintArmorClassPart(parts, item);
+        var usageGrade = formatUsageGrade(item);
+        if (usageGrade) parts.push(usageGrade);
+        if (!isPersonalArmorNavType(item.nav_type) && item.size != null && item.size !== '') {
+            parts.push('S' + item.size);
+        }
+        return parts.join(' · ');
+    }
+
     function blueprintSuggestMeta(item) {
         var parts = [];
         var group = item.group_label_zh || groupLabel(item.nav_group);
@@ -1496,6 +1527,780 @@
         }
     }
 
+    function showsOwnedMark(uuid) {
+        if (!uuid || !state.owned[uuid]) return false;
+        if (state.scope === 'all' && !state.markOwned) return false;
+        return true;
+    }
+
+    function loadMarkOwned() {
+        try {
+            var raw = localStorage.getItem('ussBlueprintMarkOwned');
+            state.markOwned = raw == null ? true : raw === '1';
+        } catch (e) {
+            state.markOwned = true;
+        }
+    }
+
+    function saveMarkOwned() {
+        try {
+            localStorage.setItem('ussBlueprintMarkOwned', state.markOwned ? '1' : '0');
+        } catch (e) {}
+    }
+
+    var markSwitchLabelTimer = null;
+    var batchCatalogCache = null;
+    var batchCatalogLoading = null;
+    var batchConfirmSavedTimer = null;
+    var confirmResolver = null;
+    var batchSlideMetrics = { max: 0, trackLeft: 0 };
+    var batchSlideDrag = { active: false, pointerId: null, startX: 0, startProgress: 0 };
+    var BATCH_SLIDE_COMMIT = 0.9;
+
+    function revealMarkSwitchLabel(btn) {
+        if (!btn) return;
+        btn.classList.add('is-label-reveal');
+        if (markSwitchLabelTimer) clearTimeout(markSwitchLabelTimer);
+        markSwitchLabelTimer = setTimeout(function () {
+            btn.classList.remove('is-label-reveal');
+            markSwitchLabelTimer = null;
+        }, 3200);
+    }
+
+    function batchCatalogItems() {
+        return batchCatalogCache || [];
+    }
+
+    function batchCatalogReady() {
+        return !!(batchCatalogCache && batchCatalogCache.length);
+    }
+
+    function batchCatalogUuids() {
+        return batchCatalogItems()
+            .map(function (item) {
+                return item && item.uuid;
+            })
+            .filter(Boolean);
+    }
+
+    function fetchAllBlueprintsForBatch(options) {
+        options = options || {};
+        if (!options.force && batchCatalogReady()) {
+            return Promise.resolve(batchCatalogCache);
+        }
+        if (batchCatalogLoading) return batchCatalogLoading;
+        var loaded = [];
+        var rawLoaded = 0;
+        var page = 1;
+        var reportedTotal = 0;
+        function next() {
+            return fetchJson('/api/sc/blueprints?page=' + page + '&limit=' + PAGE_SIZE).then(function (data) {
+                var rawBatch = data.items || [];
+                var batch = keepQuestUnlockItems(rawBatch);
+                loaded = loaded.concat(batch);
+                rawLoaded += rawBatch.length;
+                reportedTotal = Math.max(reportedTotal, Number(data.total) || 0);
+                var hasMore =
+                    rawBatch.length >= PAGE_SIZE &&
+                    (reportedTotal ? rawLoaded < reportedTotal : true);
+                if (hasMore) {
+                    page += 1;
+                    return next();
+                }
+                batchCatalogCache = loaded.slice();
+                return batchCatalogCache;
+            });
+        }
+        batchCatalogLoading = next().finally(function () {
+            batchCatalogLoading = null;
+        });
+        return batchCatalogLoading;
+    }
+
+    function batchOwnedActive() {
+        return state.batchOwnedDraft || state.owned;
+    }
+
+    function resetBatchOwnedDraft() {
+        var draft = {};
+        Object.keys(state.owned || {}).forEach(function (id) {
+            if (state.owned[id]) draft[id] = true;
+        });
+        state.batchOwnedDraft = draft;
+    }
+
+    function batchOwnedSavedSnapshot() {
+        var snap = {};
+        Object.keys(state.owned || {}).forEach(function (id) {
+            if (state.owned[id]) snap[id] = true;
+        });
+        return snap;
+    }
+
+    function isBatchDraftDirty() {
+        if (!state.batchOwnedDraft) return false;
+        var saved = batchOwnedSavedSnapshot();
+        var draft = state.batchOwnedDraft;
+        var seen = {};
+        var id;
+        for (id in saved) {
+            if (saved[id]) seen[id] = true;
+        }
+        for (id in draft) {
+            if (draft[id]) seen[id] = true;
+        }
+        for (id in seen) {
+            if (!!saved[id] !== !!draft[id]) return true;
+        }
+        return false;
+    }
+
+    function syncBatchConfirmUi() {
+        if (!el.ownBatchConfirm) return;
+        if (state.batchConfirmFlash) return;
+        var dirty = isBatchDraftDirty();
+        var canSave = dirty && !state.batchSaving;
+        el.ownBatchConfirm.disabled = !canSave;
+        el.ownBatchConfirm.setAttribute('aria-disabled', canSave ? 'false' : 'true');
+        if (!state.batchSaving) el.ownBatchConfirm.textContent = '确认保存';
+    }
+
+    function ownBatchVisibleItem(item) {
+        return !!(item && item.uuid);
+    }
+
+    function groupTabLabel(groupKey) {
+        var meta =
+            GROUP_META[groupKey] ||
+            ((state.meta && state.meta.groups && state.meta.groups[groupKey]) || {});
+        return meta.tab_label || meta.label_zh || groupKey;
+    }
+
+    function batchTypeFoldKey(groupKey, typeKey) {
+        return String(groupKey || '') + '\x1e' + String(typeKey || '');
+    }
+
+    function visibleBatchTypeKeysInGroup(groupKey, typeMap) {
+        if (!typeMap) return [];
+        return orderedTypeKeysForBatch(groupKey, typeMap).filter(function (typeKey) {
+            return (typeMap[typeKey] || []).some(ownBatchVisibleItem);
+        });
+    }
+
+    function setBatchGroupExpanded(groupKey, expanded) {
+        if (!groupKey) return;
+        if (!expanded) {
+            delete state.batchExpandedGroups[groupKey];
+            var prefix = String(groupKey) + '\x1e';
+            Object.keys(state.batchExpandedTypes).forEach(function (tfk) {
+                if (tfk.indexOf(prefix) === 0) delete state.batchExpandedTypes[tfk];
+            });
+            return;
+        }
+        state.batchExpandedGroups[groupKey] = true;
+        var flat = buildOwnedBatchBucketsFlat();
+        var visibleTypes = visibleBatchTypeKeysInGroup(groupKey, flat[groupKey]);
+        if (visibleTypes.length === 1) {
+            state.batchExpandedTypes[batchTypeFoldKey(groupKey, visibleTypes[0])] = true;
+        }
+    }
+
+    function buildOwnedBatchBucketsFlat() {
+        var buckets = {};
+        var catalog = batchCatalogItems();
+        catalog.forEach(function (item) {
+            if (!item || !item.uuid) return;
+            var groupKey = item.nav_group || 'other';
+            if (groupKey === 'module') groupKey = 'mining';
+            var typeKey = item.nav_type || 'other';
+            if (!buckets[groupKey]) buckets[groupKey] = {};
+            if (!buckets[groupKey][typeKey]) buckets[groupKey][typeKey] = [];
+            buckets[groupKey][typeKey].push(item);
+        });
+        return buckets;
+    }
+
+    function orderedBatchGroupKeys(flat) {
+        return enumerateSidebarGroupKeys().filter(function (g) {
+            return flat && flat[g] && Object.keys(flat[g]).length;
+        });
+    }
+
+    function sortBatchItems(items) {
+        return (items || []).slice().sort(function (a, b) {
+            return blueprintDisplayName(a).localeCompare(blueprintDisplayName(b), 'zh-CN');
+        });
+    }
+
+    function orderedTypeKeysForBatch(groupKey, typeMap) {
+        var order = visibleTypesForGroup(groupKey);
+        var keys = Object.keys(typeMap || {});
+        if (!order.length) {
+            return sortBatchTypeKeys(keys);
+        }
+        return keys.slice().sort(function (a, b) {
+            var ai = order.indexOf(a);
+            var bi = order.indexOf(b);
+            if (ai < 0) ai = order.length + 10;
+            if (bi < 0) bi = order.length + 10;
+            if (ai !== bi) return ai - bi;
+            return typeLabel(a).localeCompare(typeLabel(b), 'zh-CN');
+        });
+    }
+
+    function sortBatchTypeKeys(keys) {
+        return (keys || []).slice().sort(function (a, b) {
+            return typeLabel(a).localeCompare(typeLabel(b), 'zh-CN');
+        });
+    }
+
+    function countOwnedInItems(items) {
+        var src = batchOwnedActive();
+        var n = 0;
+        (items || []).forEach(function (it) {
+            if (it && it.uuid && src[it.uuid]) n += 1;
+        });
+        return n;
+    }
+
+    function setBatchDraftForUuids(ids, on, options) {
+        options = options || {};
+        if (!ids || !ids.length) return false;
+        if (!state.batchOwnedDraft) resetBatchOwnedDraft();
+        var draft = state.batchOwnedDraft;
+        var changed = false;
+        ids.forEach(function (id) {
+            if (!id) return;
+            if (on) {
+                if (!draft[id]) {
+                    draft[id] = true;
+                    changed = true;
+                }
+            } else if (draft[id]) {
+                delete draft[id];
+                changed = true;
+            }
+        });
+        if (!changed) return false;
+        renderOwnBatchBody();
+        syncBatchConfirmUi();
+        return true;
+    }
+
+    function setBatchDraftAllOwned(on) {
+        return setBatchDraftForUuids(batchCatalogUuids(), !!on);
+    }
+
+    function measureBatchSlide() {
+        if (!el.ownBatchSlideTrack || !el.ownBatchSlideKnob) return;
+        var track = el.ownBatchSlideTrack.getBoundingClientRect();
+        var knob = el.ownBatchSlideKnob.getBoundingClientRect();
+        batchSlideMetrics.trackLeft = track.left;
+        batchSlideMetrics.max = Math.max(8, track.width - knob.width - 4);
+    }
+
+    function setBatchSlideProgress(progress, dragging) {
+        var p = Math.max(0, Math.min(1, progress));
+        state.batchSlideProgress = p;
+        if (!el.ownBatchSlide) return;
+        el.ownBatchSlide.classList.toggle('is-dragging', !!dragging);
+        var px = p * batchSlideMetrics.max;
+        if (el.ownBatchSlideKnob) {
+            el.ownBatchSlideKnob.style.transform = 'translate(' + px + 'px, -50%)';
+        }
+        if (el.ownBatchSlideFill) el.ownBatchSlideFill.style.width = p * 100 + '%';
+        if (el.ownBatchSlideLabel) {
+            el.ownBatchSlideLabel.textContent =
+                p >= BATCH_SLIDE_COMMIT ? '释放以确认' : p > 0.15 ? '请继续滑动' : '向右滑动以提交';
+        }
+    }
+
+    function resetBatchSaveSlide() {
+        state.batchSlideProgress = 0;
+        batchSlideDrag.active = false;
+        batchSlideDrag.pointerId = null;
+        if (el.ownBatchSlide) {
+            el.ownBatchSlide.classList.remove('is-dragging', 'is-done');
+        }
+        measureBatchSlide();
+        setBatchSlideProgress(0, false);
+    }
+
+    function openBatchSaveSheet() {
+        if (!isBatchDraftDirty() || state.batchSaving) return;
+        if (!el.ownBatchSaveSheet) {
+            applyBatchOwnedDraft();
+            return;
+        }
+        resetBatchSaveSlide();
+        el.ownBatchSaveSheet.hidden = false;
+        requestAnimationFrame(function () {
+            measureBatchSlide();
+            if (el.ownBatchSlideKnob) el.ownBatchSlideKnob.focus();
+        });
+    }
+
+    function closeBatchSaveSheet() {
+        if (el.ownBatchSaveSheet) el.ownBatchSaveSheet.hidden = true;
+        resetBatchSaveSlide();
+    }
+
+    function commitBatchSaveSlide() {
+        if (!el.ownBatchSlide) return;
+        el.ownBatchSlide.classList.add('is-done');
+        if (el.ownBatchSlideLabel) el.ownBatchSlideLabel.textContent = '正在写入…';
+        setBatchSlideProgress(1, false);
+        closeBatchSaveSheet();
+        applyBatchOwnedDraft();
+    }
+
+    function finishBatchSlideDrag(commit) {
+        batchSlideDrag.active = false;
+        batchSlideDrag.pointerId = null;
+        if (el.ownBatchSlide) el.ownBatchSlide.classList.remove('is-dragging');
+        if (commit && state.batchSlideProgress >= BATCH_SLIDE_COMMIT) {
+            commitBatchSaveSlide();
+        } else {
+            setBatchSlideProgress(0, false);
+        }
+    }
+
+    function bindBatchSaveSlide() {
+        if (!el.ownBatchSlideKnob || !el.ownBatchSlide) return;
+        el.ownBatchSlideKnob.addEventListener('pointerdown', function (ev) {
+            if (state.batchSaving) return;
+            ev.preventDefault();
+            measureBatchSlide();
+            batchSlideDrag.active = true;
+            batchSlideDrag.pointerId = ev.pointerId;
+            batchSlideDrag.startX = ev.clientX;
+            batchSlideDrag.startProgress = state.batchSlideProgress || 0;
+            el.ownBatchSlide.classList.add('is-dragging');
+            try {
+                el.ownBatchSlideKnob.setPointerCapture(ev.pointerId);
+            } catch (eCap) {}
+        });
+        el.ownBatchSlideKnob.addEventListener('pointermove', function (ev) {
+            if (!batchSlideDrag.active || ev.pointerId !== batchSlideDrag.pointerId) return;
+            var dx = ev.clientX - batchSlideDrag.startX;
+            var next = batchSlideDrag.startProgress + dx / batchSlideMetrics.max;
+            setBatchSlideProgress(next, true);
+        });
+        function endSlidePointer(ev, commit) {
+            if (ev.pointerId !== batchSlideDrag.pointerId) return;
+            try {
+                el.ownBatchSlideKnob.releasePointerCapture(ev.pointerId);
+            } catch (eRel) {}
+            finishBatchSlideDrag(commit);
+        }
+        el.ownBatchSlideKnob.addEventListener('pointerup', function (ev) {
+            endSlidePointer(ev, true);
+        });
+        el.ownBatchSlideKnob.addEventListener('pointercancel', function (ev) {
+            endSlidePointer(ev, false);
+        });
+        window.addEventListener('resize', function () {
+            if (el.ownBatchSaveSheet && !el.ownBatchSaveSheet.hidden) measureBatchSlide();
+        });
+    }
+
+    function applyBatchOwnedDraft() {
+        if (state.batchSaving || !state.batchOwnedDraft || !isBatchDraftDirty()) return;
+        closeBatchSaveSheet();
+        state.batchSaving = true;
+        if (el.ownBatchConfirm) {
+            el.ownBatchConfirm.disabled = true;
+            el.ownBatchConfirm.textContent = '写入中…';
+        }
+        state.owned = Object.assign({}, state.batchOwnedDraft);
+        saveOwnedBlueprints();
+        if (state.scope === 'mine') {
+            publishBlueprintList(state.catalog);
+            state.listVirt.measured = false;
+            renderBlueprintList();
+        } else {
+            state.listVirt.measured = false;
+            renderBlueprintList();
+        }
+        syncOwnControls();
+        resetBatchOwnedDraft();
+        renderOwnBatchBody();
+        state.batchSaving = false;
+        state.batchConfirmFlash = true;
+        if (el.ownBatchConfirm) {
+            el.ownBatchConfirm.textContent = '已同步';
+            el.ownBatchConfirm.disabled = true;
+        }
+        if (batchConfirmSavedTimer) clearTimeout(batchConfirmSavedTimer);
+        batchConfirmSavedTimer = setTimeout(function () {
+            batchConfirmSavedTimer = null;
+            state.batchConfirmFlash = false;
+            syncBatchConfirmUi();
+        }, 2200);
+    }
+
+    function visibleBatchItemsFromCatalog() {
+        return batchCatalogItems().filter(function (item) {
+            return item && item.uuid && ownBatchVisibleItem(item);
+        });
+    }
+
+    function renderOwnBatchBody() {
+        if (!el.ownBatchBody) return;
+        var flat = buildOwnedBatchBucketsFlat();
+        if (!batchCatalogReady()) {
+            el.ownBatchBody.innerHTML = '<p class="bp-own-batch__empty">正在加载全部蓝图…</p>';
+            return;
+        }
+        var html = [];
+        var any = false;
+        orderedBatchGroupKeys(flat).forEach(function (groupKey) {
+            var typeMap = flat[groupKey];
+            if (!typeMap) return;
+            var groupItems = [];
+            var typeKeys = orderedTypeKeysForBatch(groupKey, typeMap);
+            var typeBlocks = [];
+            typeKeys.forEach(function (typeKey) {
+                var rawItems = sortBatchItems(typeMap[typeKey]);
+                var items = rawItems.filter(ownBatchVisibleItem);
+                if (!items.length) return;
+                groupItems = groupItems.concat(items);
+                var ownedInType = countOwnedInItems(items);
+                var rowHtml = items
+                    .map(function (it) {
+                        var checked = !!batchOwnedActive()[it.uuid];
+                        var meta = blueprintBatchRowMeta(it);
+                        return (
+                            '<label class="bp-own-batch__row">' +
+                            '<input type="checkbox" data-batch-uuid="' +
+                            escapeHtml(it.uuid) +
+                            '"' +
+                            (checked ? ' checked' : '') +
+                            '>' +
+                            '<span class="bp-own-batch__name">' +
+                            escapeHtml(blueprintDisplayName(it)) +
+                            '</span>' +
+                            (meta
+                                ? '<span class="bp-own-batch__meta">' + escapeHtml(meta) + '</span>'
+                                : '') +
+                            '</label>'
+                        );
+                    })
+                    .join('');
+                var typeTitle = typeLabel(typeKey) + ' (' + items.length + ')';
+                var typeFoldKey = batchTypeFoldKey(groupKey, typeKey);
+                var typeExpanded = !!state.batchExpandedTypes[typeFoldKey];
+                typeBlocks.push(
+                    '<div class="bp-own-batch__type' +
+                    (typeExpanded ? ' is-expanded' : ' is-collapsed') +
+                    '">' +
+                    '<div class="bp-own-batch__type-head">' +
+                    '<button type="button" class="bp-own-batch__type-toggle" data-batch-type-toggle data-batch-group="' +
+                    escapeHtml(groupKey) +
+                    '" data-batch-type="' +
+                    escapeHtml(typeKey) +
+                    '" aria-expanded="' +
+                    (typeExpanded ? 'true' : 'false') +
+                    '">' +
+                    '<span class="bp-own-batch__fold" aria-hidden="true"></span>' +
+                    '<span class="bp-own-batch__type-name">' +
+                    escapeHtml(typeTitle) +
+                    '</span>' +
+                    '</button>' +
+                    '<span class="bp-own-batch__type-batch" role="group" aria-label="' +
+                    escapeHtml(typeLabel(typeKey)) +
+                    '批量设置">' +
+                    '<button type="button" class="bp-own-batch__batch-btn bp-own-batch__batch-btn--own" data-batch-scope="type" data-batch-group="' +
+                    escapeHtml(groupKey) +
+                    '" data-batch-type="' +
+                    escapeHtml(typeKey) +
+                    '" data-batch-on="1" title="本小类全部勾选为已拥有">全选设置已拥有</button>' +
+                    '<button type="button" class="bp-own-batch__batch-btn bp-own-batch__batch-btn--clear" data-batch-scope="type" data-batch-group="' +
+                    escapeHtml(groupKey) +
+                    '" data-batch-type="' +
+                    escapeHtml(typeKey) +
+                    '" data-batch-on="0" title="本小类全部设为未拥有">全选设置未拥有</button>' +
+                    '</span>' +
+                    '<span class="bp-own-batch__count" title="已拥有 / 本小类数量">' +
+                    ownedInType +
+                    '/' +
+                    items.length +
+                    '</span>' +
+                    '</div>' +
+                    '<div class="bp-own-batch__type-body"' +
+                    (typeExpanded ? '' : ' hidden') +
+                    '>' +
+                    '<div class="bp-own-batch__rows">' +
+                    rowHtml +
+                    '</div></div></div>'
+                );
+            });
+            if (!typeBlocks.length) return;
+            any = true;
+            var ownedInGroup = countOwnedInItems(groupItems);
+            var groupExpanded = !!state.batchExpandedGroups[groupKey];
+            var groupTitle = groupTabLabel(groupKey) + ' (' + groupItems.length + ')';
+            html.push(
+                '<section class="bp-own-batch__group' +
+                (groupExpanded ? ' is-expanded' : ' is-collapsed') +
+                '">' +
+                '<button type="button" class="bp-own-batch__group-head" data-batch-group-toggle="' +
+                escapeHtml(groupKey) +
+                '" aria-expanded="' +
+                (groupExpanded ? 'true' : 'false') +
+                '">' +
+                '<span class="bp-own-batch__fold" aria-hidden="true"></span>' +
+                '<span class="bp-own-batch__group-name">' +
+                escapeHtml(groupTitle) +
+                '</span>' +
+                '<span class="bp-own-batch__count" title="已拥有 / 本大类数量">' +
+                ownedInGroup +
+                '/' +
+                groupItems.length +
+                '</span>' +
+                '</button>' +
+                '<div class="bp-own-batch__group-body"' +
+                (groupExpanded ? '' : ' hidden') +
+                '>' +
+                typeBlocks.join('') +
+                '</div>' +
+                '</section>'
+            );
+        });
+        el.ownBatchBody.innerHTML = any
+            ? html.join('')
+            : '<p class="bp-own-batch__empty">没有可展示的蓝图。</p>';
+        syncBatchConfirmUi();
+    }
+
+    function openOwnBatchDialog() {
+        if (!blueprintUserKey() || !el.ownBatchDialog) return;
+        state.batchExpandedGroups = {};
+        state.batchExpandedTypes = {};
+        state.batchSaving = false;
+        state.batchConfirmFlash = false;
+        if (batchConfirmSavedTimer) {
+            clearTimeout(batchConfirmSavedTimer);
+            batchConfirmSavedTimer = null;
+        }
+        resetBatchOwnedDraft();
+        syncBatchConfirmUi();
+        el.ownBatchDialog.hidden = false;
+        document.body.classList.add('bp-own-batch-open');
+        el.ownBatchBody.innerHTML = '<p class="bp-own-batch__empty">正在加载全部蓝图…</p>';
+        batchCatalogCache = null;
+        fetchAllBlueprintsForBatch({ force: true })
+            .then(function () {
+                renderOwnBatchBody();
+                syncBatchConfirmUi();
+            })
+            .catch(function () {
+                if (el.ownBatchBody) {
+                    el.ownBatchBody.innerHTML = '<p class="bp-own-batch__empty">蓝图列表加载失败，请稍后重试。</p>';
+                }
+            });
+        if (el.ownBatchMarkAll) el.ownBatchMarkAll.focus();
+    }
+
+    function closeOwnBatchDialog(discardDraft) {
+        if (!el.ownBatchDialog) return;
+        closeBatchSaveSheet();
+        if (discardDraft !== false) state.batchOwnedDraft = null;
+        state.batchSaving = false;
+        state.batchConfirmFlash = false;
+        if (batchConfirmSavedTimer) {
+            clearTimeout(batchConfirmSavedTimer);
+            batchConfirmSavedTimer = null;
+        }
+        el.ownBatchDialog.hidden = true;
+        document.body.classList.remove('bp-own-batch-open');
+        if (el.ownBatchGear) el.ownBatchGear.focus();
+    }
+
+    function closeConfirmModal(result) {
+        if (el.confirmDialog) el.confirmDialog.hidden = true;
+        var resolve = confirmResolver;
+        confirmResolver = null;
+        if (resolve) resolve(!!result);
+    }
+
+    function askConfirm(opts) {
+        opts = opts || {};
+        return new Promise(function (resolve) {
+            if (!el.confirmBackdrop || !el.confirmMessage || !el.confirmOk) {
+                resolve(window.confirm(opts.message || '确定？'));
+                return;
+            }
+            confirmResolver = resolve;
+            if (el.confirmTitle) el.confirmTitle.textContent = opts.title || '请确认';
+            el.confirmMessage.textContent = opts.message || '确定？';
+            el.confirmOk.textContent = opts.confirmText || '确认';
+            if (el.confirmCancel) {
+                el.confirmCancel.hidden = false;
+                el.confirmCancel.textContent = opts.cancelText || '再想想';
+            }
+            el.confirmBackdrop.hidden = false;
+            if (el.confirmCancel) el.confirmCancel.focus();
+        });
+    }
+
+    function bindBpConfirmEvents() {
+        if (el.confirmClose) el.confirmClose.addEventListener('click', function () { closeConfirmModal(false); });
+        if (el.confirmCancel) el.confirmCancel.addEventListener('click', function () { closeConfirmModal(false); });
+        if (el.confirmOk) el.confirmOk.addEventListener('click', function () { closeConfirmModal(true); });
+        if (el.confirmBackdrop) {
+            el.confirmBackdrop.addEventListener('click', function (ev) {
+                if (ev.target === el.confirmBackdrop) closeConfirmModal(false);
+            });
+        }
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key !== 'Escape' || !el.confirmBackdrop || el.confirmBackdrop.hidden) return;
+            ev.preventDefault();
+            ev.stopPropagation();
+            closeConfirmModal(false);
+        }, true);
+    }
+
+    function tryCloseOwnBatchDialog() {
+        if (el.ownBatchSaveSheet && !el.ownBatchSaveSheet.hidden) {
+            closeBatchSaveSheet();
+            return;
+        }
+        if (isBatchDraftDirty()) {
+            askConfirm({
+                title: '未提交的变更',
+                message: '当前调整尚未写入本机，关闭将丢弃本次编辑。',
+                confirmText: '仍要关闭',
+                cancelText: '继续编辑',
+            }).then(function (ok) {
+                if (ok) closeOwnBatchDialog(true);
+            });
+            return;
+        }
+        closeOwnBatchDialog(true);
+    }
+
+    function batchNavGroupKey(item) {
+        var g = (item && item.nav_group) || 'other';
+        return g === 'module' ? 'mining' : g;
+    }
+
+    function uuidsForBatchScope(scope, groupKey, typeKey) {
+        return batchCatalogItems()
+            .filter(function (item) {
+                if (!item || !item.uuid) return false;
+                if (batchNavGroupKey(item) !== groupKey) return false;
+                if (scope === 'type' && item.nav_type !== typeKey) return false;
+                return ownBatchVisibleItem(item);
+            })
+            .map(function (item) {
+                return item.uuid;
+            });
+    }
+
+    function bindOwnBatchEvents() {
+        if (el.ownBatchGear) {
+            el.ownBatchGear.addEventListener('click', function () {
+                if (!blueprintUserKey()) return;
+                openOwnBatchDialog();
+            });
+        }
+        if (el.ownBatchClose) {
+            el.ownBatchClose.addEventListener('click', function () {
+                tryCloseOwnBatchDialog();
+            });
+        }
+        if (el.ownBatchBackdrop) {
+            el.ownBatchBackdrop.addEventListener('click', function () {
+                tryCloseOwnBatchDialog();
+            });
+        }
+        if (el.ownBatchCancel) {
+            el.ownBatchCancel.addEventListener('click', function () {
+                tryCloseOwnBatchDialog();
+            });
+        }
+        if (el.ownBatchConfirm) {
+            el.ownBatchConfirm.addEventListener('click', function () {
+                openBatchSaveSheet();
+            });
+        }
+        if (el.ownBatchSaveBack) {
+            el.ownBatchSaveBack.addEventListener('click', function () {
+                closeBatchSaveSheet();
+            });
+        }
+        bindBatchSaveSlide();
+        if (el.ownBatchDialog) {
+            el.ownBatchDialog.addEventListener('keydown', function (ev) {
+                if (ev.key !== 'Escape') return;
+                if (el.confirmBackdrop && !el.confirmBackdrop.hidden) return;
+                ev.preventDefault();
+                tryCloseOwnBatchDialog();
+            });
+        }
+        if (el.ownBatchMarkAll) {
+            el.ownBatchMarkAll.addEventListener('click', function () {
+                setBatchDraftAllOwned(true);
+            });
+        }
+        if (el.ownBatchMarkNone) {
+            el.ownBatchMarkNone.addEventListener('click', function () {
+                setBatchDraftAllOwned(false);
+            });
+        }
+        if (el.ownBatchBody) {
+            el.ownBatchBody.addEventListener('change', function (ev) {
+                var input = ev.target;
+                if (!input || input.type !== 'checkbox' || !el.ownBatchBody.contains(input)) return;
+                if (!input.getAttribute('data-batch-uuid')) return;
+                setBatchDraftForUuids([input.getAttribute('data-batch-uuid')], input.checked);
+            });
+            el.ownBatchBody.addEventListener('click', function (ev) {
+                var typeFold = ev.target.closest('[data-batch-type-toggle]');
+                if (typeFold && el.ownBatchBody.contains(typeFold)) {
+                    if (
+                        ev.target.closest(
+                            '.bp-own-batch__mini, .bp-own-batch__batch-btn, .bp-own-batch__type-batch, [data-batch-scope]'
+                        )
+                    )
+                        return;
+                    var tg = typeFold.getAttribute('data-batch-group');
+                    var tt = typeFold.getAttribute('data-batch-type');
+                    if (tg && tt) {
+                        var tfk = batchTypeFoldKey(tg, tt);
+                        if (state.batchExpandedTypes[tfk]) {
+                            delete state.batchExpandedTypes[tfk];
+                        } else {
+                            state.batchExpandedTypes[tfk] = true;
+                        }
+                        renderOwnBatchBody();
+                    }
+                    return;
+                }
+                var fold = ev.target.closest('[data-batch-group-toggle]');
+                if (fold && el.ownBatchBody.contains(fold)) {
+                    if (ev.target.closest('.bp-own-batch__mini, [data-batch-scope]')) return;
+                    var gk = fold.getAttribute('data-batch-group-toggle');
+                    if (gk) {
+                        setBatchGroupExpanded(gk, !state.batchExpandedGroups[gk]);
+                        renderOwnBatchBody();
+                    }
+                    return;
+                }
+                var btn = ev.target.closest('[data-batch-scope]');
+                if (!btn || !el.ownBatchBody.contains(btn) || btn.disabled) return;
+                var groupKey = btn.getAttribute('data-batch-group');
+                var typeKey = btn.getAttribute('data-batch-type');
+                if (!groupKey || !typeKey) return;
+                var on = btn.getAttribute('data-batch-on') === '1';
+                var scope = btn.getAttribute('data-batch-scope');
+                var ids = uuidsForBatchScope(scope, groupKey, typeKey);
+                setBatchDraftForUuids(ids, on);
+            });
+        }
+    }
+
     function loadOwnedBlueprints() {
         state.owned = {};
         var user = blueprintUserKey();
@@ -1530,10 +2335,18 @@
         var loggedIn = !!blueprintUserKey();
         if (!loggedIn) state.scope = 'all';
         if (el.ownScope) el.ownScope.hidden = !loggedIn;
+        if (el.ownBatchGear) el.ownBatchGear.hidden = !loggedIn;
         if (el.ownScope) {
             el.ownScope.querySelectorAll('.bp-own__btn').forEach(function (btn) {
                 btn.classList.toggle('is-active', btn.getAttribute('data-scope') === state.scope);
             });
+        }
+        if (el.markOwned) {
+            el.markOwned.classList.toggle('is-on', !!state.markOwned);
+            el.markOwned.setAttribute('aria-checked', state.markOwned ? 'true' : 'false');
+            var markLabel = state.markOwned ? '全部蓝图已标注已拥有' : '全部蓝图不标注已拥有';
+            el.markOwned.setAttribute('aria-label', markLabel);
+            el.markOwned.title = markLabel;
         }
         var id = (state.blueprint && state.blueprint.uuid) || state.selectedId;
         if (el.ownToggle) {
@@ -3925,6 +4738,8 @@
             });
         }
         bindSearchEvents();
+        bindBpConfirmEvents();
+        bindOwnBatchEvents();
         if (el.ownScope) {
             el.ownScope.addEventListener('click', function (ev) {
                 var btn = ev.target.closest('[data-scope]');
@@ -3934,6 +4749,20 @@
                 state.listVirt.measured = false;
                 renderBlueprintList();
                 syncOwnControls();
+            });
+        }
+        if (el.markOwned) {
+            el.markOwned.addEventListener('click', function (ev) {
+                ev.stopPropagation();
+                if (!blueprintUserKey()) return;
+                state.markOwned = !state.markOwned;
+                saveMarkOwned();
+                syncOwnControls();
+                revealMarkSwitchLabel(el.markOwned);
+                if (state.scope !== 'mine') {
+                    state.listVirt.measured = false;
+                    renderBlueprintList();
+                }
             });
         }
         if (el.ownToggle) {
@@ -3985,6 +4814,30 @@
         el.blueprintList = $('bpBlueprintList');
         el.listEmpty = $('bpListEmpty');
         el.ownScope = $('bpOwnScope');
+        el.markOwned = $('bpMarkOwned');
+        el.ownBatchGear = $('bpOwnBatchGear');
+        el.ownBatchDialog = $('bpOwnBatchDialog');
+        el.ownBatchBackdrop = $('bpOwnBatchBackdrop');
+        el.ownBatchClose = $('bpOwnBatchClose');
+        el.ownBatchMarkAll = $('bpOwnBatchMarkAll');
+        el.ownBatchMarkNone = $('bpOwnBatchMarkNone');
+        el.ownBatchCancel = $('bpOwnBatchCancel');
+        el.ownBatchConfirm = $('bpOwnBatchConfirm');
+        el.ownBatchSaveSheet = $('bpOwnBatchSaveSheet');
+        el.ownBatchSaveBack = $('bpOwnBatchSaveBack');
+        el.ownBatchSlide = $('bpOwnBatchSlide');
+        el.ownBatchSlideTrack = $('bpOwnBatchSlideTrack');
+        el.ownBatchSlideFill = $('bpOwnBatchSlideFill');
+        el.ownBatchSlideKnob = $('bpOwnBatchSlideKnob');
+        el.ownBatchSlideLabel = $('bpOwnBatchSlideLabel');
+        el.ownBatchBody = $('bpOwnBatchBody');
+        el.confirmDialog = $('bpConfirmDialog');
+        el.confirmBackdrop = $('bpConfirmBackdrop');
+        el.confirmTitle = $('bpConfirmTitle');
+        el.confirmMessage = $('bpConfirmMessage');
+        el.confirmClose = $('bpConfirmClose');
+        el.confirmCancel = $('bpConfirmCancel');
+        el.confirmOk = $('bpConfirmOk');
         el.ownToggle = $('bpOwnToggle');
         el.listWrap = document.querySelector('.bp-list-wrap');
         el.listCount = $('bpListCount');
@@ -4025,6 +4878,7 @@
             if (deepLinkId) state.selectedId = deepLinkId;
         }
         loadOwnedBlueprints();
+        loadMarkOwned();
         syncOwnControls();
         bindEvents();
         wireBlueprintListEvents();

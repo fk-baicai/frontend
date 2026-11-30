@@ -22,6 +22,7 @@
     var tileSerial = 0;
     var searchTimer = null;
     var pageCache = new Map();
+    var pendingOpenMissionRef = "";
     var board = document.getElementById("mcBoard");
     var api = window.ShipComponentBlueprints;
 
@@ -307,6 +308,22 @@
         pager.innerHTML = html;
     }
 
+    function findRowRef(row) {
+        return String((row && row.uuid) || "").trim();
+    }
+
+    function openPendingMissionOnBoard() {
+        var ref = String(pendingOpenMissionRef || "").trim();
+        if (!ref || !board) return;
+        var inPage = state.rows.some(function (row) {
+            return findRowRef(row) === ref;
+        });
+        if (inPage && api.navigateToPrerequisiteMission) {
+            pendingOpenMissionRef = "";
+            api.navigateToPrerequisiteMission(board, ref);
+        }
+    }
+
     function renderBoard() {
         var slice = state.rows.map(asMission);
         document.getElementById("mcCount").textContent = state.total + " 组 · " + state.contracts + " 条";
@@ -339,6 +356,7 @@
             if (rest.length) requestAnimationFrame(pump);
         }
         requestAnimationFrame(pump);
+        requestAnimationFrame(openPendingMissionOnBoard);
     }
 
     function sortButton(key, label, extraClass) {
@@ -584,6 +602,31 @@
     pagerEl.addEventListener("pointerleave", function () {
         pagerEl.classList.remove("is-hot");
     });
+
+    window.addEventListener("uss-open-mission-contract", function (event) {
+        var detail = (event && event.detail) || {};
+        var ref = String(detail.ref || "").trim();
+        var q = String(detail.q || "").trim();
+        if (!ref) return;
+        pendingOpenMissionRef = ref;
+        if (q && q !== state.q) {
+            state.q = q;
+            state.page = 0;
+            var queryInput = document.getElementById("mcQuery");
+            if (queryInput) queryInput.value = q;
+            loadPage();
+            return;
+        }
+        openPendingMissionOnBoard();
+    });
+
+    try {
+        var bootParams = new URLSearchParams(window.location.search || "");
+        var bootOpen = bootParams.get("open");
+        if (bootOpen) pendingOpenMissionRef = bootOpen;
+    } catch (e) {
+        /* ignore */
+    }
 
     api.wirePanel(board);
     loadPage();

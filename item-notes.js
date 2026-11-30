@@ -35,7 +35,8 @@
                 avatarUrl: sess.avatarUrl || "",
                 rankLabel: sess.rsiRankLabel || "",
                 rankIcon: sess.rsiRankIconUrl || "",
-                isSuperAdmin: !!sess.isSuperAdmin
+                isSuperAdmin: !!sess.isSuperAdmin,
+                avatarFrame: !!(sess.avatarFrameOn && sess.avatarFrameOwned)
             };
         } catch (e) {
             return null;
@@ -321,7 +322,7 @@
                 avatarUrl: viewer ? viewer.avatarUrl : "",
                 rankLabel: viewer ? viewer.rankLabel : "",
                 rankIcon: viewer ? viewer.rankIcon : "",
-                avatarFrame: false
+                avatarFrame: !!(viewer && viewer.avatarFrame)
             };
             var parentId = parent && parent.id ? parent.id : "";
             if (!viewer) localStorage.setItem("min-note-name", String(name.value || "").trim());
