@@ -2127,7 +2127,7 @@
     function askConfirm(opts) {
         opts = opts || {};
         return new Promise(function (resolve) {
-            if (!el.confirmBackdrop || !el.confirmMessage || !el.confirmOk) {
+            if (!el.confirmDialog || !el.confirmMessage || !el.confirmOk) {
                 resolve(window.confirm(opts.message || '确定？'));
                 return;
             }
@@ -2137,9 +2137,9 @@
             el.confirmOk.textContent = opts.confirmText || '确认';
             if (el.confirmCancel) {
                 el.confirmCancel.hidden = false;
-                el.confirmCancel.textContent = opts.cancelText || '再想想';
+                el.confirmCancel.textContent = opts.cancelText || '继续编辑';
             }
-            el.confirmBackdrop.hidden = false;
+            el.confirmDialog.hidden = false;
             if (el.confirmCancel) el.confirmCancel.focus();
         });
     }
@@ -2149,12 +2149,12 @@
         if (el.confirmCancel) el.confirmCancel.addEventListener('click', function () { closeConfirmModal(false); });
         if (el.confirmOk) el.confirmOk.addEventListener('click', function () { closeConfirmModal(true); });
         if (el.confirmBackdrop) {
-            el.confirmBackdrop.addEventListener('click', function (ev) {
-                if (ev.target === el.confirmBackdrop) closeConfirmModal(false);
+            el.confirmBackdrop.addEventListener('click', function () {
+                closeConfirmModal(false);
             });
         }
         document.addEventListener('keydown', function (ev) {
-            if (ev.key !== 'Escape' || !el.confirmBackdrop || el.confirmBackdrop.hidden) return;
+            if (ev.key !== 'Escape' || !el.confirmDialog || el.confirmDialog.hidden) return;
             ev.preventDefault();
             ev.stopPropagation();
             closeConfirmModal(false);
@@ -2234,7 +2234,7 @@
         if (el.ownBatchDialog) {
             el.ownBatchDialog.addEventListener('keydown', function (ev) {
                 if (ev.key !== 'Escape') return;
-                if (el.confirmBackdrop && !el.confirmBackdrop.hidden) return;
+                if (el.confirmDialog && !el.confirmDialog.hidden) return;
                 ev.preventDefault();
                 tryCloseOwnBatchDialog();
             });
@@ -4880,10 +4880,19 @@
         loadOwnedBlueprints();
         loadMarkOwned();
         syncOwnControls();
-        bindEvents();
-        wireBlueprintListEvents();
-        wireVirtualListScroll();
-        wireMaterialsPanel();
+        try {
+            bindEvents();
+            wireBlueprintListEvents();
+            wireVirtualListScroll();
+            wireMaterialsPanel();
+        } catch (bootErr) {
+            console.error('[blueprint-crafting] init failed', bootErr);
+            showGate(
+                (bootErr && bootErr.message) ||
+                    '页面脚本初始化失败，请强刷后重试；若仍空白请确认已上传最新 blueprint-crafting.js'
+            );
+            return;
+        }
 
         fetchJson('/api/sc/blueprints/meta')
             .then(function (meta) {
