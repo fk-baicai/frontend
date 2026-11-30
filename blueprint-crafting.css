@@ -483,11 +483,14 @@ html:has(body.bp-craft-body) {
     transition: max-width 0.28s ease, opacity 0.22s ease;
 }
 
-.bp-mark-switch:hover .bp-mark-switch__text,
-.bp-mark-switch:focus-visible .bp-mark-switch__text,
-.bp-mark-switch.is-label-reveal .bp-mark-switch__text {
+.bp-mark-switch.is-on .bp-mark-switch__text,
+.bp-mark-switch.is-on.is-label-reveal .bp-mark-switch__text {
     max-width: 5.5rem;
     opacity: 1;
+}
+
+.bp-mark-switch:not(.is-on) {
+    padding-right: 0.22rem;
 }
 
 .bp-confirm {

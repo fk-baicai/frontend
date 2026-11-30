@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="stylesheet" href="blueprint-crafting.css?v=121">
+    <link rel="stylesheet" href="blueprint-crafting.css?v=122">
     <link rel="stylesheet" href="page-share.css?v=10">
     <link rel="stylesheet" href="ship-components.css?v=164">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
@@ -178,7 +178,7 @@
                     <div class="bp-own__main">
                         <button type="button" class="bp-own__btn is-active" data-scope="all">全部蓝图</button>
                         <button type="button" class="bp-own__btn" data-scope="mine">我的蓝图</button>
-                        <button type="button" class="bp-mark-switch is-on" id="bpMarkOwned" role="switch" aria-checked="true" aria-label="在全部蓝图中标注已拥有"><span class="bp-mark-switch__text" aria-hidden="true">标注已有</span></button>
+                        <button type="button" class="bp-mark-switch" id="bpMarkOwned" role="switch" aria-checked="false" aria-label="开启后仅显示未拥有蓝图；关闭时显示全部并标注已拥有"><span class="bp-mark-switch__text" aria-hidden="true">仅未拥有</span></button>
                     </div>
                     <button type="button" class="bp-own-gear" id="bpOwnBatchGear" hidden aria-label="批量管理已拥有蓝图" title="批量管理已拥有">
                         <svg class="bp-own-gear__icon" viewBox="0 0 1024 1024" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -366,7 +366,7 @@
     <script src="ship-component-weapon-loadout.js?v=20" defer></script>
     <script src="item-notes.js?v=9" defer></script>
     <script src="ship-component-blueprints.js?v=67" defer></script>
-    <script src="blueprint-crafting.js?v=117" defer></script>
+    <script src="blueprint-crafting.js?v=119" defer></script>
     <script src="page-share.js?v=79" defer></script>
     <script src="site-footer.js?v=40" defer></script>
 </body>

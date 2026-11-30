@@ -140,7 +140,7 @@
         items: [],
         catalog: [],
         owned: {},
-        markOwned: true,
+        markOwned: false,
         batchOwnedDraft: null,
         batchSaving: false,
         batchConfirmFlash: false,
@@ -844,7 +844,13 @@
             el.blueprintList.style.setProperty('--bp-list-offset', '0');
             if (el.listPhantom) el.listPhantom.style.height = '0';
             if (el.listEmpty) {
-                el.listEmpty.textContent = state.scope === 'mine' ? '还没有保存的蓝图' : '暂无匹配蓝图';
+                if (state.scope === 'mine') {
+                    el.listEmpty.textContent = '还没有保存的蓝图';
+                } else if (state.scope === 'all' && blueprintUserKey() && state.markOwned) {
+                    el.listEmpty.textContent = '暂无未拥有蓝图';
+                } else {
+                    el.listEmpty.textContent = '暂无匹配蓝图';
+                }
                 el.listEmpty.hidden = false;
             }
             updateListCount();
@@ -1529,16 +1535,16 @@
 
     function showsOwnedMark(uuid) {
         if (!uuid || !state.owned[uuid]) return false;
-        if (state.scope === 'all' && !state.markOwned) return false;
+        if (state.scope === 'all' && state.markOwned) return false;
         return true;
     }
 
     function loadMarkOwned() {
         try {
             var raw = localStorage.getItem('ussBlueprintMarkOwned');
-            state.markOwned = raw == null ? true : raw === '1';
+            state.markOwned = raw === '1';
         } catch (e) {
-            state.markOwned = true;
+            state.markOwned = false;
         }
     }
 
@@ -2326,6 +2332,10 @@
         var view = state.catalog;
         if (state.scope === 'mine' && blueprintUserKey()) {
             view = state.catalog.filter(function (item) { return state.owned[item.uuid]; });
+        } else if (state.scope === 'all' && blueprintUserKey() && state.markOwned) {
+            view = state.catalog.filter(function (item) {
+                return item && item.uuid && !state.owned[item.uuid];
+            });
         }
         state.items = view;
         state.total = view.length;
@@ -2342,9 +2352,14 @@
             });
         }
         if (el.markOwned) {
+            var showAllScopeSwitch = loggedIn && state.scope === 'all';
+            el.markOwned.hidden = !showAllScopeSwitch;
             el.markOwned.classList.toggle('is-on', !!state.markOwned);
+            if (!state.markOwned) el.markOwned.classList.remove('is-label-reveal');
             el.markOwned.setAttribute('aria-checked', state.markOwned ? 'true' : 'false');
-            var markLabel = state.markOwned ? '全部蓝图已标注已拥有' : '全部蓝图不标注已拥有';
+            var markLabel = state.markOwned
+                ? '仅显示未拥有蓝图，已拥有已隐藏'
+                : '显示全部蓝图，并对已拥有条目展示标签';
             el.markOwned.setAttribute('aria-label', markLabel);
             el.markOwned.title = markLabel;
         }
@@ -4759,10 +4774,9 @@
                 saveMarkOwned();
                 syncOwnControls();
                 revealMarkSwitchLabel(el.markOwned);
-                if (state.scope !== 'mine') {
-                    state.listVirt.measured = false;
-                    renderBlueprintList();
-                }
+                publishBlueprintList(state.catalog);
+                state.listVirt.measured = false;
+                renderBlueprintList();
             });
         }
         if (el.ownToggle) {
@@ -4773,7 +4787,7 @@
                 if (state.owned[id]) delete state.owned[id];
                 else state.owned[id] = true;
                 saveOwnedBlueprints();
-                if (state.scope === 'mine') {
+                if (state.scope === 'mine' || state.scope === 'all') {
                     publishBlueprintList(state.catalog);
                     state.listVirt.measured = false;
                     renderBlueprintList();
