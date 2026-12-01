@@ -4161,6 +4161,20 @@ body.market-trades-body .uss-site-footer {
     padding: 0.45rem 0.35rem;
     font-size: 0.75rem;
     text-align: center;
+    text-decoration: none;
+}
+
+.market-card__manage-actions .market-btn:hover,
+.market-card__manage-actions .market-btn:focus,
+.market-card__manage-actions .market-btn:focus-visible {
+    text-decoration: none;
+}
+
+.market-trades-row__actions .market-btn,
+.market-trades-row__actions .market-btn:hover,
+.market-trades-row__actions .market-btn:focus,
+.market-trades-row__actions .market-btn:focus-visible {
+    text-decoration: none;
 }
 
 .market-card--purchase {

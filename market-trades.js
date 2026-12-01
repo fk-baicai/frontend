@@ -837,13 +837,35 @@
         return state.orders.find(function (o) { return o.id === id; }) || null;
     }
 
-    function openOrderEditor(orderId) {
+    async function openOrderEditor(orderId) {
         var id = String(orderId || '').trim();
         if (!id) return;
-        var url = (window.UssMarket && typeof window.UssMarket.listingEditUrl === 'function')
-            ? window.UssMarket.listingEditUrl(id)
-            : ('market-trades.html?edit=' + encodeURIComponent(id));
-        window.open(url, '_blank', 'noopener,noreferrer');
+        if (!window.UssMarket || typeof window.UssMarket.openEditModal !== 'function') {
+            window.alert('编辑功能未加载，请刷新页面后重试');
+            return;
+        }
+        var local = findOrder(id);
+        if (local) {
+            try {
+                await window.UssMarket.openEditModal(local);
+            } catch (e) {
+                window.alert((e && e.message) || '无法打开编辑');
+            }
+            return;
+        }
+        try {
+            var r = await fetch(joinUrl('/api/market/orders/' + encodeURIComponent(id)), {
+                headers: Object.assign({ Accept: 'application/json' }, authHeaders()),
+            });
+            var data = await r.json().catch(function () { return {}; });
+            if (!r.ok || !data.order) {
+                window.alert(formatTradeError(data, '无法打开该挂单编辑'));
+                return;
+            }
+            await window.UssMarket.openEditModal(data.order);
+        } catch (err) {
+            window.alert((err && err.message) || '加载挂单失败');
+        }
     }
 
     async function patchOrder(orderId, body) {
