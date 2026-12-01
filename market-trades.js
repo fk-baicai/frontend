@@ -437,21 +437,49 @@
         return '<button type="button" class="market-btn market-trades-btn-cancel-purchase" data-purchase-id="' + escapeHtml(purchaseId) + '">' + escapeHtml(label) + '</button>';
     }
 
+    function isHqPointsPurchase(p) {
+        var order = p && p.order;
+        if (!order || order.tradeType !== 'barter' || !order.items) return false;
+        return order.items.some(function (it) {
+            if (!it) return false;
+            if (String(it.componentId || '').trim() === 'uss-hq-points') return true;
+            if (String(it.categoryGroup || '').trim() === 'hq_points') return true;
+            var name = String(it.nameZh || it.name || '').replace(/\s+/g, '');
+            return name === '签到积分' || name === '积分';
+        });
+    }
+
     function buildPurchaseActions(p, role) {
         var actions = '';
+        var hqPending = p.status === 'pending' && isHqPointsPurchase(p);
         if (p.status === 'pending' || p.status === 'approved') {
-            if (role === 'buyer') {
+            if (hqPending && role === 'seller') {
+                actions =
+                    '<span class="market-trades-wait-hint">买家申请积分互换。同意后，买家才能完成并结算签到积分。</span>' +
+                    '<button type="button" class="market-btn market-btn--accent market-trades-btn-approve" data-purchase-id="' + escapeHtml(p.id) + '">同意</button>' +
+                    cancelPurchaseBtnHtml(p.id, '拒绝');
+            } else if (hqPending && role === 'buyer') {
+                actions =
+                    '<button type="button" class="market-btn market-trades-btn-chat" data-purchase-id="' + escapeHtml(p.id) + '">联系卖家</button>' +
+                    '<button type="button" class="market-btn market-trades-btn-cancel-purchase" data-purchase-id="' + escapeHtml(p.id) + '">取消申请</button>' +
+                    '<span class="market-trades-wait-hint">等待卖家同意后才能完成互换</span>';
+            } else if (role === 'buyer') {
                 if (state.closing[p.id] === 'rate') {
                     actions = finishReviewHtml(p.id);
                 } else {
                     actions =
                         '<button type="button" class="market-btn market-trades-btn-chat" data-purchase-id="' + escapeHtml(p.id) + '">联系卖家</button>' +
-                        '<button type="button" class="market-btn market-trades-btn-cancel-purchase" data-purchase-id="' + escapeHtml(p.id) + '">结束交易</button>' +
+                        (canCancelPurchase(p, 'buyer') ? cancelPurchaseBtnHtml(p.id, '取消订单') : '') +
                         '<button type="button" class="market-btn market-btn--accent market-trades-btn-finish" data-purchase-id="' + escapeHtml(p.id) + '">完成交易</button>';
                 }
+            } else if (isHqPointsPurchase(p) && p.status === 'approved') {
+                actions = '<span class="market-trades-wait-hint">已同意。买家完成后才会结算签到积分。双方都可以取消。</span>' +
+                    '<button type="button" class="market-btn market-trades-btn-chat" data-purchase-id="' + escapeHtml(p.id) + '">联系买家</button>' +
+                    (canCancelPurchase(p, 'seller') ? cancelPurchaseBtnHtml(p.id, '取消订单') : '');
             } else {
-                actions = '<span class="market-trades-wait-hint">买家已确认购买，可直接沟通。结束与评价由买家操作。</span>' +
-                    '<button type="button" class="market-btn market-trades-btn-chat" data-purchase-id="' + escapeHtml(p.id) + '">联系买家</button>';
+                actions = '<span class="market-trades-wait-hint">进行中。双方都可以取消，完成后由买家评价。</span>' +
+                    '<button type="button" class="market-btn market-trades-btn-chat" data-purchase-id="' + escapeHtml(p.id) + '">联系买家</button>' +
+                    (canCancelPurchase(p, 'seller') ? cancelPurchaseBtnHtml(p.id, '取消订单') : '');
             }
         } else if (p.status === 'completed') {
             if (p.completedBy === 'auto') {
@@ -712,7 +740,9 @@
                 partyHtml += '<span class="market-card__purchase-party-extra">交易：' + escapeHtml(String(sellerTrades)) + '</span>';
             }
         }
-        var status = PURCHASE_STATUS_LABEL[p.status] || p.status;
+        var status = (p.status === 'pending' && isHqPointsPurchase(p))
+            ? '待同意'
+            : (PURCHASE_STATUS_LABEL[p.status] || p.status);
         var highlightCls = state.highlightPurchaseId && state.highlightPurchaseId === p.id ? ' is-highlighted' : '';
         var actions = buildPurchaseActions(p, role);
         return (

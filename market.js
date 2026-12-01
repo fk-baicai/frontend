@@ -3053,7 +3053,9 @@
         purchaseBtn.classList.remove('market-btn--accent');
         purchaseBtn.classList.add('is-done');
         purchaseBtn.setAttribute('aria-disabled', 'true');
-        purchaseBtn.textContent = order.tradeType === 'barter' ? '已确认互换' : '已确认购买';
+        purchaseBtn.textContent = isHqPointsListing(order)
+            ? '已提交，等待卖家同意'
+            : (order.tradeType === 'barter' ? '已确认互换' : '已确认购买');
     }
 
     function joinLottery(order, btn) {
@@ -3217,13 +3219,15 @@
                     : '') +
                 (canPurchase
                     ? (
-                        '<p class="market-detail__hint" id="marketDetailPurchaseHint"' + (showPurchaseHint ? '' : ' hidden') + '>确认购买后可直接联系卖家。</p>' +
+                        '<p class="market-detail__hint" id="marketDetailPurchaseHint"' + (showPurchaseHint ? '' : ' hidden') + '>' +
+                        (isHqPointsListing(order) ? '已提交申请。卖家同意后才会结算签到积分。' : '确认购买后可直接联系卖家。') +
+                        '</p>' +
                         '<button type="button" class="market-btn market-detail__nudge" id="marketDetailContactBtn" data-order-id="' + escapeHtml(order.id) + '"' +
                         (options.purchaseId ? ' data-purchase-id="' + escapeHtml(options.purchaseId) + '"' : '') +
                         (showPurchaseHint ? '' : ' hidden') + '>联系卖家</button>' +
                         shareBtnHtml +
                         '<button type="button" class="market-btn market-btn--accent" id="marketDetailPurchaseBtn" data-order-id="' + escapeHtml(order.id) + '">' +
-                        (order.tradeType === 'barter' ? '确认互换' : '确认购买') +
+                        (isHqPointsListing(order) ? '申请互换' : (order.tradeType === 'barter' ? '确认互换' : '确认购买')) +
                         '</button>'
                     )
                     : '') +
@@ -3503,8 +3507,10 @@
                         if (window.UssMarketNotify && typeof window.UssMarketNotify.push === 'function') {
                             window.UssMarketNotify.push({
                                 kind: 'buyer',
-                                title: '购买已提交',
-                                body: '可在商城管理里联系卖家，结束后由你选择完成并评价。',
+                                title: isHqPointsListing(shown) ? '互换申请已提交' : '购买已提交',
+                                body: isHqPointsListing(shown)
+                                    ? '卖家同意后才能完成，签到积分到那时才结算。'
+                                    : '可在商城管理里联系卖家，结束后由你选择完成并评价。',
                                 url: 'market-trades.html?tab=purchases',
                             });
                         }
