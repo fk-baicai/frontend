@@ -362,6 +362,7 @@
                     }
                 });
                 mineralImageBySlug = bySlug;
+                refreshListingsForMineralImages();
                 return rows;
             })
             .catch(function () { return []; });
@@ -380,6 +381,29 @@
         if (mineralImageBySlug && mineralImageBySlug[slug]) return mineralImageBySlug[slug];
         loadMineralCatalogSuggest();
         return (mineralImageBySlug && mineralImageBySlug[slug]) || '';
+    }
+
+    function orderNeedsMineralCatalogImage(order) {
+        var items = (order && order.items) || [];
+        var i;
+        for (i = 0; i < items.length && i < 2; i += 1) {
+            var it = items[i] || {};
+            if (!mineralComponentSlug(it.componentId)) continue;
+            var stored = order.images && order.images[i];
+            if (!stored) return true;
+        }
+        return false;
+    }
+
+    function refreshListingsForMineralImages() {
+        if (state.loading || !el.grid || !state.orders || !state.orders.length) return;
+        var i;
+        for (i = 0; i < state.orders.length; i += 1) {
+            if (orderNeedsMineralCatalogImage(state.orders[i])) {
+                renderGrid();
+                return;
+            }
+        }
     }
 
     function matchMineralsForSuggest(q, limit) {
@@ -1735,6 +1759,15 @@
         return main;
     }
 
+    function formatListingCatLine(order) {
+        var main = primaryCategory(order);
+        if (order && (order.tradeType === 'lottery' || order.tradeType === 'barter')) {
+            var extra = formatQualityBrief(order);
+            if (extra) return main + ' · ' + extra;
+        }
+        return main;
+    }
+
     function currentItem() {
         if (!state.create.items.length) {
             state.create.items.push({
@@ -2489,8 +2522,7 @@
         var priceClass = o.tradeType === 'barter' ? ' market-card__price--barter' : '';
         var avatar = absMediaUrl(o.avatarUrl) || defaultAvatar();
         var seller = getSeller(o);
-        var extra = formatQualityBrief(o);
-        var catLine = escapeHtml(primaryCategory(o)) + ' · ' + escapeHtml(extra);
+        var catLine = escapeHtml(formatListingCatLine(o));
         var typeMeta = listingTypeMeta(o);
         return (
             '<article class="market-card" data-order-id="' + escapeHtml(o.id) + '" role="listitem" data-listing-type="' + typeMeta.text + '">' +
@@ -2515,8 +2547,7 @@
 
     function renderManageOrderCardHtml(o) {
         var priceClass = o.tradeType === 'barter' ? ' market-card__price--barter' : '';
-        var extra = formatQualityBrief(o);
-        var catLine = escapeHtml(primaryCategory(o)) + ' · ' + escapeHtml(extra);
+        var catLine = escapeHtml(formatListingCatLine(o));
         var expired = false;
         if (o.status !== 'closed' && o.expiresAt) {
             var expMs = Date.parse(o.expiresAt);
@@ -2887,9 +2918,21 @@
         return { cls: 'market-card__badge--sell', text: '售卖' };
     }
 
+    function listingQualityBadgeHtml(order) {
+        if (!order || order.tradeType === 'lottery' || order.tradeType === 'barter') return '';
+        var it = (order.items && order.items[0]) || {};
+        var q = itemQuality(it);
+        return '<span class="market-card__badge market-card__badge--quality">Q' + escapeHtml(String(q)) + '</span>';
+    }
+
     function listingTypeBadgeHtml(order) {
         var t = listingTypeMeta(order);
-        return '<span class="market-card__badge ' + t.cls + '">' + t.text + '</span>';
+        return (
+            '<div class="market-card__badges">' +
+            '<span class="market-card__badge ' + t.cls + '">' + t.text + '</span>' +
+            listingQualityBadgeHtml(order) +
+            '</div>'
+        );
     }
 
     function orderTypeBadge(order) {

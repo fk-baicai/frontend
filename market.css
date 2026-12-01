@@ -1237,11 +1237,31 @@ html:has(body.market-body) {
     font-size: 1.75rem;
 }
 
-.market-card__badge {
+.market-card__badges {
     position: absolute;
     top: 0.65rem;
     left: 0.65rem;
     z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.35rem;
+    max-width: calc(100% - 1.3rem);
+}
+
+.market-card__badges .market-card__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 1.375rem;
+    line-height: 1;
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+}
+
+.market-card__badge {
+    position: static;
     font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -1249,6 +1269,19 @@ html:has(body.market-body) {
     background: var(--navbar-bg);
     border: 1px solid var(--mkt-accent-dim, rgba(247, 143, 30, 0.45));
     color: var(--mkt-accent, #f78f1e);
+}
+
+.market-card__badge--quality {
+    border-color: rgba(168, 120, 255, 0.55);
+    color: #c9a8ff;
+    font-variant-numeric: tabular-nums;
+}
+
+.market-card__media > .market-card__badge {
+    position: absolute;
+    top: 0.65rem;
+    left: 0.65rem;
+    z-index: 1;
 }
 
 .market-card__badge--sell {
