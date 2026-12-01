@@ -261,12 +261,25 @@
         return '';
     }
 
-    function syncMineralFormTypeSelect(typeKey) {
-        if (!el.typeSelect) return;
+    function syncMineralFormTypeSelect(typeKey, side) {
+        var wantSide = side === 'want';
+        var select = wantSide ? el.wantTypeSelect : el.typeSelect;
+        var seg = wantSide ? el.wantTypeSeg : el.typeSeg;
+        if (!select) return;
         var key = String(typeKey || '').trim();
         if (!key) return;
-        if (el.typeSelect.value !== key) el.typeSelect.value = key;
-        paintCategoryChips(el.typeSelect, el.typeSeg);
+        if (select.value !== key) select.value = key;
+        paintCategoryChips(select, seg);
+    }
+
+    function rememberPickedCatalogImage(isOffer, componentId, imageUrl) {
+        if (isOffer) {
+            state.create.autoImageComponentId = componentId || null;
+            state.create.autoImage = imageUrl || null;
+            return;
+        }
+        state.create.barterWantAutoComponentId = componentId || null;
+        state.create.barterWantAutoImage = imageUrl || null;
     }
 
     function ensureMineralFormLock(it) {
@@ -600,17 +613,21 @@
         if (isOffer) {
             state.create.categoryGroup = 'minerals';
             if (el.categorySelect) el.categorySelect.value = 'minerals';
+            if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
+        } else {
+            state.create.barterWantCategoryGroup = 'minerals';
+            if (el.wantCategorySelect) el.wantCategorySelect.value = 'minerals';
+            if (el.wantQualityInput) el.wantQualityInput.value = DEFAULT_QUALITY;
         }
-        if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
         it.quality = DEFAULT_QUALITY;
         var refinedImg = picked.image && String(picked.image).indexOf('http') === 0 ? picked.image : '';
         if (!refinedImg && oreSlug) refinedImg = mineralCatalogImageUrl('mineral:' + oreSlug);
-        state.create.autoImageComponentId = oreSlug ? 'mineral:' + oreSlug : null;
-        state.create.autoImage = refinedImg || null;
-        renderProductImage(it);
+        rememberPickedCatalogImage(isOffer, oreSlug ? 'mineral:' + oreSlug : null, refinedImg || null);
+        if (isOffer) renderProductImage(it);
+        else renderWantProductImage(it);
         syncTypeFieldsVisibility();
-        syncMineralFormTypeSelect('refined_ore');
-        syncQtyUnitUi();
+        syncMineralFormTypeSelect('refined_ore', isOffer ? 'offer' : 'want');
+        if (isOffer) syncQtyUnitUi();
     }
 
     function applyMineralItemPick(it, picked, isOffer) {
@@ -632,18 +649,22 @@
         if (isOffer) {
             state.create.categoryGroup = 'minerals';
             if (el.categorySelect) el.categorySelect.value = 'minerals';
+            if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
+        } else {
+            state.create.barterWantCategoryGroup = 'minerals';
+            if (el.wantCategorySelect) el.wantCategorySelect.value = 'minerals';
+            if (el.wantQualityInput) el.wantQualityInput.value = DEFAULT_QUALITY;
         }
-        if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
         it.quality = DEFAULT_QUALITY;
         var mineralImg = picked.image && String(picked.image).indexOf('http') === 0
             ? picked.image
             : mineralCatalogImageUrl(it.componentId);
-        state.create.autoImageComponentId = it.componentId;
-        state.create.autoImage = mineralImg || null;
-        renderProductImage(it);
+        rememberPickedCatalogImage(isOffer, it.componentId, mineralImg || null);
+        if (isOffer) renderProductImage(it);
+        else renderWantProductImage(it);
         syncTypeFieldsVisibility();
-        syncMineralFormTypeSelect(typeKey);
-        syncQtyUnitUi();
+        syncMineralFormTypeSelect(typeKey, isOffer ? 'offer' : 'want');
+        if (isOffer) syncQtyUnitUi();
     }
 
     var CATEGORY_GROUPS = [{ id: '', label: '全部' }].concat(
@@ -4257,17 +4278,25 @@
         return '';
     }
 
+    function previewTypeLabel(it) {
+        if (!it || !it.typeLabel) return '';
+        if (isHqPointsItem(it) || String(it.categoryGroup || '') === 'hq_points') return '';
+        return String(it.typeLabel);
+    }
+
     function renderProductImage(it) {
         if (!el.imagePreview || !el.imagePreviewImg) return;
+        var offer = currentItem();
         var src = displayImageSrc();
         var hasUser = !!state.create.userImage;
         var hasExisting = !!state.create.existingImage;
-        var hasAuto = !!(state.create.autoImage || (it && isHqPointsItem(it)));
+        var hasAuto = !!(state.create.autoImage || isHqPointsItem(offer));
         if (el.imageRemove) el.imageRemove.hidden = !(hasUser || hasExisting);
         if (el.imagePlaceholder) el.imagePlaceholder.hidden = !!src;
         if (el.itemPreviewType) {
-            if (it && it.typeLabel) {
-                el.itemPreviewType.textContent = it.typeLabel;
+            var offerBadge = previewTypeLabel(offer);
+            if (offerBadge) {
+                el.itemPreviewType.textContent = offerBadge;
                 el.itemPreviewType.hidden = false;
             } else {
                 el.itemPreviewType.textContent = '';
@@ -4295,6 +4324,10 @@
         if (state.create.barterWantAutoImage) return state.create.barterWantAutoImage;
         var want = currentWantItem();
         if (want && isHqPointsItem(want)) return hqPointsImageUrl();
+        if (want && mineralComponentSlug(want.componentId)) {
+            var wantCatImg = mineralCatalogImageUrl(want.componentId);
+            if (wantCatImg) return wantCatImg;
+        }
         return '';
     }
 
@@ -4307,8 +4340,9 @@
         if (el.wantImageRemove) el.wantImageRemove.hidden = !(hasUser || hasExisting);
         if (el.wantImagePlaceholder) el.wantImagePlaceholder.hidden = !!src;
         if (el.wantItemPreviewType) {
-            if (want && want.typeLabel) {
-                el.wantItemPreviewType.textContent = want.typeLabel;
+            var wantBadge = previewTypeLabel(want);
+            if (wantBadge) {
+                el.wantItemPreviewType.textContent = wantBadge;
                 el.wantItemPreviewType.hidden = false;
             } else {
                 el.wantItemPreviewType.textContent = '';
@@ -4360,7 +4394,72 @@
         return out;
     }
 
+    function snapshotOfferSide() {
+        var it = currentItem();
+        return {
+            componentId: it.componentId,
+            name: it.name,
+            nameZh: it.nameZh,
+            categoryGroup: it.categoryGroup,
+            typeKey: it.typeKey,
+            typeLabel: it.typeLabel,
+            qtyUnit: it.qtyUnit,
+            quality: it.quality,
+            mineral: it._mineral,
+            mineralFormLock: it._mineralFormLock,
+            terminalScu: it._terminalScu,
+            terminalCatId: it._terminalCatId,
+            formCategory: state.create.categoryGroup,
+            autoImage: state.create.autoImage,
+            autoImageComponentId: state.create.autoImageComponentId,
+            categoryValue: el.categorySelect ? el.categorySelect.value : '',
+            qualityValue: el.qualityInput ? el.qualityInput.value : '',
+            nameValue: el.itemInput ? el.itemInput.value : '',
+            typeValue: el.typeSelect ? el.typeSelect.value : '',
+            unitValue: el.qtyUnitSelect ? el.qtyUnitSelect.value : '',
+        };
+    }
+
+    function restoreOfferSide(snap) {
+        if (!snap) return;
+        var it = currentItem();
+        it.componentId = snap.componentId;
+        it.name = snap.name;
+        it.nameZh = snap.nameZh;
+        it.categoryGroup = snap.categoryGroup;
+        it.typeKey = snap.typeKey;
+        it.typeLabel = snap.typeLabel;
+        it.qtyUnit = snap.qtyUnit;
+        it.quality = snap.quality;
+        it._mineral = snap.mineral;
+        it._mineralFormLock = snap.mineralFormLock;
+        it._terminalScu = snap.terminalScu;
+        it._terminalCatId = snap.terminalCatId;
+        state.create.categoryGroup = snap.formCategory;
+        state.create.autoImage = snap.autoImage;
+        state.create.autoImageComponentId = snap.autoImageComponentId;
+        if (el.categorySelect && el.categorySelect.value !== snap.categoryValue) {
+            el.categorySelect.value = snap.categoryValue;
+        }
+        if (el.qualityInput) el.qualityInput.value = snap.qualityValue;
+        if (el.itemInput && el.itemInput.value !== snap.nameValue) el.itemInput.value = snap.nameValue;
+        if (el.typeSelect && snap.typeValue && el.typeSelect.value !== snap.typeValue) {
+            el.typeSelect.value = snap.typeValue;
+        }
+        if (el.qtyUnitSelect && snap.unitValue) el.qtyUnitSelect.value = snap.unitValue;
+        renderProductImage(it);
+    }
+
     async function applyWantItemPick(picked) {
+        var offerSnap = snapshotOfferSide();
+        try {
+            await applyWantItemPickBody(picked);
+        } finally {
+            restoreOfferSide(offerSnap);
+        }
+    }
+
+    async function applyWantItemPickBody(picked) {
         var want = currentWantItem();
         if (picked && (picked._refinedCommodity || (picked.type === 'refined_ore' && picked._terminalScu && !picked._mineral))) {
             applyRefinedCommodityPick(want, picked, false);
@@ -4373,7 +4472,7 @@
             if (el.wantCategorySelect) el.wantCategorySelect.value = 'minerals';
             renderWantProductImage(want);
             syncTypeFieldsVisibility();
-            syncMineralFormTypeSelect('refined_ore');
+            syncMineralFormTypeSelect('refined_ore', 'want');
             return;
         }
         var want = currentWantItem();
@@ -4389,7 +4488,7 @@
             if (el.wantQualityInput) el.wantQualityInput.value = itemQuality(want);
             renderWantProductImage(want);
             syncTypeFieldsVisibility();
-            syncMineralFormTypeSelect(want._mineralFormLock);
+            syncMineralFormTypeSelect(want._mineralFormLock, 'want');
             return;
         }
         var want = currentWantItem();
