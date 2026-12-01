@@ -245,9 +245,20 @@
     }
 
     function isMineralCatalogItem(it) {
-        if (!it) return false;
-        if (it._mineral) return true;
-        return String(it.componentId || '').indexOf('mineral:') === 0;
+        return !!(it && it._mineral);
+    }
+
+    function marketImageAcceptedByServer(url) {
+        var s = String(url || '').trim();
+        if (!s) return '';
+        if (/^data:/i.test(s)) return s;
+        if (/\/api\/sc\/components\/image\//i.test(s)) {
+            return joinUrl(s.indexOf('/') === 0 ? s : '/' + s.replace(/^https?:\/\/[^/]+/i, ''));
+        }
+        if (/\/(?:api\/market\/uploads|market-uploads)\//i.test(s)) {
+            return absMediaUrl(s);
+        }
+        return '';
     }
 
     function syncMineralFormTypeSelect(typeKey) {
@@ -260,9 +271,9 @@
 
     function ensureMineralFormLock(it) {
         if (!it) return;
+        if (!it._mineral) return;
         var slug = mineralComponentSlug(it.componentId);
         if (!slug) return;
-        it._mineral = true;
         it._mineralFormLock = mineralOreFormKeyFromNames(slug, it.name, it.nameZh);
         if (it._mineralFormLock && it.typeKey !== it._mineralFormLock) {
             applyTypeToItem(it, it._mineralFormLock);
@@ -445,6 +456,7 @@
                     _terminalScu: true,
                     _terminalCatId: 9102,
                     _refinedCommodity: true,
+                    _oreSlug: row.slug,
                     _qtyUnit: 'SCU',
                     image: row.image || null,
                 });
@@ -574,7 +586,8 @@
     }
 
     function applyRefinedCommodityPick(it, picked, isOffer) {
-        it.componentId = null;
+        var oreSlug = String(picked._oreSlug || '').trim();
+        it.componentId = oreSlug ? 'mineral:' + oreSlug : null;
         it.name = String(picked.name_zh || picked.name_en || picked.name || '').trim();
         it.nameZh = picked.name_zh || null;
         it._mineral = false;
@@ -590,8 +603,10 @@
         }
         if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
         it.quality = DEFAULT_QUALITY;
-        state.create.autoImageComponentId = null;
-        state.create.autoImage = picked.image && String(picked.image).indexOf('http') === 0 ? picked.image : null;
+        var refinedImg = picked.image && String(picked.image).indexOf('http') === 0 ? picked.image : '';
+        if (!refinedImg && oreSlug) refinedImg = mineralCatalogImageUrl('mineral:' + oreSlug);
+        state.create.autoImageComponentId = oreSlug ? 'mineral:' + oreSlug : null;
+        state.create.autoImage = refinedImg || null;
         renderProductImage(it);
         syncTypeFieldsVisibility();
         syncMineralFormTypeSelect('refined_ore');
@@ -1866,7 +1881,7 @@
 
     async function openEditFromQuery() {
         if (openedEditQuery) return;
-        if (document.body.classList.contains('market-trades-body') || document.body.classList.contains('market-seller-body')) {
+        if (document.body.classList.contains('market-seller-body')) {
             return;
         }
         var id = '';
@@ -2909,8 +2924,8 @@
 
     function listingEditUrl(orderId) {
         var id = String(orderId || '').trim();
-        if (!id) return 'market.html';
-        return 'market.html?edit=' + encodeURIComponent(id);
+        if (!id) return 'market-trades.html';
+        return 'market-trades.html?edit=' + encodeURIComponent(id);
     }
 
     async function submitPurchase(orderId, quantity) {
@@ -4236,7 +4251,8 @@
         var it = currentItem();
         if (it && isHqPointsItem(it)) return hqPointsImageUrl();
         if (it && mineralComponentSlug(it.componentId)) {
-            return mineralCatalogImageUrl(it.componentId);
+            var catImg = mineralCatalogImageUrl(it.componentId);
+            if (catImg) return catImg;
         }
         return '';
     }
@@ -4319,7 +4335,7 @@
             return '';
         }
         if (mineralComponentSlug(componentId)) {
-            return mineralCatalogImageUrl(componentId) || '';
+            return '';
         }
         return componentImageUrl(componentId);
     }
@@ -4329,6 +4345,7 @@
         if (!offer) {
             offer = catalogImageRef(state.create.autoImageComponentId) || state.create.autoImage || '';
         }
+        offer = marketImageAcceptedByServer(offer);
         if (state.create.tradeType !== 'barter') {
             return offer ? [offer] : [];
         }
@@ -4336,6 +4353,7 @@
         if (!want) {
             want = catalogImageRef(state.create.barterWantAutoComponentId) || state.create.barterWantAutoImage || '';
         }
+        want = marketImageAcceptedByServer(want);
         var out = [];
         if (offer) out[0] = offer;
         if (want) out[1] = want;
@@ -5998,7 +6016,11 @@
             dateTimeHtml: dateTimeHtml,
             timeLineHtml: timeLineHtml,
         };
-        if (document.body.classList.contains('market-trades-body') || document.body.classList.contains('market-seller-body')) {
+        if (document.body.classList.contains('market-seller-body')) {
+            return;
+        }
+        if (document.body.classList.contains('market-trades-body')) {
+            openEditFromQuery();
             return;
         }
         syncCreateFormUi();

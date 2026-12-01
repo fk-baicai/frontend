@@ -842,7 +842,7 @@
         if (!id) return;
         var url = (window.UssMarket && typeof window.UssMarket.listingEditUrl === 'function')
             ? window.UssMarket.listingEditUrl(id)
-            : ('market.html?edit=' + encodeURIComponent(id));
+            : ('market-trades.html?edit=' + encodeURIComponent(id));
         window.open(url, '_blank', 'noopener,noreferrer');
     }
 
