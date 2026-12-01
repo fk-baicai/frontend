@@ -1644,7 +1644,7 @@ html:has(body.market-body) {
 }
 
 .market-modal {
-    width: min(760px, calc(100% - 2rem));
+    width: min(900px, calc(100% - 2rem));
     max-height: min(92vh, calc(100% - 2rem));
     margin: auto;
     background: #122d48;
@@ -1700,7 +1700,7 @@ html:has(body.market-body) {
 
 .market-form__cols {
     display: grid;
-    grid-template-columns: minmax(220px, 0.95fr) minmax(0, 1.25fr);
+    grid-template-columns: minmax(200px, 0.88fr) minmax(300px, 1.4fr);
     gap: 1.15rem 1.35rem;
     align-items: start;
 }
@@ -1962,6 +1962,23 @@ html:has(body.market-body) {
 
 .market-row-2--barter-qty {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.market-row-2--with-unit.market-row-2--barter-qty {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.market-row-2--with-unit:not(.market-row-2--barter-qty) {
+    grid-template-columns: repeat(4, minmax(5.25rem, 1fr));
+}
+
+.market-row-2--controls .market-field__label {
+    white-space: nowrap;
+    font-size: 0.75rem;
+}
+
+.market-row-2--controls .market-inline-field {
+    justify-content: flex-end;
 }
 
 .market-gift-links {

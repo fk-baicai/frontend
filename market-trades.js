@@ -838,13 +838,12 @@
     }
 
     function openOrderEditor(orderId) {
-        var order = findOrder(orderId);
-        if (!order) return;
-        if (window.UssMarket && typeof window.UssMarket.openEditModal === 'function') {
-            window.UssMarket.openEditModal(order);
-            return;
-        }
-        window.alert('编辑表单加载中，请刷新页面后重试');
+        var id = String(orderId || '').trim();
+        if (!id) return;
+        var url = (window.UssMarket && typeof window.UssMarket.listingEditUrl === 'function')
+            ? window.UssMarket.listingEditUrl(id)
+            : ('market.html?edit=' + encodeURIComponent(id));
+        window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     async function patchOrder(orderId, body) {

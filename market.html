@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700&family=Rajdhani:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="stylesheet" href="market.css?v=148">
+    <link rel="stylesheet" href="market.css?v=150">
     <link rel="icon" href="/favicon.ico" sizes="48x48">
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -416,12 +416,16 @@
                                     <span class="market-field__label" id="marketStockLabel">库存</span>
                                     <input type="number" id="marketStockInput" class="market-control" min="1" step="1" inputmode="numeric">
                                 </label>
+                                <label class="market-inline-field" id="marketQtyUnitField">
+                                    <span class="market-field__label">单位</span>
+                                    <select id="marketQtyUnitSelect" class="market-control"></select>
+                                </label>
                                 <label class="market-inline-field" id="marketWantQtyField" hidden>
                                     <span class="market-field__label" id="marketWantQtyLabel">换取数量</span>
                                     <input type="number" id="marketWantQtyInput" class="market-control" min="1" step="1" inputmode="numeric">
                                 </label>
                             </div>
-                            <p class="market-field__hint" id="marketBarterQtyHint">单次数量是买家每次购买拿到的件数。库存是你能卖出的总件数。报价是每一件的 aUEC。</p>
+                            <p class="market-field__hint" id="marketBarterQtyHint" hidden></p>
 
                             <div class="market-field" id="marketTradeTimeField">
                                 <span class="market-field__label">每日交易时段</span>
@@ -731,6 +735,6 @@
     <script src="market-notify.js?v=12" defer></script>
     <script src="market-chat.js?v=6" defer></script>
     <script src="page-share.js?v=79" defer></script>
-    <script src="market.js?v=138" defer></script>
+    <script src="market.js?v=149" defer></script>
 </body>
 </html>

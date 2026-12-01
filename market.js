@@ -20,6 +20,7 @@
         personal_weapons: ['attachments', 'personal_weapons'],
         liveries: ['liveries'],
         commodities: ['commodities', 'harvestables'],
+        minerals: ['raw_ore', 'refined_ore'],
         data: ['points_of_interest', 'cards', 'storage'],
         miscellaneous: ['misc_consumables', 'miscellaneous', 'drinks', 'foods', 'misc_container'],
         consumable: ['consumable'],
@@ -83,6 +84,8 @@
         liveries: '涂装',
         commodities: '大宗货物',
         harvestables: '采集物',
+        raw_ore: '原矿',
+        refined_ore: '精炼矿石',
         points_of_interest: '兴趣点',
         cards: '卡牌',
         storage: '数据存储',
@@ -120,6 +123,7 @@
         personal_weapons: '个人武器',
         liveries: '涂装',
         commodities: '货物',
+        minerals: '矿物',
         data: '数据',
         miscellaneous: '杂项',
         consumable: '消耗品',
@@ -144,6 +148,488 @@
         Object.keys(SUBTYPES_BY_GROUP).forEach(function (id) { map[id] = 1; });
         return map;
     })();
+
+    /** 与 sc-database/config/market-qty-units.json 对齐 */
+    var QTY_UNIT_OPTIONS = ['个', '件', '套', 'SCU', '枚', '发', '组', '箱'];
+    var QTY_UNIT_BY_TYPE = {
+        utility_container: 'SCU',
+        commodities: 'SCU',
+        harvestables: 'SCU',
+        raw_ore: 'SCU',
+        refined_ore: 'SCU',
+        armor_full_set: '套',
+        clothing_full_set: '套',
+        missiles: '枚',
+        personal_weapons: '件',
+        attachments: '件',
+    };
+    var QTY_UNIT_BY_GROUP = {
+        commodities: 'SCU',
+        minerals: 'SCU',
+    };
+    var TERMINAL_SCU_CAT_IDS = { 9101: 1, 9102: 1, 9103: 1, 9104: 1, 9105: 1 };
+    var mineralSuggestCache = null;
+
+    function normalizeQtyUnit(raw, fallback) {
+        var fb = fallback || '个';
+        var s = raw != null ? String(raw).trim() : '';
+        if (!s) return fb;
+        return QTY_UNIT_OPTIONS.indexOf(s) >= 0 ? s : fb;
+    }
+
+    function inferQtyUnitForItem(it) {
+        if (!it) return '个';
+        if (it.qtyUnit != null && String(it.qtyUnit).trim()) {
+            return normalizeQtyUnit(it.qtyUnit, '个');
+        }
+        if (it._mineral || (it.componentId && String(it.componentId).indexOf('mineral:') === 0)) {
+            return 'SCU';
+        }
+        if (it._terminalScu || (it._terminalCatId && TERMINAL_SCU_CAT_IDS[it._terminalCatId])) {
+            return 'SCU';
+        }
+        var typeKey = String(it.typeKey || it.type || '').trim();
+        if (typeKey && QTY_UNIT_BY_TYPE[typeKey]) return QTY_UNIT_BY_TYPE[typeKey];
+        var group = String(it.categoryGroup || '').trim();
+        if (group && QTY_UNIT_BY_GROUP[group]) return QTY_UNIT_BY_GROUP[group];
+        return '个';
+    }
+
+    function applyQtyUnitToItem(it, unit, lockManual) {
+        if (!it) return;
+        var next = normalizeQtyUnit(unit, inferQtyUnitForItem(it));
+        it.qtyUnit = next;
+        if (lockManual) it._qtyUnitManual = false;
+    }
+
+    function qtyUnitWithLabel(baseLabel, unit) {
+        var u = normalizeQtyUnit(unit, '');
+        if (!u) return baseLabel;
+        return baseLabel + '（' + u + '）';
+    }
+
+    function mineralTypeLabel(typeKey) {
+        return typeKey === 'refined_ore' ? '精炼矿石' : '原矿';
+    }
+
+    function mineralOreFormKeyFromNames(slug, nameEn, nameZh) {
+        var en = String(nameEn || '').trim();
+        var zh = String(nameZh || '').trim();
+        var sl = String(slug || '').trim().toLowerCase();
+        if (/refined|\(refined\)|精炼/.test(en + zh)) return 'refined_ore';
+        if (/-ore$|-raw$/.test(sl) || sl === 'hephaestanite-r') return 'raw_ore';
+        if (/\(ore\)|\(raw\)|\(r\)/i.test(en)) return 'raw_ore';
+        if (/（粗制）|粗制|原矿/.test(zh)) return 'raw_ore';
+        if (/矿石/.test(zh) && !/精炼/.test(zh)) return 'raw_ore';
+        if (/^raw\s/i.test(en)) return 'raw_ore';
+        return 'raw_ore';
+    }
+
+    function mineralOreFormKeyFromRow(row) {
+        if (!row) return 'raw_ore';
+        if (row.ore_form === 'refined') return 'refined_ore';
+        if (row.ore_form === 'raw') return 'raw_ore';
+        return mineralOreFormKeyFromNames(row.slug, row.name || row.name_en, row.name_zh);
+    }
+
+    function commodityOreFormKeyFromName(nameEn, nameZh) {
+        var en = String(nameEn || '').trim();
+        var zh = String(nameZh || '').trim();
+        if (/refined|\(refined\)|精炼/.test(en + zh)) return 'refined_ore';
+        if (/\(ore\)|\(raw\)|\(r\)/i.test(en)) return 'raw_ore';
+        if (/（粗制）|粗制|原矿|矿石/.test(zh) && !/精炼/.test(zh)) return 'raw_ore';
+        if (/^raw\s/i.test(en)) return 'raw_ore';
+        if (/(ore|raw)\s*$/i.test(en)) return 'raw_ore';
+        if (en && !/\(ore\)|\(raw\)|\(r\)/i.test(en) && !/矿石|粗制|原矿/.test(zh)) return 'refined_ore';
+        return 'raw_ore';
+    }
+
+    function isMineralCatalogItem(it) {
+        if (!it) return false;
+        if (it._mineral) return true;
+        return String(it.componentId || '').indexOf('mineral:') === 0;
+    }
+
+    function syncMineralFormTypeSelect(typeKey) {
+        if (!el.typeSelect) return;
+        var key = String(typeKey || '').trim();
+        if (!key) return;
+        if (el.typeSelect.value !== key) el.typeSelect.value = key;
+        paintCategoryChips(el.typeSelect, el.typeSeg);
+    }
+
+    function ensureMineralFormLock(it) {
+        if (!it) return;
+        var slug = mineralComponentSlug(it.componentId);
+        if (!slug) return;
+        it._mineral = true;
+        it._mineralFormLock = mineralOreFormKeyFromNames(slug, it.name, it.nameZh);
+        if (it._mineralFormLock && it.typeKey !== it._mineralFormLock) {
+            applyTypeToItem(it, it._mineralFormLock);
+        }
+    }
+
+    function releaseMineralCatalogPick(it, keepName) {
+        if (!it || !mineralComponentSlug(it.componentId)) return false;
+        it.componentId = null;
+        it._mineral = false;
+        it._mineralFormLock = null;
+        state.create.autoImage = null;
+        state.create.autoImageComponentId = null;
+        if (!keepName) it.name = '';
+        renderProductImage(it);
+        return true;
+    }
+
+    function mineralSubtypeForSuggest() {
+        if (state.create.categoryGroup !== 'minerals') return '';
+        var it = currentItem();
+        var fromItem = String(it && it.typeKey || '').trim();
+        if (fromItem === 'raw_ore' || fromItem === 'refined_ore') return fromItem;
+        var fromSelect = el.typeSelect ? String(el.typeSelect.value || '').trim() : '';
+        if (fromSelect === 'raw_ore' || fromSelect === 'refined_ore') return fromSelect;
+        return '';
+    }
+
+    function mineralSubtypeForWantSuggest() {
+        if (state.create.barterWantCategoryGroup !== 'minerals') return '';
+        var want = currentWantItem();
+        var fromItem = String(want && want.typeKey || '').trim();
+        if (fromItem === 'raw_ore' || fromItem === 'refined_ore') return fromItem;
+        var fromSelect = el.wantTypeSelect ? String(el.wantTypeSelect.value || '').trim() : '';
+        if (fromSelect === 'raw_ore' || fromSelect === 'refined_ore') return fromSelect;
+        return '';
+    }
+
+    function suggestOreFormForItem(it) {
+        if (!it) return '';
+        if (it._mineral || String(it.id_item || it.componentId || '').indexOf('mineral:') === 0) {
+            return it.type === 'refined_ore' ? 'refined_ore' : 'raw_ore';
+        }
+        var form = commodityOreFormKeyFromName(it.name_en || it.name, it.name_zh || it.nameZh);
+        if (TERMINAL_SCU_CAT_IDS[it._terminalCatId] || it._terminalScu) return form;
+        if (form === 'refined_ore' || form === 'raw_ore') return form;
+        return '';
+    }
+
+    function filterItemsByMineralSubtype(items, subtype) {
+        if (subtype !== 'raw_ore' && subtype !== 'refined_ore') return items;
+        return (items || []).filter(function (it) {
+            if (it && it._hqPoints) return true;
+            var form = suggestOreFormForItem(it);
+            if (!form) return subtype === 'refined_ore';
+            return form === subtype;
+        });
+    }
+
+    var mineralImageBySlug = null;
+
+    function loadMineralCatalogSuggest() {
+        if (mineralSuggestCache) return mineralSuggestCache;
+        mineralSuggestCache = fetch(joinUrl('/api/minerals/catalog'), { headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (data) {
+                var rows = Array.isArray(data.minerals) ? data.minerals : [];
+                var bySlug = {};
+                rows.forEach(function (row) {
+                    if (!row || !row.slug) return;
+                    if (row.image && String(row.image).indexOf('http') === 0) {
+                        bySlug[row.slug] = row.image;
+                    }
+                });
+                mineralImageBySlug = bySlug;
+                return rows;
+            })
+            .catch(function () { return []; });
+        return mineralSuggestCache;
+    }
+
+    function mineralComponentSlug(componentId) {
+        var id = String(componentId || '');
+        if (id.indexOf('mineral:') !== 0) return '';
+        return id.slice('mineral:'.length).trim();
+    }
+
+    function mineralCatalogImageUrl(componentId) {
+        var slug = mineralComponentSlug(componentId);
+        if (!slug) return '';
+        if (mineralImageBySlug && mineralImageBySlug[slug]) return mineralImageBySlug[slug];
+        loadMineralCatalogSuggest();
+        return (mineralImageBySlug && mineralImageBySlug[slug]) || '';
+    }
+
+    function matchMineralsForSuggest(q, limit) {
+        var query = String(q || '').trim().toLowerCase();
+        if (!query) return Promise.resolve([]);
+        return loadMineralCatalogSuggest().then(function (rows) {
+            var hits = [];
+            rows.forEach(function (row) {
+                if (!row || !row.slug) return;
+                var zh = String(row.name_zh || '').trim();
+                var en = String(row.name || '').trim();
+                var blob = (zh + ' ' + en + ' ' + row.slug).toLowerCase();
+                if (blob.indexOf(query) < 0 && !zh.toLowerCase().startsWith(query) && !en.toLowerCase().startsWith(query)) {
+                    return;
+                }
+                var typeKey = mineralOreFormKeyFromRow(row);
+                hits.push({
+                    id_item: 'mineral:' + row.slug,
+                    componentId: 'mineral:' + row.slug,
+                    slug: row.slug,
+                    type: typeKey,
+                    name_en: en,
+                    name_zh: zh,
+                    image: row.image || null,
+                    type_label_zh: mineralTypeLabel(typeKey),
+                    _mineral: true,
+                    _qtyUnit: 'SCU',
+                });
+            });
+            hits.sort(function (a, b) {
+                return String(a.name_zh || a.name_en).localeCompare(String(b.name_zh || b.name_en), 'zh-CN');
+            });
+            return hits.slice(0, Math.min(limit || 8, 12));
+        });
+    }
+
+    function mineralSuggestQueryVariants(q) {
+        var raw = String(q || '').trim();
+        if (!raw) return [];
+        var out = [raw];
+        var stripped = raw
+            .replace(/金属矿石/g, '金属')
+            .replace(/（粗制）/g, '')
+            .replace(/粗制/g, '')
+            .replace(/矿石/g, '')
+            .replace(/原矿/g, '')
+            .trim();
+        if (stripped && stripped !== raw) out.push(stripped);
+        return out;
+    }
+
+    function mineralRowMatchesQuery(row, query) {
+        var q = String(query || '').trim().toLowerCase();
+        if (!q || !row) return false;
+        var zh = String(row.name_zh || '').trim();
+        var en = String(row.name || '').trim();
+        var blob = (zh + ' ' + en + ' ' + row.slug).toLowerCase();
+        return blob.indexOf(q) >= 0 || zh.toLowerCase().indexOf(q) >= 0 || en.toLowerCase().indexOf(q) >= 0;
+    }
+
+    function refinedNamesFromMineralRow(row) {
+        var en = String(row.name || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        var zh = String(row.name_zh || '').trim();
+        zh = zh.replace(/金属矿石$/, '金属').replace(/矿石$/, '').replace(/（粗制）$/, '').trim();
+        return { name_en: en, name_zh: zh || en };
+    }
+
+    function matchRefinedFromMineralCatalog(q, limit) {
+        var variants = mineralSuggestQueryVariants(q);
+        return loadMineralCatalogSuggest().then(function (rows) {
+            var hits = [];
+            var seen = Object.create(null);
+            rows.forEach(function (row) {
+                if (!row || !row.slug) return;
+                var ok = variants.some(function (vq) { return mineralRowMatchesQuery(row, vq); });
+                if (!ok) return;
+                var bare = refinedNamesFromMineralRow(row);
+                var key = String(bare.name_en || '').toLowerCase();
+                if (!key || seen[key]) return;
+                seen[key] = 1;
+                hits.push({
+                    id_item: 'commodity-refined:' + key.replace(/[^a-z0-9]+/g, '-'),
+                    name_en: bare.name_en,
+                    name_zh: bare.name_zh,
+                    type: 'refined_ore',
+                    type_label_zh: mineralTypeLabel('refined_ore'),
+                    _terminalScu: true,
+                    _terminalCatId: 9102,
+                    _refinedCommodity: true,
+                    _qtyUnit: 'SCU',
+                    image: row.image || null,
+                });
+            });
+            return hits.slice(0, limit || 12);
+        });
+    }
+
+    var terminalMineralCommodityCache = null;
+
+    function loadTerminalMineralCommodities() {
+        if (terminalMineralCommodityCache) return terminalMineralCommodityCache;
+        terminalMineralCommodityCache = fetch(joinUrl('/api/sc/sales-terminals'), { headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return null; }); })
+            .then(function (data) {
+                if (!data || !data.shops) {
+                    return fetch(joinUrl('/sales-terminals-data.json?v=31'), { headers: { Accept: 'application/json' } })
+                        .then(function (r2) { return r2.json(); });
+                }
+                return data;
+            })
+            .then(function (data) {
+                var byKey = new Map();
+                (data.shops || []).forEach(function (shop) {
+                    ['items', 'sells'].forEach(function (field) {
+                        (shop[field] || []).forEach(function (it) {
+                            var cat = it[2];
+                            if (!TERMINAL_SCU_CAT_IDS[cat]) return;
+                            var en = String(it[0] || '').replace(/（租赁）$/, '').trim();
+                            var zh = String(it[3] || '').trim();
+                            if (!en) return;
+                            var key = en.toLowerCase();
+                            if (!byKey.has(key)) {
+                                byKey.set(key, {
+                                    name_en: en,
+                                    name_zh: zh || en,
+                                    _terminalCatId: cat,
+                                    image: it[6] && String(it[6]).indexOf('http') === 0 ? it[6] : null,
+                                });
+                            }
+                        });
+                    });
+                });
+                return Array.from(byKey.values());
+            })
+            .catch(function () { return []; });
+        return terminalMineralCommodityCache;
+    }
+
+    function matchTerminalMineralCommodities(q, limit, subtype) {
+        var variants = mineralSuggestQueryVariants(q);
+        return loadTerminalMineralCommodities().then(function (rows) {
+            var hits = [];
+            var seen = Object.create(null);
+            rows.forEach(function (row) {
+                if (!row) return;
+                var form = commodityOreFormKeyFromName(row.name_en, row.name_zh);
+                if (subtype === 'raw_ore' && form !== 'raw_ore') return;
+                if (subtype === 'refined_ore' && form !== 'refined_ore') return;
+                var ok = variants.some(function (vq) {
+                    var query = String(vq || '').trim().toLowerCase();
+                    if (!query) return false;
+                    var blob = (String(row.name_zh || '') + ' ' + String(row.name_en || '')).toLowerCase();
+                    return blob.indexOf(query) >= 0;
+                });
+                if (!ok) return;
+                var key = String(row.name_en || '').toLowerCase();
+                if (!key || seen[key]) return;
+                seen[key] = 1;
+                hits.push({
+                    id_item: 'commodity-terminal:' + key.replace(/[^a-z0-9]+/g, '-'),
+                    name_en: row.name_en,
+                    name_zh: row.name_zh,
+                    type: form,
+                    type_label_zh: mineralTypeLabel(form),
+                    _terminalScu: true,
+                    _terminalCatId: row._terminalCatId,
+                    _refinedCommodity: form === 'refined_ore',
+                    _qtyUnit: 'SCU',
+                    image: row.image || null,
+                });
+            });
+            hits.sort(function (a, b) {
+                return String(a.name_zh || a.name_en).localeCompare(String(b.name_zh || b.name_en), 'zh-CN');
+            });
+            return hits.slice(0, limit || 12);
+        });
+    }
+
+    async function mergeMarketItemSuggest(q, subtype, signal) {
+        var queries = mineralSuggestQueryVariants(q);
+        var components = [];
+        for (var qi = 0; qi < queries.length; qi += 1) {
+            try {
+                var params = new URLSearchParams();
+                params.set('q', queries[qi]);
+                params.set('limit', '24');
+                var r = await fetch(joinUrl('/api/sc/components/suggest?' + params.toString()), { signal: signal });
+                var data = await r.json().catch(function () { return {}; });
+                if (r.ok && data.ok !== false && Array.isArray(data.items)) {
+                    components = components.concat(data.items);
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') throw err;
+            }
+        }
+        components = uniqueSuggestItems(components);
+        var minerals = [];
+        var refined = [];
+        var terminal = [];
+        if (subtype === 'refined_ore') {
+            refined = await matchRefinedFromMineralCatalog(q, 10);
+            terminal = await matchTerminalMineralCommodities(q, 12, 'refined_ore');
+        } else if (subtype === 'raw_ore') {
+            minerals = await matchMineralsForSuggest(q, 10);
+            terminal = await matchTerminalMineralCommodities(q, 8, 'raw_ore');
+        } else {
+            minerals = await matchMineralsForSuggest(q, 8);
+            refined = await matchRefinedFromMineralCatalog(q, 6);
+            terminal = await matchTerminalMineralCommodities(q, 8, '');
+        }
+        var merged = uniqueSuggestItems(components.concat(minerals, refined, terminal));
+        if (subtype === 'raw_ore' || subtype === 'refined_ore') {
+            merged = filterItemsByMineralSubtype(merged, subtype);
+        }
+        return withHqPointsSuggest(q, merged);
+    }
+
+    function applyRefinedCommodityPick(it, picked, isOffer) {
+        it.componentId = null;
+        it.name = String(picked.name_zh || picked.name_en || picked.name || '').trim();
+        it.nameZh = picked.name_zh || null;
+        it._mineral = false;
+        it._mineralFormLock = null;
+        it._terminalScu = true;
+        it._terminalCatId = picked._terminalCatId || 9102;
+        it.categoryGroup = 'minerals';
+        applyTypeToItem(it, 'refined_ore');
+        applyQtyUnitToItem(it, picked._qtyUnit || 'SCU', true);
+        if (isOffer) {
+            state.create.categoryGroup = 'minerals';
+            if (el.categorySelect) el.categorySelect.value = 'minerals';
+        }
+        if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
+        it.quality = DEFAULT_QUALITY;
+        state.create.autoImageComponentId = null;
+        state.create.autoImage = picked.image && String(picked.image).indexOf('http') === 0 ? picked.image : null;
+        renderProductImage(it);
+        syncTypeFieldsVisibility();
+        syncMineralFormTypeSelect('refined_ore');
+        syncQtyUnitUi();
+    }
+
+    function applyMineralItemPick(it, picked, isOffer) {
+        var slug = String(picked.slug || (picked.id_item || '').replace(/^mineral:/, '') || '').trim();
+        if (!slug) return;
+        var typeKey = picked.type || mineralOreFormKeyFromNames(
+            slug,
+            picked.name_en || picked.name,
+            picked.name_zh
+        );
+        it.componentId = 'mineral:' + slug;
+        it.name = String(picked.name_zh || picked.name_en || picked.name || slug);
+        it.nameZh = picked.name_zh || null;
+        it.categoryGroup = 'minerals';
+        it._mineral = true;
+        it._mineralFormLock = typeKey;
+        applyTypeToItem(it, typeKey);
+        applyQtyUnitToItem(it, picked._qtyUnit || 'SCU', true);
+        if (isOffer) {
+            state.create.categoryGroup = 'minerals';
+            if (el.categorySelect) el.categorySelect.value = 'minerals';
+        }
+        if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
+        it.quality = DEFAULT_QUALITY;
+        var mineralImg = picked.image && String(picked.image).indexOf('http') === 0
+            ? picked.image
+            : mineralCatalogImageUrl(it.componentId);
+        state.create.autoImageComponentId = it.componentId;
+        state.create.autoImage = mineralImg || null;
+        renderProductImage(it);
+        syncTypeFieldsVisibility();
+        syncMineralFormTypeSelect(typeKey);
+        syncQtyUnitUi();
+    }
 
     var CATEGORY_GROUPS = [{ id: '', label: '全部' }].concat(
         Object.keys(SUBTYPES_BY_GROUP).map(function (id) {
@@ -332,7 +818,7 @@
             contact: '',
             contactPublic: false,
             location: null,
-            items: [{ componentId: null, name: '', categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', swapGiveQty: '', pricePerUnit: '', quality: DEFAULT_QUALITY, giftRedeemUrls: [''] }],
+            items: [{ componentId: null, name: '', categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', swapGiveQty: '', pricePerUnit: '', qtyUnit: '个', quality: DEFAULT_QUALITY, giftRedeemUrls: [''] }],
             autoImage: null,
             autoImageComponentId: null,
             userImage: null,
@@ -454,6 +940,9 @@
 
     function componentImageUrl(componentId, size) {
         if (!componentId) return '';
+        if (mineralComponentSlug(componentId)) {
+            return mineralCatalogImageUrl(componentId);
+        }
         var path = '/api/sc/components/image/' + encodeURIComponent(componentId);
         if (size === 'thumb') path += '?size=thumb';
         return joinUrl(path);
@@ -853,6 +1342,7 @@
     function categoryLabel(group) {
         var g = String(group || '').trim();
         if (g === 'hq_points') return '签到积分';
+        if (g === 'minerals') return '矿物';
         if (isOtherCategory(group)) return '其他';
         return CATEGORY_LABELS[group] || '其他';
     }
@@ -957,7 +1447,11 @@
 
     function itemSwapQty(it) {
         if (!it) return 1;
-        if (isHqPointsItem(it)) return Math.max(1, parseInt(it.hqPointsAmount || it.quantity, 10) || 1);
+        if (isHqPointsItem(it)) {
+            var givePts = parseInt(it.swapGiveQty, 10);
+            if (Number.isFinite(givePts) && givePts >= 1) return givePts;
+            return Math.max(1, parseInt(it.hqPointsAmount, 10) || 1);
+        }
         var give = parseInt(it.swapGiveQty, 10);
         if (Number.isFinite(give) && give >= 1) return give;
         return 1;
@@ -975,7 +1469,12 @@
         var give = itemSwapQty(it);
         if (order && (order.tradeType === 'barter' || order.tradeType === 'currency')) {
             if (isGiftItem(it)) return stock >= 1 ? 1 : 0;
-            if (isHqPointsItem(it)) return stock;
+            if (isHqPointsItem(it)) {
+                if (stock === 1 && !(Number(it.swapGiveQty) >= 1) && (Number(it.hqPointsAmount) || 0) > 1) {
+                    return 1;
+                }
+                return Math.floor(stock / Math.max(1, give));
+            }
             return Math.floor(stock / Math.max(1, give));
         }
         return stock;
@@ -1363,6 +1862,46 @@
     }
 
     var openedOrderQuery = false;
+    var openedEditQuery = false;
+
+    async function openEditFromQuery() {
+        if (openedEditQuery) return;
+        if (document.body.classList.contains('market-trades-body') || document.body.classList.contains('market-seller-body')) {
+            return;
+        }
+        var id = '';
+        try { id = new URLSearchParams(location.search).get('edit') || ''; } catch (e) { id = ''; }
+        id = String(id).trim();
+        if (!id) return;
+        openedEditQuery = true;
+        if (!isLoggedIn()) {
+            if (typeof window.openLoginDrawer === 'function') window.openLoginDrawer();
+            return;
+        }
+        try {
+            var r = await fetch(joinUrl('/api/market/orders/' + encodeURIComponent(id)), {
+                headers: Object.assign({ Accept: 'application/json' }, authHeaders()),
+            });
+            var data = await r.json().catch(function () { return {}; });
+            if (!r.ok || !data.order) {
+                showCornerNotice((data && data.message) || '无法打开该挂单编辑');
+                return;
+            }
+            if (!isOwnOrder(data.order)) {
+                showCornerNotice('只能编辑自己的挂单');
+                return;
+            }
+            try {
+                var u = new URL(location.href);
+                u.searchParams.delete('edit');
+                history.replaceState(null, '', u.pathname + u.search + u.hash);
+            } catch (eUrl) { /* ignore */ }
+            await openEditModal(data.order);
+        } catch (err) {
+            showCornerNotice((err && err.message) || '加载挂单失败');
+        }
+    }
+
     function openOrderFromQuery() {
         if (openedOrderQuery) return;
         var id = '';
@@ -2368,6 +2907,12 @@
         return !!(bid && owner && bid === owner);
     }
 
+    function listingEditUrl(orderId) {
+        var id = String(orderId || '').trim();
+        if (!id) return 'market.html';
+        return 'market.html?edit=' + encodeURIComponent(id);
+    }
+
     async function submitPurchase(orderId, quantity) {
         var body = { orderId: orderId };
         if (quantity != null) body.quantity = quantity;
@@ -2574,6 +3119,10 @@
         var canPurchase = !options.readOnly && !isOwnOrder(order) && order.orderType === 'sell' && !isLottery;
         var lotteryBtn = isLottery ? lotteryActionState(order) : null;
         var canLottery = !options.readOnly && !isOwnOrder(order) && isLottery && lotteryBtn;
+        var canEdit = !options.readOnly && isOwnOrder(order) && order.status !== 'closed' && !order.listingGone;
+        var editBtnHtml = canEdit
+            ? '<a class="market-btn" href="' + escapeHtml(listingEditUrl(order.id)) + '" target="_blank" rel="noopener noreferrer">编辑</a>'
+            : '';
         var detailActionsHtml = '';
         var shareBtnHtml = '<button type="button" class="market-btn" id="marketDetailShareBtn" data-order-id="' + escapeHtml(order.id) + '">分享</button>';
         if (canTakedown || canPurchase || canLottery) {
@@ -2599,7 +3148,7 @@
                         '</button>'
                     )
                     : '') +
-                (canPurchase ? '' : shareBtnHtml) +
+                (canPurchase ? '' : (editBtnHtml + shareBtnHtml)) +
                 (canTakedown
                     ? '<button type="button" class="market-btn market-detail__takedown-btn" id="marketDetailTakedownBtn" data-order-id="' + escapeHtml(order.id) + '">下架该商品</button>'
                     : '') +
@@ -2607,6 +3156,7 @@
         } else if (!options.readOnly && !order.listingGone) {
             detailActionsHtml =
                 '<div class="market-detail__actions market-detail__actions--end"><div class="market-detail__actions-end">' +
+                editBtnHtml +
                 shareBtnHtml +
                 '</div></div>';
         }
@@ -2627,16 +3177,14 @@
             '<dl class="market-detail__dl">' +
             (isLottery
                 ? lotteryFacts
-                : (isHqPointsItem(it0)
-                    ? '<dt>积分数</dt><dd>×' + escapeHtml(String(it0.hqPointsAmount || 1)) + '</dd>'
-                    : (
-                        (order.tradeType === 'currency'
+                : (
+                        (order.tradeType === 'currency' || isHqPointsItem(it0)
                             ? '<dt>库存</dt><dd>×' + escapeHtml(String(stockPieces)) + '</dd>' +
-                              '<dt>单次数量</dt><dd>×' + escapeHtml(String(givePerLot)) + '</dd>' +
+                              '<dt>' + (order.tradeType === 'barter' && isHqPointsItem(it0) ? '单次给出' : '单次数量') + '</dt><dd>×' + escapeHtml(String(givePerLot)) + '</dd>' +
                               '<dt>可购份数</dt><dd>×' + escapeHtml(String(stockQty)) + '</dd>'
                             : '<dt>可购数量</dt><dd>×' + escapeHtml(String(stockPieces || stockQty)) + '</dd>') +
                         '<dt>品质</dt><dd>' + escapeHtml(itemQuality(it0)) + '</dd>'
-                    )) +
+                    ) +
                 '<dt>交易位置</dt><dd>' + escapeHtml(locLine) + '</dd>' +
                 '<dt>交易时段</dt><dd>每日 ' + escapeHtml(formatTradeWindow(order)) + '</dd>') +
             (formatDateMinute(order.createdAt)
@@ -3228,10 +3776,13 @@
                 categoryGroup: it0.categoryGroup || null,
                 typeKey: it0.typeKey || null,
                 typeLabel: it0.typeLabel || typeLabelOf(it0.typeKey) || '',
-                quantity: isHqPointsItem(it0) ? (it0.hqPointsAmount || it0.quantity || 1) : (it0.quantity || 1),
-                swapGiveQty: it0.swapGiveQty || 1,
+                quantity: it0.quantity || 1,
+                swapGiveQty: isHqPointsItem(it0)
+                    ? (it0.swapGiveQty || it0.hqPointsAmount || 1)
+                    : (it0.swapGiveQty || 1),
                 hqPointsAmount: it0.hqPointsAmount,
                 pricePerUnit: it0.pricePerUnit != null ? it0.pricePerUnit : '',
+                qtyUnit: it0.qtyUnit || inferQtyUnitForItem(it0),
                 quality: itemQuality(it0),
                 giftRedeemUrls: Array.isArray(it0.giftRedeemUrls) && it0.giftRedeemUrls.length
                     ? it0.giftRedeemUrls.slice()
@@ -3289,7 +3840,7 @@
             contact: accountEmail(),
             contactPublic: false,
             location: null,
-            items: [{ componentId: null, name: '', categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', swapGiveQty: '', pricePerUnit: '', quality: DEFAULT_QUALITY, giftRedeemUrls: [''] }],
+            items: [{ componentId: null, name: '', categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', swapGiveQty: '', pricePerUnit: '', qtyUnit: '个', quality: DEFAULT_QUALITY, giftRedeemUrls: [''] }],
             autoImage: null,
             autoImageComponentId: null,
             userImage: null,
@@ -3332,12 +3883,40 @@
         }
     }
 
+    function fillQtyUnitSelectOptions() {
+        if (!el.qtyUnitSelect) return;
+        var cur = normalizeQtyUnit(currentItem().qtyUnit, '个');
+        var html = '';
+        QTY_UNIT_OPTIONS.forEach(function (id) {
+            html += '<option value="' + escapeHtml(id) + '"' + (id === cur ? ' selected' : '') + '>' + escapeHtml(id) + '</option>';
+        });
+        el.qtyUnitSelect.innerHTML = html;
+        el.qtyUnitSelect.value = cur;
+    }
+
+    function syncQtyUnitUi() {
+        if (!el.qtyUnitField || !el.qtyUnitSelect) return;
+        var isLottery = isLotteryCategorySelected() || state.create.tradeType === 'lottery';
+        var hide = isLottery || isGiftCategorySelected();
+        el.qtyUnitField.hidden = hide;
+        if (hide) return;
+        fillQtyUnitSelectOptions();
+        var it = currentItem();
+        var unit = normalizeQtyUnit(it.qtyUnit, inferQtyUnitForItem(it));
+        it.qtyUnit = unit;
+        el.qtyUnitSelect.value = unit;
+        if (el.qtyPriceRow) {
+            el.qtyPriceRow.classList.toggle('market-row-2--with-unit', !hide);
+        }
+    }
+
     function hideNormalListingQtyUi() {
         if (el.qtyPriceRow) el.qtyPriceRow.hidden = true;
         if (el.priceField) el.priceField.hidden = true;
         if (el.giveQtyField) el.giveQtyField.hidden = true;
         if (el.stockField) el.stockField.hidden = true;
         if (el.wantQtyField) el.wantQtyField.hidden = true;
+        if (el.qtyUnitField) el.qtyUnitField.hidden = true;
         if (el.barterQtyHint) el.barterQtyHint.hidden = true;
         var qtyWrap = el.qtyInput && el.qtyInput.closest('.market-inline-field');
         if (qtyWrap) qtyWrap.hidden = true;
@@ -3357,16 +3936,16 @@
             el.hqPointsHint.hidden = !(isSuperAdminSession() && isBarter);
         }
         if (el.qtyLabel) {
-            el.qtyLabel.textContent = offerPts ? '积分数' : (isBarter ? '给出数量' : '单次数量');
+            el.qtyLabel.textContent = isBarter && !offerPts ? '给出数量' : '单次数量';
         }
         if (el.stockLabel) {
-            el.stockLabel.textContent = isBarter ? '我方总数' : '库存';
+            el.stockLabel.textContent = isBarter && !offerPts ? '我方总数' : '库存';
         }
         if (el.wantQtyLabel) el.wantQtyLabel.textContent = wantPts ? '积分数' : '换取数量';
         if (el.wantQtyField) el.wantQtyField.hidden = !isBarter;
         var giftOn = isBarter && isGiftCategorySelected();
         var isCurrency = state.create.tradeType === 'currency';
-        var showStock = (isBarter && !offerPts) || (isCurrency && !offerPts);
+        var showStock = (isBarter || isCurrency) && !giftOn;
         if (el.stockField) el.stockField.hidden = !showStock;
         if (el.giveQtyField) el.giveQtyField.hidden = !!(isBarter && giftOn);
         var qtyWrap = el.qtyInput && el.qtyInput.closest('.market-inline-field');
@@ -3376,21 +3955,21 @@
             currentItem().swapGiveQty = 1;
         }
         if (el.barterQtyHint) {
-            el.barterQtyHint.hidden = false;
             if (isBarter && giftOn) {
+                el.barterQtyHint.hidden = false;
                 el.barterQtyHint.textContent = '我方总数等于链接条数。对方每次只能换走 1 份（消耗 1 条链接），不会一次拿走全部。';
-            } else if (isBarter) {
+            } else if (isBarter && !offerPts) {
+                el.barterQtyHint.hidden = false;
                 el.barterQtyHint.textContent = '我方总数是库存。给出数量 / 换取数量是单次比例，例如库存 10、给出 5、换取 4，则可成交 2 次。';
-            } else if (state.create.orderType === 'buy') {
-                el.barterQtyHint.textContent = '单次数量是你每次求购的件数。库存是你想收购的总件数。报价是每一件的 aUEC。';
             } else {
-                el.barterQtyHint.textContent = '单次数量是买家每次购买拿到的件数。库存是你能卖出的总件数。报价是每一件的 aUEC。';
+                el.barterQtyHint.hidden = true;
             }
         }
         if (el.qtyPriceRow) {
             el.qtyPriceRow.hidden = false;
             el.qtyPriceRow.classList.toggle('market-row-2--barter-qty', !!showStock);
         }
+        syncQtyUnitUi();
     }
 
     var GIFT_MAX_URLS = 30;
@@ -3583,9 +4162,16 @@
         }
     }
 
+    function refreshCreateFormUi() {
+        readFormIntoState();
+        syncCreateFormUi();
+    }
+
     function syncCreateFormUi() {
         var c = state.create;
         var it = currentItem();
+        ensureMineralFormLock(it);
+        ensureMineralFormLock(currentWantItem());
         syncSeg(el.segTradeType, c.tradeType, 'trade-type');
         syncSeg(el.segOrderType, c.orderType, 'order-type');
         syncSeg(el.segExpireDays, String(c.expireDays), 'expire-days');
@@ -3619,9 +4205,7 @@
         if (el.wantCategorySelect) el.wantCategorySelect.value = c.barterWantCategoryGroup || want.categoryGroup || '';
         if (el.wantQualityInput) el.wantQualityInput.value = itemQuality(want);
         if (el.qtyInput) {
-            if (isHqPointsItem(it)) {
-                el.qtyInput.value = it.hqPointsAmount || it.quantity || '';
-            } else if (isBarter || isCurrency) {
+            if (isBarter || isCurrency) {
                 el.qtyInput.value = it.swapGiveQty != null && it.swapGiveQty !== '' ? it.swapGiveQty : '';
             } else {
                 el.qtyInput.value = it.quantity != null && it.quantity !== '' ? it.quantity : '';
@@ -3638,6 +4222,7 @@
         syncHqPointsFormHints();
         // 必须最后跑：避免数量/库存提示把抽奖专用 UI 又盖回来
         syncLotteryFormUi();
+        syncQtyUnitUi();
         renderProductImage(it);
         renderWantProductImage(want);
         paintAllCategoryChips();
@@ -3650,6 +4235,9 @@
         if (state.create.autoImage) return state.create.autoImage;
         var it = currentItem();
         if (it && isHqPointsItem(it)) return hqPointsImageUrl();
+        if (it && mineralComponentSlug(it.componentId)) {
+            return mineralCatalogImageUrl(it.componentId);
+        }
         return '';
     }
 
@@ -3730,6 +4318,9 @@
         if (!componentId || componentId === 'uss-lottery' || componentId === 'uss-gift' || componentId === 'uss-hq-points') {
             return '';
         }
+        if (mineralComponentSlug(componentId)) {
+            return mineralCatalogImageUrl(componentId) || '';
+        }
         return componentImageUrl(componentId);
     }
 
@@ -3752,6 +4343,37 @@
     }
 
     async function applyWantItemPick(picked) {
+        var want = currentWantItem();
+        if (picked && (picked._refinedCommodity || (picked.type === 'refined_ore' && picked._terminalScu && !picked._mineral))) {
+            applyRefinedCommodityPick(want, picked, false);
+            if (el.wantItemInput) {
+                el.wantItemInput.value = want.name;
+                el.wantItemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.wantItemSuggest);
+            state.create.barterWantCategoryGroup = 'minerals';
+            if (el.wantCategorySelect) el.wantCategorySelect.value = 'minerals';
+            renderWantProductImage(want);
+            syncTypeFieldsVisibility();
+            syncMineralFormTypeSelect('refined_ore');
+            return;
+        }
+        var want = currentWantItem();
+        if (picked && picked._mineral) {
+            applyMineralItemPick(want, picked, false);
+            if (el.wantItemInput) {
+                el.wantItemInput.value = want.name;
+                el.wantItemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.wantItemSuggest);
+            state.create.barterWantCategoryGroup = 'minerals';
+            if (el.wantCategorySelect) el.wantCategorySelect.value = 'minerals';
+            if (el.wantQualityInput) el.wantQualityInput.value = itemQuality(want);
+            renderWantProductImage(want);
+            syncTypeFieldsVisibility();
+            syncMineralFormTypeSelect(want._mineralFormLock);
+            return;
+        }
         var want = currentWantItem();
         if (picked && (picked._hqPoints || String(picked.id_item || picked.componentId || '') === 'uss-hq-points')) {
             want.componentId = 'uss-hq-points';
@@ -3781,6 +4403,11 @@
         var wantListingType = listingTypeKey(picked.type);
         want.categoryGroup = inferNavGroupFromType(wantListingType) || inferNavGroupFromType(picked.type) || 'other';
         applyTypeToItem(want, wantListingType);
+        applyQtyUnitToItem(want, picked._qtyUnit || inferQtyUnitForItem({
+            typeKey: want.typeKey,
+            categoryGroup: want.categoryGroup,
+            _terminalCatId: picked._terminalCatId,
+        }), true);
         want.quality = DEFAULT_QUALITY;
         state.create.barterWantCategoryGroup = want.categoryGroup;
         if (el.wantCategorySelect) el.wantCategorySelect.value = want.categoryGroup;
@@ -3810,6 +4437,30 @@
 
     async function applyItemPick(picked) {
         var it = currentItem();
+        if (picked && (picked._refinedCommodity || (picked.type === 'refined_ore' && picked._terminalScu && !picked._mineral))) {
+            applyRefinedCommodityPick(it, picked, true);
+            if (el.itemInput) {
+                el.itemInput.value = it.name;
+                el.itemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.itemSuggest);
+            syncHqPointsFormHints();
+            syncQtyUnitUi();
+            return;
+        }
+        var it = currentItem();
+        if (picked && picked._mineral) {
+            applyMineralItemPick(it, picked, true);
+            if (el.itemInput) {
+                el.itemInput.value = it.name;
+                el.itemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.itemSuggest);
+            syncHqPointsFormHints();
+            syncQtyUnitUi();
+            return;
+        }
+        var it = currentItem();
         if (picked && (picked._hqPoints || String(picked.id_item || picked.componentId || '') === 'uss-hq-points')) {
             it.componentId = 'uss-hq-points';
             it.name = '积分';
@@ -3835,9 +4486,23 @@
         it.componentId = itemComponentId(picked);
         it.name = itemDisplayName(picked) || String(picked.id_item || '');
         it.nameZh = picked.name_zh || null;
+        it._mineral = false;
+        it._mineralFormLock = null;
         var listingType = listingTypeKey(picked.type);
         it.categoryGroup = inferNavGroupFromType(listingType) || inferNavGroupFromType(picked.type) || 'other';
+        if ((it.categoryGroup === 'minerals' || state.create.categoryGroup === 'minerals') &&
+            (TERMINAL_SCU_CAT_IDS[picked._terminalCatId] || picked._terminalScu)) {
+            listingType = commodityOreFormKeyFromName(picked.name_en || picked.name, picked.name_zh);
+            it.categoryGroup = 'minerals';
+            state.create.categoryGroup = 'minerals';
+            if (el.categorySelect) el.categorySelect.value = 'minerals';
+        }
         applyTypeToItem(it, listingType);
+        applyQtyUnitToItem(it, picked._qtyUnit || inferQtyUnitForItem({
+            typeKey: it.typeKey,
+            categoryGroup: it.categoryGroup,
+            _terminalCatId: picked._terminalCatId,
+        }), true);
         it.quality = DEFAULT_QUALITY;
         state.create.categoryGroup = it.categoryGroup;
         if (el.categorySelect) el.categorySelect.value = it.categoryGroup;
@@ -3851,11 +4516,14 @@
         state.create.autoImage = componentImageUrl(it.componentId);
         renderProductImage(it);
         syncTypeFieldsVisibility();
+        syncQtyUnitUi();
     }
 
     function clearItemPick() {
         var it = currentItem();
         it.componentId = null;
+        it._mineral = false;
+        it._mineralFormLock = null;
         applyTypeToItem(it, '');
         if (!state.create.categoryGroup) it.categoryGroup = null;
         state.create.autoImage = null;
@@ -3892,18 +4560,16 @@
         var it = currentItem();
         if (el.qtyInput) {
             var qv = parsePositiveIntInput(el.qtyInput.value);
-            if (isHqPointsItem(it)) {
-                it.quantity = qv != null ? qv : '';
-                it.hqPointsAmount = it.quantity;
-            } else if (isGiftCategorySelected()) {
+            if (isGiftCategorySelected()) {
                 it.swapGiveQty = 1;
             } else if (c.tradeType === 'barter' || c.tradeType === 'currency') {
                 it.swapGiveQty = qv != null ? qv : '';
+                if (isHqPointsItem(it) && qv != null) it.hqPointsAmount = qv;
             } else {
                 it.quantity = qv != null ? qv : '';
             }
         }
-        if (el.stockInput && (c.tradeType === 'barter' || c.tradeType === 'currency') && !isHqPointsItem(it)) {
+        if (el.stockInput && (c.tradeType === 'barter' || c.tradeType === 'currency')) {
             var stockV = parsePositiveIntInput(el.stockInput.value);
             it.quantity = stockV != null ? stockV : '';
             if (isGiftCategorySelected() && stockV != null) {
@@ -3911,11 +4577,20 @@
             }
         }
         if (el.priceInput) it.pricePerUnit = el.priceInput.value;
+        if (el.qtyUnitSelect) {
+            it.qtyUnit = normalizeQtyUnit(el.qtyUnitSelect.value, inferQtyUnitForItem(it));
+            it._qtyUnitManual = true;
+        }
         if (el.categorySelect) {
             c.categoryGroup = el.categorySelect.value || '';
             it.categoryGroup = c.categoryGroup || it.categoryGroup;
         }
-        if (el.typeSelect && el.typeField && !el.typeField.hidden) {
+        if (isMineralCatalogItem(it) && it._mineralFormLock) {
+            applyTypeToItem(it, it._mineralFormLock);
+            if (el.typeSelect && el.typeField && !el.typeField.hidden) {
+                syncMineralFormTypeSelect(it._mineralFormLock);
+            }
+        } else if (el.typeSelect && el.typeField && !el.typeField.hidden) {
             applyTypeToItem(it, el.typeSelect.value || '');
         }
         if (el.qualityInput) it.quality = normalizeQuality(el.qualityInput.value);
@@ -3942,7 +4617,13 @@
                 c.barterWantCategoryGroup = el.wantCategorySelect.value || '';
                 want.categoryGroup = c.barterWantCategoryGroup || want.categoryGroup;
             }
-            if (el.wantTypeSelect && el.wantTypeField && !el.wantTypeField.hidden) {
+            if (isMineralCatalogItem(want) && want._mineralFormLock) {
+                applyTypeToItem(want, want._mineralFormLock);
+                if (el.wantTypeSelect && el.wantTypeField && !el.wantTypeField.hidden && el.wantTypeSelect.value !== want._mineralFormLock) {
+                    el.wantTypeSelect.value = want._mineralFormLock;
+                    paintCategoryChips(el.wantTypeSelect, el.wantTypeSeg);
+                }
+            } else if (el.wantTypeSelect && el.wantTypeField && !el.wantTypeField.hidden) {
                 applyTypeToItem(want, el.wantTypeSelect.value || '');
             }
             if (el.wantQualityInput) want.quality = normalizeQuality(el.wantQualityInput.value);
@@ -3982,18 +4663,11 @@
         if (itemSuggestController) itemSuggestController.abort();
         itemSuggestController = new AbortController();
         try {
-            var params = new URLSearchParams();
-            params.set('q', q);
-            params.set('limit', '24');
-            var r = await fetch(joinUrl('/api/sc/components/suggest?' + params.toString()), {
-                signal: itemSuggestController.signal,
-            });
-            var data = await r.json().catch(function () { return {}; });
-            if (!r.ok || data.ok === false) return cb(withHqPointsSuggest(q, []));
-            cb(withHqPointsSuggest(q, uniqueSuggestItems(Array.isArray(data.items) ? data.items : [])));
+            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), itemSuggestController.signal);
+            cb(merged);
         } catch (e) {
             if (e && e.name === 'AbortError') return;
-            cb(withHqPointsSuggest(q, []));
+            mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), null).then(cb).catch(function () { cb([]); });
         } finally {
             itemSuggestController = null;
         }
@@ -4031,18 +4705,11 @@
         if (wantItemSuggestController) wantItemSuggestController.abort();
         wantItemSuggestController = new AbortController();
         try {
-            var params = new URLSearchParams();
-            params.set('q', q);
-            params.set('limit', '24');
-            var r = await fetch(joinUrl('/api/sc/components/suggest?' + params.toString()), {
-                signal: wantItemSuggestController.signal,
-            });
-            var data = await r.json().catch(function () { return {}; });
-            if (!r.ok || data.ok === false) return cb(withHqPointsSuggest(q, []));
-            cb(withHqPointsSuggest(q, uniqueSuggestItems(Array.isArray(data.items) ? data.items : [])));
+            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), wantItemSuggestController.signal);
+            cb(merged);
         } catch (e) {
             if (e && e.name === 'AbortError') return;
-            cb(withHqPointsSuggest(q, []));
+            mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), null).then(cb).catch(function () { cb([]); });
         } finally {
             wantItemSuggestController = null;
         }
@@ -4050,6 +4717,7 @@
 
     function renderItemSuggestList(items) {
         if (!el.itemSuggest) return;
+        if (items.length && el.formError) el.formError.hidden = true;
         if (!items.length) {
             el.itemSuggest.innerHTML = '<p class="market-item-suggest__label">无匹配结果</p>';
             el.itemSuggest.hidden = false;
@@ -4169,27 +4837,27 @@
         var c = state.create;
         var it = coerceTypedHqPoints(currentItem());
         var offerPts = isHqPointsItem(it);
-        var offerAmount = Math.max(1, parseInt(it.quantity, 10) || 1);
         var row = {
             componentId: it.componentId,
             name: it.name,
             nameZh: it.nameZh,
             categoryGroup: offerPts ? 'hq_points' : (c.categoryGroup || it.categoryGroup),
-            quantity: offerPts ? 1 : it.quantity,
+            quantity: it.quantity,
             quality: itemQuality(it),
+            qtyUnit: normalizeQtyUnit(it.qtyUnit, inferQtyUnitForItem(it)),
         };
         if (!offerPts && it.typeKey) {
             row.typeKey = it.typeKey;
             row.typeLabel = it.typeLabel || typeLabelOf(it.typeKey);
         }
-        if (offerPts) row.hqPointsAmount = offerAmount;
-        if ((c.tradeType === 'barter' || c.tradeType === 'currency') && !offerPts) {
+        if ((c.tradeType === 'barter' || c.tradeType === 'currency')) {
             var stockParsed = parseInt(it.quantity, 10);
             var giveParsed = parseInt(it.swapGiveQty, 10);
             row.quantity = Number.isFinite(stockParsed) && stockParsed >= 1 ? stockParsed : 0;
             row.swapGiveQty = isGiftCategorySelected()
                 ? 1
                 : (Number.isFinite(giveParsed) && giveParsed >= 1 ? giveParsed : 0);
+            if (offerPts) row.hqPointsAmount = row.swapGiveQty || 0;
         }
         if (isGiftCategorySelected()) {
             row.categoryGroup = 'gift';
@@ -4219,6 +4887,7 @@
             categoryGroup: wantPts ? 'hq_points' : (c.barterWantCategoryGroup || want.categoryGroup),
             quantity: wantPts ? wantAmount : want.quantity,
             quality: itemQuality(want),
+            qtyUnit: normalizeQtyUnit(want.qtyUnit, inferQtyUnitForItem(want)),
         };
         if (!wantPts && want.typeKey) {
             wantRow.typeKey = want.typeKey;
@@ -4262,6 +4931,14 @@
             var offerSubs = subtypesForGroup(c.categoryGroup);
             if (offerSubs.length && (!currentItem().typeKey || offerSubs.indexOf(currentItem().typeKey) < 0)) {
                 return failRequired('请选择子分类', el.typeSelect || el.categorySelect);
+            }
+            var offerIt = currentItem();
+            if (isMineralCatalogItem(offerIt) && offerIt._mineralFormLock &&
+                offerIt.typeKey && offerIt.typeKey !== offerIt._mineralFormLock) {
+                return failRequired(
+                    '子分类须为' + mineralTypeLabel(offerIt._mineralFormLock),
+                    el.typeSelect || el.categorySelect
+                );
             }
         }
         var items;
@@ -4319,12 +4996,10 @@
                 if (!items[1].name) {
                     return failRequired('请搜索选择期望换取的物品', el.wantItemInput);
                 }
-                if (!offerPts) {
-                    var stockN = Math.max(1, parseInt(items[0].quantity, 10) || 1);
-                    var giveN = Math.max(1, parseInt(items[0].swapGiveQty, 10) || 1);
-                    if (!(isGiftCategorySelected()) && stockN < giveN) {
-                        return failRequired('我方总数须不少于单次给出数量', el.stockInput);
-                    }
+                var stockN = Math.max(1, parseInt(items[0].quantity, 10) || 1);
+                var giveN = Math.max(1, parseInt(items[0].swapGiveQty, 10) || 1);
+                if (!(isGiftCategorySelected()) && stockN < giveN) {
+                    return failRequired('我方总数须不少于单次给出数量', el.stockInput);
                 }
                 if (isGiftCategorySelected()) {
                     if (!isSuperAdminSession()) {
@@ -4350,24 +5025,25 @@
                     return failRequired('礼物只能填写在给出一侧', el.wantCategorySelect);
                 }
             }
+            if (c.tradeType === 'currency' && isHqPointsItem(items[0]) && !isSuperAdminSession()) {
+                return failRequired('仅超级管理员可发布签到积分挂单', el.categorySelect);
+            }
             if (c.tradeType === 'currency') {
                 for (var i = 0; i < items.length; i++) {
                     if (!Number.isFinite(items[i].pricePerUnit) || items[i].pricePerUnit < 0) {
                         return failRequired('请填写有效的单件报价（可为 0 aUEC）', el.priceInput);
                     }
                 }
-                if (!isHqPointsItem(items[0])) {
-                    var curStock = parseInt(items[0].quantity, 10);
-                    var curGive = parseInt(items[0].swapGiveQty, 10);
-                    if (!Number.isFinite(curGive) || curGive < 1) {
-                        return failRequired('请填写单次数量', el.qtyInput);
-                    }
-                    if (!Number.isFinite(curStock) || curStock < 1) {
-                        return failRequired('请填写库存', el.stockInput);
-                    }
-                    if (curStock < curGive) {
-                        return failRequired('库存须不少于单次数量', el.stockInput);
-                    }
+                var curStock = parseInt(items[0].quantity, 10);
+                var curGive = parseInt(items[0].swapGiveQty, 10);
+                if (!Number.isFinite(curGive) || curGive < 1) {
+                    return failRequired('请填写单次数量', el.qtyInput);
+                }
+                if (!Number.isFinite(curStock) || curStock < 1) {
+                    return failRequired('请填写库存', el.stockInput);
+                }
+                if (curStock < curGive) {
+                    return failRequired('库存须不少于单次数量', el.stockInput);
                 }
             }
         }
@@ -4717,7 +5393,7 @@
                 if (key === 'tradeType' && val === 'barter') {
                     state.create.orderType = 'sell';
                 }
-                syncCreateFormUi();
+                refreshCreateFormUi();
             });
         }
         bindSeg(el.segTradeType, 'tradeType', 'trade-type');
@@ -4759,6 +5435,9 @@
                 } else {
                     clearGiftItemIfNeeded();
                 }
+                if (state.create.categoryGroup === 'minerals' && !it._qtyUnitManual) {
+                    applyQtyUnitToItem(it, 'SCU', true);
+                }
                 if (state.create.categoryGroup === 'lottery') {
                     state.create.tradeType = 'lottery';
                     it.componentId = 'uss-lottery';
@@ -4772,7 +5451,11 @@
                 }
                 syncGiftFormUi();
                 syncLotteryFormUi();
-                syncCreateFormUi();
+                refreshCreateFormUi();
+                var qCat = el.itemInput ? el.itemInput.value.trim() : '';
+                if (qCat.length >= 1 && state.create.categoryGroup === 'minerals') {
+                    suggestItems(qCat, renderItemSuggestList);
+                }
             });
         }
         if (el.typeSelect) {
@@ -4780,18 +5463,69 @@
                 var key = el.typeSelect.value || '';
                 var group = inferNavGroupFromType(key);
                 var it = currentItem();
+                if (isMineralCatalogItem(it) && it._mineralFormLock && key && key !== it._mineralFormLock) {
+                    releaseMineralCatalogPick(it, true);
+                }
+                if (el.formError) el.formError.hidden = true;
                 if (group && state.create.categoryGroup !== group) {
                     state.create.categoryGroup = group;
                     it.categoryGroup = group;
                     if (el.categorySelect) el.categorySelect.value = group;
                 }
                 applyTypeToItem(it, key);
+                if (!it._qtyUnitManual) {
+                    applyQtyUnitToItem(it, inferQtyUnitForItem(it), true);
+                }
                 syncTypeFieldsVisibility();
+                syncQtyUnitUi();
+                var q = el.itemInput ? el.itemInput.value.trim() : '';
+                if (q.length >= 1 && state.create.categoryGroup === 'minerals') {
+                    suggestItems(q, renderItemSuggestList);
+                }
             });
         }
         if (el.wantTypeSelect) {
             el.wantTypeSelect.addEventListener('change', function () {
-                applyTypeToItem(currentWantItem(), el.wantTypeSelect.value || '');
+                var key = el.wantTypeSelect.value || '';
+                var want = currentWantItem();
+                if (isMineralCatalogItem(want) && want._mineralFormLock && key && key !== want._mineralFormLock) {
+                    want.componentId = null;
+                    want._mineral = false;
+                    want._mineralFormLock = null;
+                    state.create.barterWantAutoImage = null;
+                    state.create.barterWantAutoComponentId = null;
+                    renderWantProductImage(want);
+                }
+                applyTypeToItem(want, key);
+                var qWant = el.wantItemInput ? el.wantItemInput.value.trim() : '';
+                if (qWant.length >= 1 && state.create.barterWantCategoryGroup === 'minerals') {
+                    suggestWantItems(qWant, renderWantItemSuggestList);
+                }
+            });
+        }
+        if (el.priceInput) {
+            el.priceInput.addEventListener('input', function () {
+                currentItem().pricePerUnit = el.priceInput.value;
+            });
+        }
+        if (el.qtyUnitSelect) {
+            el.qtyUnitSelect.addEventListener('change', function () {
+                var it = currentItem();
+                it.qtyUnit = normalizeQtyUnit(el.qtyUnitSelect.value, inferQtyUnitForItem(it));
+                it._qtyUnitManual = true;
+                syncHqPointsFormHints();
+            });
+        }
+        if (el.qtyInput) {
+            el.qtyInput.addEventListener('input', function () {
+                var it = currentItem();
+                var qv = parsePositiveIntInput(el.qtyInput.value);
+                if (state.create.tradeType === 'barter' || state.create.tradeType === 'currency') {
+                    it.swapGiveQty = qv != null ? qv : el.qtyInput.value;
+                    if (isHqPointsItem(it) && qv != null) it.hqPointsAmount = qv;
+                } else if (qv != null) {
+                    it.quantity = qv;
+                }
             });
         }
         if (el.stockInput) {
@@ -5208,6 +5942,8 @@
         el.stockLabel = $('marketStockLabel');
         el.stockInput = $('marketStockInput');
         el.priceInput = $('marketPriceInput');
+        el.qtyUnitField = $('marketQtyUnitField');
+        el.qtyUnitSelect = $('marketQtyUnitSelect');
         el.priceField = $('marketPriceField');
         el.hqPointsHint = $('marketHqPointsHint');
         el.barterQtyHint = $('marketBarterQtyHint');
@@ -5239,8 +5975,11 @@
         wireEvents();
         initHeroParallax();
         loadComponentCatalogTypes();
+        loadMineralCatalogSuggest();
+        loadTerminalMineralCommodities();
         window.UssMarket = {
             openEditModal: openEditModal,
+            listingEditUrl: listingEditUrl,
             renderManageOrderCardHtml: renderManageOrderCardHtml,
             renderListingCardHtml: renderListingCardHtml,
             renderSellerProfileHtml: renderSellerProfileHtml,
@@ -5270,6 +6009,7 @@
         hideGate();
         fetchOrders();
         loadRecentCompletionsTicker();
+        openEditFromQuery();
         if (isLoggedIn() && window.UssMarketNotify && typeof window.UssMarketNotify.init === 'function') {
             window.UssMarketNotify.init();
         }
