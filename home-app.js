@@ -4177,7 +4177,7 @@
                 row.className = 'community-chat-roster-item community-chat-roster-peer';
                 if (isSelf) {
                     row.classList.add('community-chat-roster-self');
-                    row.setAttribute('aria-label', bid + '（我）');
+                    row.setAttribute('aria-label', bid);
                 } else {
                     row.setAttribute('data-chat-target', 'dm');
                     row.setAttribute('data-peer', bid);
@@ -4192,7 +4192,7 @@
                 av.appendChild(img);
                 const lab = document.createElement('span');
                 lab.className = 'community-chat-roster-label';
-                lab.textContent = isSelf ? bid + '（我）' : bid;
+                lab.textContent = bid;
                 row.appendChild(av);
                 row.appendChild(lab);
                 if (!isSelf) {

@@ -248,7 +248,7 @@
             '.community-author-avatar.uss-has-frame .community-author-avatar-link{overflow:visible}',
             '.community-chat-line .community-author-avatar.uss-has-frame{margin:.28rem}',
             '.community-chat-roster-avatar.uss-has-frame{margin:.2rem .12rem .2rem 0}',
-            '.uss-has-frame::before{content:"";position:absolute;inset:-4%;border-radius:50%;background:conic-gradient(from var(--uss-frame-turn,0deg),transparent 0deg,transparent 286deg,rgba(255,210,90,.85) 318deg,rgba(255,250,220,1) 334deg,rgba(255,214,110,.95) 346deg,rgba(255,186,64,.7) 354deg,transparent 360deg);-webkit-mask:radial-gradient(circle,transparent 58%,#000 66%,#000 74%,transparent 82%);mask:radial-gradient(circle,transparent 58%,#000 66%,#000 74%,transparent 82%);mix-blend-mode:screen;pointer-events:none;z-index:4;animation:uss-frame-spin 7.5s linear infinite}',
+            '.uss-has-frame::before{content:"";position:absolute;inset:-2%;border-radius:50%;background:conic-gradient(from var(--uss-frame-turn,0deg),transparent 0deg,transparent 304deg,rgba(255,210,90,.9) 326deg,rgba(255,250,220,1) 336deg,rgba(255,214,110,.95) 346deg,rgba(255,186,64,.75) 354deg,transparent 360deg);-webkit-mask:radial-gradient(circle,transparent 62%,#000 68%,#000 74%,transparent 78%);mask:radial-gradient(circle,transparent 62%,#000 68%,#000 74%,transparent 78%);mix-blend-mode:screen;pointer-events:none;z-index:4;animation:uss-frame-spin 7.5s linear infinite}',
             '.uss-has-frame::after{content:"";position:absolute;left:50%;top:50%;width:156%;height:156%;transform:translate(-50%,-50%);background:var(--uss-frame-img) center/contain no-repeat;pointer-events:none;z-index:3;animation:uss-frame-glow 4.8s ease-in-out infinite}',
             '.uss-has-frame>.drawer-user-avatar,.uss-has-frame .nav-user-avatar,.uss-has-frame .oopz-bridge-member-avatar,.uss-has-frame .market-seller-card__avatar,.uss-has-frame .checkin-member-avatar,.uss-has-frame .min-note-avatar{border:none;box-shadow:none}',
             '.nav-login-avatar-inner.uss-has-frame{width:2.45rem;height:2.45rem;flex:none;z-index:2}',
@@ -256,7 +256,7 @@
             '.nav-login-avatar-inner.uss-has-frame .nav-user-avatar{width:100%;height:100%;max-width:none;max-height:none}',
             '.uss-has-frame img,.nav-login-avatar-inner.uss-has-frame,.oopz-bridge-member-avatar-wrap.uss-has-frame .oopz-bridge-member-avatar,.market-seller-card__avatar-wrap.uss-has-frame .market-seller-card__avatar,.checkin-member-avatar.uss-has-frame{border-radius:50%}',
             '@keyframes uss-frame-spin{to{--uss-frame-turn:360deg}}',
-            '@keyframes uss-frame-glow{0%,100%{filter:brightness(1.22) drop-shadow(0 0 5px rgba(255,210,90,.85)) drop-shadow(0 0 10px rgba(255,236,170,.45))}50%{filter:brightness(1.45) drop-shadow(0 0 9px rgba(255,240,190,1)) drop-shadow(0 0 16px rgba(255,214,110,.7))}}',
+            '@keyframes uss-frame-glow{0%,100%{filter:brightness(1.22) drop-shadow(0 0 1.5px rgba(255,236,170,1)) drop-shadow(0 0 3px rgba(255,210,90,.95))}50%{filter:brightness(1.45) drop-shadow(0 0 2px rgba(255,250,220,1)) drop-shadow(0 0 4.5px rgba(255,214,110,.95))}}',
             '@property --uss-frame-turn{syntax:"<angle>";inherits:false;initial-value:0deg}'
         ].join('');
         document.head.appendChild(frameStyle);

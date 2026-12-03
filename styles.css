@@ -2845,6 +2845,10 @@ html:not(.hero-video-live) .video-player {
  width: 100%;
 }
 
+.hero-tools:not(.is-ready) .hero-tool:nth-child(n + 4) {
+ display: none !important;
+}
+
 .hero-tool {
  flex: 0 0 25%;
  max-width: 25%;
@@ -3095,6 +3099,14 @@ html:not(.hero-video-live) .video-player {
 
 .hero-dock .hero-tools.is-ready .hero-tools-track {
  gap: 0.4rem;
+}
+
+.hero-dock .hero-tools:not(.is-ready) .hero-tools-track {
+ gap: 0.4rem;
+}
+
+.hero-dock .hero-tools:not(.is-ready) .hero-tool:nth-child(n + 4) {
+ display: none !important;
 }
 
 .hero-dock .hero-tools-viewport {
@@ -12299,20 +12311,20 @@ body.uss-donate-modal-open .min-note-mask {
 .uss-has-frame::before {
  content: "";
  position: absolute;
- inset: -4%;
+ inset: -2%;
  border-radius: 50%;
  background: conic-gradient(
   from var(--uss-frame-turn, 0deg),
   transparent 0deg,
-  transparent 286deg,
-  rgba(255, 210, 90, 0.85) 318deg,
-  rgba(255, 250, 220, 1) 334deg,
+  transparent 304deg,
+  rgba(255, 210, 90, 0.9) 326deg,
+  rgba(255, 250, 220, 1) 336deg,
   rgba(255, 214, 110, 0.95) 346deg,
-  rgba(255, 186, 64, 0.7) 354deg,
+  rgba(255, 186, 64, 0.75) 354deg,
   transparent 360deg
  );
- -webkit-mask: radial-gradient(circle, transparent 58%, #000 66%, #000 74%, transparent 82%);
- mask: radial-gradient(circle, transparent 58%, #000 66%, #000 74%, transparent 82%);
+ -webkit-mask: radial-gradient(circle, transparent 62%, #000 68%, #000 74%, transparent 78%);
+ mask: radial-gradient(circle, transparent 62%, #000 68%, #000 74%, transparent 78%);
  mix-blend-mode: screen;
  pointer-events: none;
  z-index: 4;
@@ -12407,10 +12419,10 @@ body.uss-donate-modal-open .min-note-mask {
 
 @keyframes uss-frame-glow {
  0%, 100% {
-  filter: brightness(1.22) drop-shadow(0 0 5px rgba(255, 210, 90, 0.85)) drop-shadow(0 0 10px rgba(255, 236, 170, 0.45));
+  filter: brightness(1.22) drop-shadow(0 0 1.5px rgba(255, 236, 170, 1)) drop-shadow(0 0 3px rgba(255, 210, 90, 0.95));
  }
  50% {
-  filter: brightness(1.45) drop-shadow(0 0 9px rgba(255, 240, 190, 1)) drop-shadow(0 0 16px rgba(255, 214, 110, 0.7));
+  filter: brightness(1.45) drop-shadow(0 0 2px rgba(255, 250, 220, 1)) drop-shadow(0 0 4.5px rgba(255, 214, 110, 0.95));
  }
 }
 

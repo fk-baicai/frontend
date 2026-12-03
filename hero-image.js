@@ -133,27 +133,6 @@
         startSlideshow();
     }
 
-    function bindImageFallback() {
-        slides = layer.querySelectorAll('.hero-media__img');
-        if (!slides.length) {
-            onFirstSlideReady();
-            return;
-        }
-        var first = slides[0];
-        if (first.complete) onFirstSlideReady();
-        else {
-            first.addEventListener('load', onFirstSlideReady, { once: true });
-            first.addEventListener('error', onFirstSlideReady, { once: true });
-        }
-        for (var i = 1; i < slides.length; i++) {
-            var s = slides[i];
-            if (s.getAttribute('src')) {
-                var pre = new Image();
-                pre.src = s.getAttribute('src');
-            }
-        }
-    }
-
     function buildVideo(item, idx, useMobile) {
         var video = document.createElement('video');
         video.className = 'hero-media__img' + (idx === 0 ? ' is-active' : '');
@@ -164,7 +143,6 @@
         video.setAttribute('preload', idx === 0 ? 'auto' : 'metadata');
         video.setAttribute('disablepictureinpicture', '');
         video.playsInline = true;
-        if (item.poster) video.setAttribute('poster', item.poster);
         var mp4 = useMobile ? item.mp4Mobile || item.mp4 : item.mp4;
         var webm = useMobile ? item.webmMobile || item.webm : item.webm;
         if (webm) {
@@ -198,8 +176,6 @@
 
     function activateVideos(nodes) {
         stopImageTimer();
-        var imgs = layer.querySelectorAll('img.hero-media__img');
-        for (var i = 0; i < imgs.length; i++) imgs[i].remove();
         slides = nodes;
         slideIndex = 0;
         videoMode = true;
@@ -217,22 +193,14 @@
         for (var k = 0; k < nodes.length; k++) layer.appendChild(nodes[k]);
         var ready = nodes[0];
         if (!ready) return false;
-        var failed = false;
         function onOk() {
-            if (failed || videoMode) return;
-            activateVideos(nodes);
-        }
-        function onErr() {
             if (videoMode) return;
-            failed = true;
-            for (var n = 0; n < nodes.length; n++) {
-                if (nodes[n].parentNode) nodes[n].parentNode.removeChild(nodes[n]);
-            }
+            activateVideos(nodes);
         }
         if (ready.readyState >= 2) onOk();
         else {
             ready.addEventListener('canplay', onOk, { once: true });
-            ready.addEventListener('error', onErr, { once: true });
+            ready.addEventListener('error', onOk, { once: true });
         }
         return true;
     }
@@ -249,11 +217,10 @@
                 mountVideos(list.slice(0, 2));
             })
             .catch(function () {
-                /* keep fallback images */
+                /* hero stays on solid background until videos load */
             });
     }
 
-    bindImageFallback();
     loadRsiVideos();
 
     if (picker) {
