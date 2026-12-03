@@ -28,6 +28,11 @@
     var mobileHero =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(max-width: 600px)').matches;
+    var ua = String((navigator && navigator.userAgent) || '');
+    var isIos =
+        /iP(hone|ad|od)/i.test(ua) ||
+        (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+    var preferMp4 = mobileHero || isIos;
 
     function markLive() {
         if (document.documentElement.classList.contains('hero-video-live')) return;
@@ -68,10 +73,19 @@
         }
     }
 
-    function playSlide(el) {
+    function playSlide(el, restart) {
         if (!el || el.tagName !== 'VIDEO') return;
         try {
-            el.currentTime = 0;
+            el.muted = true;
+            el.defaultMuted = true;
+            el.playsInline = true;
+            if (restart && el.readyState >= 1) {
+                try {
+                    el.currentTime = 0;
+                } catch (err) {
+                    /* iOS throws if metadata is not ready */
+                }
+            }
             var p = el.play();
             if (p && typeof p.catch === 'function') p.catch(function () {});
         } catch (e) {
@@ -87,7 +101,7 @@
         slides[slideIndex].classList.remove('is-active');
         slideIndex = idx;
         slides[slideIndex].classList.add('is-active');
-        playSlide(slides[slideIndex]);
+        playSlide(slides[slideIndex], true);
         syncCards();
         if (resetTimer !== false) {
             slideStart = performance.now();
@@ -114,7 +128,7 @@
 
     function startSlideshow() {
         if (videoMode) {
-            if (!reduceMotion) playSlide(slides[slideIndex]);
+            playSlide(slides[slideIndex], false);
             setChargeProgress(slideIndex, reduceMotion ? 1 : 0);
             return;
         }
@@ -138,29 +152,38 @@
         video.className = 'hero-media__img' + (idx === 0 ? ' is-active' : '');
         video.setAttribute('muted', '');
         video.muted = true;
-        video.setAttribute('playsinline', '');
-        video.setAttribute('webkit-playsinline', '');
+        video.defaultMuted = true;
+        video.setAttribute('autoplay', '');
+        video.autoplay = idx === 0;
+        video.setAttribute('playsinline', 'true');
+        video.setAttribute('webkit-playsinline', 'true');
+        video.setAttribute('x5-playsinline', 'true');
+        video.setAttribute('x5-video-player-type', 'h5');
         video.setAttribute('preload', idx === 0 ? 'auto' : 'metadata');
         video.setAttribute('disablepictureinpicture', '');
         video.playsInline = true;
         var mp4 = useMobile ? item.mp4Mobile || item.mp4 : item.mp4;
         var webm = useMobile ? item.webmMobile || item.webm : item.webm;
-        if (webm) {
-            var webmSrc = document.createElement('source');
-            webmSrc.src = webm;
-            webmSrc.type = 'video/webm';
-            video.appendChild(webmSrc);
-        }
-        if (mp4) {
-            var mp4Src = document.createElement('source');
-            mp4Src.src = mp4;
-            mp4Src.type = 'video/mp4';
-            video.appendChild(mp4Src);
+        if (preferMp4) {
+            if (mp4) video.src = mp4;
+        } else {
+            if (webm) {
+                var webmSrc = document.createElement('source');
+                webmSrc.src = webm;
+                webmSrc.type = 'video/webm';
+                video.appendChild(webmSrc);
+            }
+            if (mp4) {
+                var mp4Src = document.createElement('source');
+                mp4Src.src = mp4;
+                mp4Src.type = 'video/mp4';
+                video.appendChild(mp4Src);
+            }
         }
         video.addEventListener('ended', function () {
             if (!videoMode) return;
             if (slides.length < 2) {
-                playSlide(video);
+                playSlide(video, true);
                 return;
             }
             nextSlide();
@@ -190,19 +213,43 @@
         for (var i = 0; i < list.length; i++) {
             nodes.push(buildVideo(list[i], i, useMobile));
         }
-        for (var k = 0; k < nodes.length; k++) layer.appendChild(nodes[k]);
-        var ready = nodes[0];
-        if (!ready) return false;
-        function onOk() {
-            if (videoMode) return;
-            activateVideos(nodes);
+        function appendNodes() {
+            for (var k = 0; k < nodes.length; k++) {
+                if (!nodes[k].parentNode) layer.appendChild(nodes[k]);
+            }
         }
-        if (ready.readyState >= 2) onOk();
-        else {
-            ready.addEventListener('canplay', onOk, { once: true });
-            ready.addEventListener('error', onOk, { once: true });
+        if (mobileHero && hero.clientHeight < 8) {
+            window.requestAnimationFrame(function () {
+                appendNodes();
+                afterMount(nodes);
+            });
+        } else {
+            appendNodes();
+            afterMount(nodes);
         }
         return true;
+    }
+
+    function afterMount(nodes) {
+        var ready = nodes[0];
+        if (!ready) return false;
+        activateVideos(nodes);
+        playSlide(ready, false);
+        function kick() {
+            playSlide(ready, false);
+        }
+        ready.addEventListener('loadeddata', kick, { once: true });
+        ready.addEventListener('canplay', kick, { once: true });
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') kick();
+        });
+        document.addEventListener(
+            'touchstart',
+            function () {
+                kick();
+            },
+            { once: true, passive: true }
+        );
     }
 
     function loadRsiVideos() {

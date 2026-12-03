@@ -10855,19 +10855,27 @@ a.community-author-avatar-link:focus-visible {
  min-height: 0;
  max-height: none;
  }
- .hero-visual,
+ .hero-visual {
+ display: block;
+ position: relative;
+ width: 100%;
+ order: 1;
+ flex: 0 0 auto;
+ aspect-ratio: 1920 / 890;
+ overflow: hidden;
+ }
  .hero-bottom-bar,
  .hero-bottom-bar-inner {
  display: contents;
  }
  .hero-media,
  body.home-page-body .hero-media {
- position: relative;
- inset: auto;
+ position: absolute;
+ inset: 0;
  order: 1;
  width: 100%;
- height: auto;
- aspect-ratio: 1920 / 890;
+ height: 100%;
+ aspect-ratio: auto;
  min-height: 0;
  flex: 0 0 auto;
  overflow: hidden;
@@ -10876,6 +10884,12 @@ a.community-author-avatar-link:focus-visible {
  .hero-media::after {
  content: none;
  display: none;
+ }
+ .hero-media__layer {
+ position: absolute;
+ inset: 0;
+ width: 100%;
+ height: 100%;
  }
  .hero-media__img {
  object-fit: cover;
