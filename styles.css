@@ -2524,8 +2524,6 @@ body.home-page-body .hero-media {
 .hero-media__layer {
  position: absolute;
  inset: 0;
- will-change: transform;
- transform: translate3d(0, 0, 0);
 }
 
 .hero-media__img {
@@ -2549,6 +2547,8 @@ body.home-page-body .hero-media {
 video.hero-media__img {
  background: #0e2943;
  pointer-events: none;
+ opacity: 1;
+ transition: none;
 }
 
 .hero-content {

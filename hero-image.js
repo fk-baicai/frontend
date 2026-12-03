@@ -33,6 +33,13 @@
         /iP(hone|ad|od)/i.test(ua) ||
         (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
     var preferMp4 = mobileHero || isIos;
+    var playlist = [];
+    var videoEl = null;
+    var webmOk = (function () {
+        var probe = document.createElement('video');
+        if (!probe.canPlayType) return false;
+        return probe.canPlayType('video/webm') !== '';
+    })();
 
     function markLive() {
         if (document.documentElement.classList.contains('hero-video-live')) return;
@@ -128,7 +135,7 @@
 
     function startSlideshow() {
         if (videoMode) {
-            playSlide(slides[slideIndex], false);
+            playSlide(videoEl, false);
             setChargeProgress(slideIndex, reduceMotion ? 1 : 0);
             return;
         }
@@ -147,109 +154,83 @@
         startSlideshow();
     }
 
-    function buildVideo(item, idx, useMobile) {
+    function pickSrc(item) {
+        if (!item) return '';
+        var mp4 = mobileHero ? item.mp4Mobile || item.mp4 : item.mp4;
+        var webm = mobileHero ? item.webmMobile || item.webm : item.webm;
+        if (preferMp4 || !webmOk) return mp4 || webm || '';
+        return webm || mp4 || '';
+    }
+
+    function ensureVideo() {
+        if (videoEl) return videoEl;
         var video = document.createElement('video');
-        video.className = 'hero-media__img' + (idx === 0 ? ' is-active' : '');
+        video.className = 'hero-media__img is-active';
         video.setAttribute('muted', '');
         video.muted = true;
         video.defaultMuted = true;
         video.setAttribute('autoplay', '');
-        video.autoplay = idx === 0;
+        video.autoplay = true;
         video.setAttribute('playsinline', 'true');
         video.setAttribute('webkit-playsinline', 'true');
         video.setAttribute('x5-playsinline', 'true');
         video.setAttribute('x5-video-player-type', 'h5');
-        video.setAttribute('preload', idx === 0 ? 'auto' : 'metadata');
+        video.setAttribute('preload', 'auto');
         video.setAttribute('disablepictureinpicture', '');
         video.playsInline = true;
-        var mp4 = useMobile ? item.mp4Mobile || item.mp4 : item.mp4;
-        var webm = useMobile ? item.webmMobile || item.webm : item.webm;
-        if (preferMp4) {
-            if (mp4) video.src = mp4;
-        } else {
-            if (webm) {
-                var webmSrc = document.createElement('source');
-                webmSrc.src = webm;
-                webmSrc.type = 'video/webm';
-                video.appendChild(webmSrc);
-            }
-            if (mp4) {
-                var mp4Src = document.createElement('source');
-                mp4Src.src = mp4;
-                mp4Src.type = 'video/mp4';
-                video.appendChild(mp4Src);
-            }
-        }
         video.addEventListener('ended', function () {
             if (!videoMode) return;
-            if (slides.length < 2) {
+            if (playlist.length < 2) {
                 playSlide(video, true);
                 return;
             }
-            nextSlide();
+            playIndex((slideIndex + 1) % playlist.length, true);
         });
+        layer.appendChild(video);
+        videoEl = video;
+        slides = [video];
         return video;
     }
 
-    function stopImageTimer() {
-        if (!progressRaf) return;
-        window.cancelAnimationFrame(progressRaf);
-        progressRaf = 0;
-    }
-
-    function activateVideos(nodes) {
-        stopImageTimer();
-        slides = nodes;
-        slideIndex = 0;
+    function playIndex(idx, restart) {
+        if (!playlist.length) return;
+        var next = ((idx % playlist.length) + playlist.length) % playlist.length;
+        var src = pickSrc(playlist[next]);
+        if (!src) return;
+        var video = ensureVideo();
+        slideIndex = next;
         videoMode = true;
-        cards = picker ? picker.querySelectorAll('.hero-slide-card') : [];
+        if (video.getAttribute('src') !== src) video.src = src;
         onFirstSlideReady();
+        playSlide(video, restart);
     }
 
     function mountVideos(list) {
         if (!list || !list.length) return false;
-        var useMobile = mobileHero;
-        var nodes = [];
-        for (var i = 0; i < list.length; i++) {
-            nodes.push(buildVideo(list[i], i, useMobile));
-        }
-        function appendNodes() {
-            for (var k = 0; k < nodes.length; k++) {
-                if (!nodes[k].parentNode) layer.appendChild(nodes[k]);
+        playlist = list.slice(0, 2);
+        function start() {
+            playIndex(0, false);
+            var video = videoEl;
+            if (!video) return;
+            function kick() {
+                playSlide(video, false);
             }
-        }
-        if (mobileHero && hero.clientHeight < 8) {
-            window.requestAnimationFrame(function () {
-                appendNodes();
-                afterMount(nodes);
+            video.addEventListener('loadeddata', kick, { once: true });
+            video.addEventListener('canplay', kick, { once: true });
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible') kick();
             });
-        } else {
-            appendNodes();
-            afterMount(nodes);
+            document.addEventListener(
+                'touchstart',
+                function () {
+                    kick();
+                },
+                { once: true, passive: true }
+            );
         }
+        if (mobileHero && hero.clientHeight < 8) window.requestAnimationFrame(start);
+        else start();
         return true;
-    }
-
-    function afterMount(nodes) {
-        var ready = nodes[0];
-        if (!ready) return false;
-        activateVideos(nodes);
-        playSlide(ready, false);
-        function kick() {
-            playSlide(ready, false);
-        }
-        ready.addEventListener('loadeddata', kick, { once: true });
-        ready.addEventListener('canplay', kick, { once: true });
-        document.addEventListener('visibilitychange', function () {
-            if (document.visibilityState === 'visible') kick();
-        });
-        document.addEventListener(
-            'touchstart',
-            function () {
-                kick();
-            },
-            { once: true, passive: true }
-        );
     }
 
     function loadRsiVideos() {
@@ -289,8 +270,8 @@
     }
 
     function applyTransform() {
-        if (reduceMotion || mobileHero) {
-            layer.style.transform = 'translate3d(0, 0, 0)';
+        if (reduceMotion || mobileHero || videoMode) {
+            layer.style.transform = '';
             return;
         }
         var p = panPx();
@@ -320,7 +301,7 @@
     }
 
     function onMove(ev) {
-        if (reduceMotion || mobileHero) return;
+        if (reduceMotion || mobileHero || videoMode) return;
         var rect = hero.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         targetX = (ev.clientX - rect.left) / rect.width - 0.5;
