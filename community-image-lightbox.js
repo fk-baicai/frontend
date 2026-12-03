@@ -34,6 +34,26 @@
         return root ? root.querySelector('.community-image-lightbox-by') : null;
     }
 
+    function getMarkEl(overlay) {
+        const root = overlay || getOverlay();
+        return root ? root.querySelector('.community-image-lightbox-mark') : null;
+    }
+
+    function setWatermark(overlay, text) {
+        const el = getMarkEl(overlay);
+        if (!el) return;
+        const name = String(text || '').trim();
+        if (!name) {
+            el.hidden = true;
+            el.textContent = '';
+            if (overlay) overlay.classList.remove('has-nosave');
+            return;
+        }
+        el.hidden = false;
+        el.textContent = name;
+        if (overlay) overlay.classList.add('has-nosave');
+    }
+
     function setCredit(overlay, by) {
         const el = getCreditEl(overlay);
         if (!el) return;
@@ -93,6 +113,11 @@
             img.style.transform = '';
             img.classList.remove('is-dragging');
         }
+        const overlayRoot = getOverlay();
+        if (overlayRoot) {
+            const shieldOff = overlayRoot.querySelector('.community-image-lightbox-shield');
+            if (shieldOff) shieldOff.classList.remove('is-dragging');
+        }
     }
 
     function pointerList() {
@@ -115,20 +140,44 @@
         if (!img) return;
         state.wired = true;
 
+        function hitStage(ev) {
+            var t = ev.target;
+            if (!t || t === overlay) return false;
+            if (t === img || (img.contains && img.contains(t))) return true;
+            return !!(t.closest && t.closest('.community-image-lightbox-stage'));
+        }
+
         overlay.addEventListener('click', function (ev) {
             if (ev.target === overlay) close();
         });
 
-        img.addEventListener('click', function (ev) {
+        overlay.addEventListener('click', function (ev) {
+            if (!hitStage(ev) || ev.target === overlay) return;
             ev.stopPropagation();
             if (!state.dragMoved && state.scale <= 1) close();
         });
 
         overlay.addEventListener(
+            'contextmenu',
+            function (ev) {
+                if (!overlay.classList.contains('is-open')) return;
+                if (!overlay.classList.contains('has-nosave')) return;
+                ev.preventDefault();
+            }
+        );
+
+        overlay.addEventListener(
+            'dragstart',
+            function (ev) {
+                if (overlay.classList.contains('has-nosave')) ev.preventDefault();
+            }
+        );
+
+        overlay.addEventListener(
             'pointerdown',
             function (ev) {
                 if (!overlay.classList.contains('is-open')) return;
-                if (ev.target !== overlay && ev.target !== img && !img.contains(ev.target)) return;
+                if (!hitStage(ev)) return;
                 state.pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
                 const pts = pointerList();
                 if (pts.length >= 2) {
@@ -150,6 +199,8 @@
                 state.lastX = ev.clientX;
                 state.lastY = ev.clientY;
                 img.classList.add('is-dragging');
+                var shieldOn = overlay.querySelector('.community-image-lightbox-shield');
+                if (shieldOn) shieldOn.classList.add('is-dragging');
                 try {
                     overlay.setPointerCapture(ev.pointerId);
                 } catch (e2) {
@@ -208,6 +259,8 @@
             state.dragging = false;
             state.pinchDist = 0;
             img.classList.remove('is-dragging');
+            var shieldOff = overlay.querySelector('.community-image-lightbox-shield');
+            if (shieldOff) shieldOff.classList.remove('is-dragging');
         }
 
         overlay.addEventListener('pointerup', endPointer);
@@ -247,25 +300,57 @@
             img.alt = '';
             img.decoding = 'async';
             img.draggable = false;
+            const stage = document.createElement('div');
+            stage.className = 'community-image-lightbox-stage';
+            const mark = document.createElement('p');
+            mark.className = 'community-image-lightbox-mark';
+            mark.hidden = true;
+            const shield = document.createElement('div');
+            shield.className = 'community-image-lightbox-shield';
             const frame = document.createElement('div');
             frame.className = 'community-image-lightbox-frame';
             const credit = document.createElement('p');
             credit.className = 'community-image-lightbox-by';
             credit.hidden = true;
-            frame.appendChild(img);
+            stage.appendChild(img);
+            stage.appendChild(mark);
+            stage.appendChild(shield);
+            frame.appendChild(stage);
             frame.appendChild(credit);
             overlay.appendChild(frame);
             document.body.appendChild(overlay);
-        } else if (!overlay.querySelector('.community-image-lightbox-frame')) {
+        } else {
+            if (!overlay.querySelector('.community-image-lightbox-frame')) {
+                const img = overlay.querySelector('.community-image-lightbox-img');
+                const frame = document.createElement('div');
+                frame.className = 'community-image-lightbox-frame';
+                const credit = document.createElement('p');
+                credit.className = 'community-image-lightbox-by';
+                credit.hidden = true;
+                if (img) frame.appendChild(img);
+                frame.appendChild(credit);
+                overlay.appendChild(frame);
+            }
+            const frame = overlay.querySelector('.community-image-lightbox-frame');
             const img = overlay.querySelector('.community-image-lightbox-img');
-            const frame = document.createElement('div');
-            frame.className = 'community-image-lightbox-frame';
-            const credit = document.createElement('p');
-            credit.className = 'community-image-lightbox-by';
-            credit.hidden = true;
-            if (img) frame.appendChild(img);
-            frame.appendChild(credit);
-            overlay.appendChild(frame);
+            let stage = overlay.querySelector('.community-image-lightbox-stage');
+            if (!stage && frame && img) {
+                stage = document.createElement('div');
+                stage.className = 'community-image-lightbox-stage';
+                frame.insertBefore(stage, img);
+                stage.appendChild(img);
+            }
+            if (stage && !overlay.querySelector('.community-image-lightbox-mark')) {
+                const mark = document.createElement('p');
+                mark.className = 'community-image-lightbox-mark';
+                mark.hidden = true;
+                stage.appendChild(mark);
+            }
+            if (stage && !overlay.querySelector('.community-image-lightbox-shield')) {
+                const shield = document.createElement('div');
+                shield.className = 'community-image-lightbox-shield';
+                stage.appendChild(shield);
+            }
         }
         wireIfNeeded(overlay);
         return overlay;
@@ -284,7 +369,9 @@
         img.alt = '放大预览';
         if (img.complete && img.naturalWidth) fitImageToViewport(img);
         const by = typeof opts === 'string' ? opts : opts && opts.by;
+        const watermark = typeof opts === 'string' ? '' : opts && opts.watermark;
         setCredit(overlay, by);
+        setWatermark(overlay, watermark);
         overlay.classList.add('is-open');
         overlay.setAttribute('aria-hidden', 'false');
         notifyChange();
@@ -295,7 +382,17 @@
         window.addEventListener('resize', state.resizeHandler);
         if (state.keyHandler) document.removeEventListener('keydown', state.keyHandler);
         state.keyHandler = function (ev) {
-            if (ev.key === 'Escape') close();
+            if (ev.key === 'Escape') {
+                close();
+                return;
+            }
+            if (
+                overlay.classList.contains('has-nosave') &&
+                (ev.ctrlKey || ev.metaKey) &&
+                (ev.key === 's' || ev.key === 'S')
+            ) {
+                ev.preventDefault();
+            }
         };
         document.addEventListener('keydown', state.keyHandler);
     }
@@ -315,6 +412,8 @@
             img.style.maxHeight = '';
         }
         setCredit(overlay, '');
+        setWatermark(overlay, '');
+        overlay.classList.remove('has-nosave');
         overlay.classList.remove('is-open');
         overlay.setAttribute('aria-hidden', 'true');
         notifyChange();

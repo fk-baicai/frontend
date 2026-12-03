@@ -45,6 +45,10 @@
         .hero-media__img.is-active {
             opacity: 1;
         }
+        video.hero-media__img {
+            background: #0e2943;
+            pointer-events: none;
+        }
         @media (max-width: 600px) {
             .hero {
                 height: auto;
@@ -60,8 +64,8 @@
 </style>
     <link rel="canonical" href="https://ussxc.org/">
     <link rel="stylesheet" href="ship-components.css?v=173">
-    <link rel="stylesheet" href="missions.css?v=67">
-    <link rel="stylesheet" href="styles.css?v=20261130i">
+    <link rel="stylesheet" href="missions.css?v=68">
+    <link rel="stylesheet" href="styles.css?v=20261203d">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap"></noscript>
@@ -105,6 +109,9 @@
     }
 </script>
     <script src="auth-config.js"></script>
+    <link rel="preload" href="/api/rsi/comm-link" as="fetch" crossorigin>
+    <link rel="preload" href="/api/rsi-funding-stats" as="fetch" crossorigin>
+    <link rel="preload" href="/api/rsi/hero-videos" as="fetch" crossorigin>
     <script src="home-status-loader.js?v=20261128a" defer></script>
     <script src="nav-dropdown.js?v=31" defer></script>
     <script src="nav-auth-tools.js?v=5" defer></script>
@@ -391,7 +398,7 @@
                 <div class="home-exec-hangar-head-text">
                     <h2 class="home-exec-hangar-title rsi-status-title">行政机库</h2>
                     <div class="home-exec-hangar-lead-row" tabindex="0">
-                        <p class="home-exec-hangar-lead">Pyro 行政机库 · 185 分钟周期 <a class="home-open-full" href="/executive-hangar" aria-label="打开完整版" title="打开完整版"><svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M444.302222 790.186667a42.666667 42.666667 0 0 1-30.72-71.68l191.715556-203.662223-191.715556-203.662222a42.666667 42.666667 0 0 1 62.008889-56.888889l219.591111 232.675556a42.666667 42.666667 0 0 1 0 56.888889l-219.591111 233.244444a42.666667 42.666667 0 0 1-31.288889 13.084445z"/><path d="M663.893333 557.511111H76.8a42.666667 42.666667 0 0 1 0-85.333333h587.093333a42.666667 42.666667 0 0 1 0 85.333333z"/><path d="M491.52 1009.777778a498.915556 498.915556 0 0 1-455.111111-292.977778A42.666667 42.666667 0 1 1 113.777778 682.666667a412.444444 412.444444 0 1 0 0-341.333334 42.666667 42.666667 0 0 1-75.093334-35.271111A497.777778 497.777778 0 0 1 698.026667 56.888889a497.777778 497.777778 0 0 1-206.506667 952.888889z"/></svg></a></p>
+                        <p class="home-exec-hangar-lead"><span class="home-exec-hangar-lead-text">Pyro 行政机库 · 185 分钟周期</span><a class="home-open-full" href="/executive-hangar" aria-label="打开完整版" title="打开完整版"><svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M444.302222 790.186667a42.666667 42.666667 0 0 1-30.72-71.68l191.715556-203.662223-191.715556-203.662222a42.666667 42.666667 0 0 1 62.008889-56.888889l219.591111 232.675556a42.666667 42.666667 0 0 1 0 56.888889l-219.591111 233.244444a42.666667 42.666667 0 0 1-31.288889 13.084445z"/><path d="M663.893333 557.511111H76.8a42.666667 42.666667 0 0 1 0-85.333333h587.093333a42.666667 42.666667 0 0 1 0 85.333333z"/><path d="M491.52 1009.777778a498.915556 498.915556 0 0 1-455.111111-292.977778A42.666667 42.666667 0 1 1 113.777778 682.666667a412.444444 412.444444 0 1 0 0-341.333334 42.666667 42.666667 0 0 1-75.093334-35.271111A497.777778 497.777778 0 0 1 698.026667 56.888889a497.777778 497.777778 0 0 1-206.506667 952.888889z"/></svg></a></p>
                         <span class="rsi-status-updated" id="homeExecHangarUpdated" hidden></span>
                     </div>
                 </div>
@@ -413,7 +420,7 @@
                     <div>
                         <h2 class="home-exec-hangar-title rsi-status-title">任务合约</h2>
                         <div class="home-exec-hangar-lead-row">
-                            <p class="home-exec-hangar-lead">全部合约 · 委托方 · 报酬 <a class="home-open-full" href="/missions" aria-label="打开完整版" title="打开完整版"><svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M444.302222 790.186667a42.666667 42.666667 0 0 1-30.72-71.68l191.715556-203.662223-191.715556-203.662222a42.666667 42.666667 0 0 1 62.008889-56.888889l219.591111 232.675556a42.666667 42.666667 0 0 1 0 56.888889l-219.591111 233.244444a42.666667 42.666667 0 0 1-31.288889 13.084445z"/><path d="M663.893333 557.511111H76.8a42.666667 42.666667 0 0 1 0-85.333333h587.093333a42.666667 42.666667 0 0 1 0 85.333333z"/><path d="M491.52 1009.777778a498.915556 498.915556 0 0 1-455.111111-292.977778A42.666667 42.666667 0 1 1 113.777778 682.666667a412.444444 412.444444 0 1 0 0-341.333334 42.666667 42.666667 0 0 1-75.093334-35.271111A497.777778 497.777778 0 0 1 698.026667 56.888889a497.777778 497.777778 0 0 1-206.506667 952.888889z"/></svg></a></p>
+                            <p class="home-exec-hangar-lead"><span class="home-exec-hangar-lead-text">全部合约 · 委托方 · 报酬</span><a class="home-open-full" href="/missions" aria-label="打开完整版" title="打开完整版"><svg viewBox="0 0 1024 1024" aria-hidden="true"><path d="M444.302222 790.186667a42.666667 42.666667 0 0 1-30.72-71.68l191.715556-203.662223-191.715556-203.662222a42.666667 42.666667 0 0 1 62.008889-56.888889l219.591111 232.675556a42.666667 42.666667 0 0 1 0 56.888889l-219.591111 233.244444a42.666667 42.666667 0 0 1-31.288889 13.084445z"/><path d="M663.893333 557.511111H76.8a42.666667 42.666667 0 0 1 0-85.333333h587.093333a42.666667 42.666667 0 0 1 0 85.333333z"/><path d="M491.52 1009.777778a498.915556 498.915556 0 0 1-455.111111-292.977778A42.666667 42.666667 0 1 1 113.777778 682.666667a412.444444 412.444444 0 1 0 0-341.333334 42.666667 42.666667 0 0 1-75.093334-35.271111A497.777778 497.777778 0 0 1 698.026667 56.888889a497.777778 497.777778 0 0 1-206.506667 952.888889z"/></svg></a></p>
                         </div>
                     </div>
                     <p class="home-mission-count" id="hmCount">正在读取合约…</p>
@@ -1219,9 +1226,10 @@
     <script src="home-boot.js"></script>
     <script defer src="material-icons-svg.js"></script>
     <script defer src="pw-toggle-icons.js"></script>
-    <script defer src="hero-image.js?v=20260822h"></script>
+    <script defer src="hero-image.js?v=20261203a"></script>
     <script defer src="hero-tools.js?v=20261117b"></script>
-    <script defer src="home-rsi-news.js?v=20261016e"></script>
+    <script defer src="home-rsi-news.js?v=20261203a"></script>
+    <script defer src="rsi-funding-stats.js?v=20261203a"></script>
     <script defer src="hero-sc-search.js?v=20260708k"></script>
     <script defer src="script.js"></script>
     <script defer src="rsi-client.js?v=20260827b"></script>
@@ -1235,10 +1243,9 @@
     <script defer src="rsi-server-status.js?v=20261012b"></script>
     <script defer src="sc-festival-countdown.js?v=20261016a"></script>
     <script defer src="item-notes.js?v=9"></script>
-    <script defer src="ship-component-blueprints.js?v=67"></script>
+    <script defer src="ship-component-blueprints.js?v=70"></script>
     <script defer src="home-missions.js?v=37"></script>
     <script defer src="home-exec-hangar.js?v=20261126d"></script>
-    <script defer src="rsi-funding-stats.js?v=20261128a"></script>
     <script defer src="oopz-bridge.js"></script>
     <script defer src="site-footer.js?v=40"></script>
 </body>

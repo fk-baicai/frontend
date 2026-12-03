@@ -15,8 +15,10 @@
         cancelled: '已取消',
     };
 
-    var VALID_TABS = { sell: 1, buy: 1, purchases: 1, incoming: 1, reviews: 1 };
+    var VALID_TABS = { sell: 1, buy: 1, purchases: 1, incoming: 1, reviews: 1, chat: 1 };
+    var DATA_TABS = ['sell', 'buy', 'purchases', 'incoming', 'reviews'];
     var TAB_STORAGE_KEY = 'ussMarketTradesTab';
+    var TAB_CACHE_TTL_MS = 60 * 1000;
 
     var state = {
         tab: 'sell',
@@ -29,6 +31,11 @@
         highlightPurchaseId: '',
         closing: {},
     };
+
+    var resourceCache = {};
+    var tabStore = {};
+    var tabLoadSeq = {};
+    var prefetchTimer = 0;
 
     var el = {};
 
@@ -77,15 +84,42 @@
             .replace(/"/g, '&quot;');
     }
 
+    function looksLikeCjk(s) {
+        return /[\u4e00-\u9fff]/.test(String(s || ''));
+    }
+
+    function itemPublicName(it) {
+        if (!it) return '';
+        var n = String(it.name || it.nameZh || '').replace(/\s+/g, '');
+        if (String(it.componentId || '').trim() === 'uss-hq-points' || n === '积分' || n === '签到积分') {
+            return '签到积分';
+        }
+        var zh = String(it.nameZh || '').trim();
+        var en = String(it.nameEn || it.name_en || '').trim();
+        var name = String(it.name || '').trim();
+        if (!en || looksLikeCjk(en)) {
+            var mashed = name.match(/^(.*)\s+\(([^()]+)\)\s*$/);
+            if (mashed && mashed[2].trim() && !looksLikeCjk(mashed[2])) {
+                en = mashed[2].trim();
+                if (!zh && looksLikeCjk(mashed[1])) zh = mashed[1].trim();
+            } else if (name && !looksLikeCjk(name) && name !== zh) {
+                en = name;
+            }
+        }
+        if (!zh && looksLikeCjk(name)) zh = name;
+        if (zh && en && zh !== en) return zh + ' (' + en + ')';
+        return zh || en || name;
+    }
+
     function primaryItemName(order) {
         var it = (order && order.items && order.items[0]) || {};
-        return it.nameZh || it.name || '未填物品';
+        return itemPublicName(it) || '未填物品';
     }
 
     function formatPrice(order, quantity) {
         if (!order || order.tradeType === 'barter') {
             var want = (order.items && order.items[1]) || {};
-            var wantName = want.nameZh || want.name;
+            var wantName = itemPublicName(want);
             if (wantName) return '换取 ' + wantName;
             return '物品置换';
         }
@@ -275,6 +309,188 @@
         return Array.isArray(data.purchases) ? data.purchases : [];
     }
 
+    function resourceCacheGet(key, loader, force) {
+        var row = resourceCache[key];
+        if (!force && row && row.data && Date.now() - row.at < TAB_CACHE_TTL_MS) {
+            return Promise.resolve(row.data);
+        }
+        if (!force && row && row.pending) return row.pending;
+        var pending = Promise.resolve()
+            .then(loader)
+            .then(function (data) {
+                resourceCache[key] = { data: data, at: Date.now(), pending: null };
+                return data;
+            })
+            .catch(function (err) {
+                var cur = resourceCache[key];
+                if (cur && cur.pending === pending) cur.pending = null;
+                throw err;
+            });
+        resourceCache[key] = {
+            data: row && row.data,
+            at: (row && row.at) || 0,
+            pending: pending,
+        };
+        return pending;
+    }
+
+    function bustResourceCache(prefix) {
+        Object.keys(resourceCache).forEach(function (k) {
+            if (!prefix || k.indexOf(prefix) === 0) delete resourceCache[k];
+        });
+    }
+
+    function bustTabStore(tabs) {
+        (tabs || Object.keys(tabStore)).forEach(function (tab) {
+            if (tabStore[tab]) {
+                tabStore[tab].loaded = false;
+                tabStore[tab].sig = '';
+            }
+        });
+    }
+
+    function cachedOrders(orderType, force) {
+        return resourceCacheGet('orders:' + (orderType || 'all'), function () {
+            return fetchMyOrders(orderType);
+        }, force);
+    }
+
+    function cachedPurchases(role, force) {
+        return resourceCacheGet('purchases:' + role, function () {
+            return fetchPurchases(role);
+        }, force);
+    }
+
+    function reviewsFromPurchases(buyerList, sellerList) {
+        var seen = {};
+        return buyerList.concat(sellerList).filter(function (p) {
+            if (!p || p.status !== 'completed' || seen[p.id]) return false;
+            seen[p.id] = true;
+            return true;
+        });
+    }
+
+    function fetchPayloadForTab(tab, force) {
+        if (tab === 'sell') {
+            return cachedOrders('sell', force).then(function (orders) {
+                return { orders: orders, purchases: [] };
+            });
+        }
+        if (tab === 'buy') {
+            return cachedOrders('buy', force).then(function (orders) {
+                return { orders: orders, purchases: [] };
+            });
+        }
+        if (tab === 'purchases') {
+            return cachedPurchases('buyer', force).then(function (purchases) {
+                return { orders: [], purchases: purchases };
+            });
+        }
+        if (tab === 'reviews') {
+            return Promise.all([
+                cachedPurchases('buyer', force),
+                cachedPurchases('seller', force),
+            ]).then(function (pair) {
+                return { orders: [], purchases: reviewsFromPurchases(pair[0], pair[1]) };
+            });
+        }
+        return cachedPurchases('seller', force).then(function (purchases) {
+            return { orders: [], purchases: purchases };
+        });
+    }
+
+    function dataSig(orders, purchases) {
+        function part(arr) {
+            return (arr || []).map(function (x) {
+                if (!x) return '';
+                return [
+                    x.id,
+                    x.status || '',
+                    x.updatedAt || '',
+                    x.expiresAt || '',
+                    x.reviewRating || '',
+                    x.sellerReviewRating || '',
+                    x.buyerTransferProofUrl || '',
+                    x.sellerProofImageUrl || '',
+                ].join(':');
+            }).join(',');
+        }
+        return part(orders) + '|' + part(purchases);
+    }
+
+    function paneFor(tab) {
+        return (el.panes && el.panes[tab]) || el.panel;
+    }
+
+    function paneHasCards(tab) {
+        var pane = paneFor(tab);
+        return !!(pane && pane.querySelector('.market-card, .market-trades-row'));
+    }
+
+    function ensurePanes() {
+        if (el.panesHost || !el.panel || !el.panel.parentNode) return;
+        var host = document.createElement('div');
+        host.id = 'marketTradesPanes';
+        host.className = 'market-trades-panes';
+        el.panel.parentNode.insertBefore(host, el.panel);
+        host.appendChild(el.panel);
+        el.panesHost = host;
+        el.panes = { sell: el.panel };
+        el.panel.setAttribute('data-tab-pane', 'sell');
+        ['buy', 'purchases', 'incoming', 'reviews', 'chat'].forEach(function (tab) {
+            var pane = document.createElement('div');
+            pane.className = 'market-trades-panel market-trades-grid';
+            pane.setAttribute('data-tab-pane', tab);
+            pane.setAttribute('role', 'tabpanel');
+            pane.hidden = true;
+            host.appendChild(pane);
+            el.panes[tab] = pane;
+        });
+    }
+
+    function showPane(tab) {
+        if (!el.panes) return;
+        Object.keys(el.panes).forEach(function (name) {
+            el.panes[name].hidden = name !== tab;
+        });
+    }
+
+    function applyStoreToState(tab) {
+        var store = tabStore[tab];
+        if (!store) {
+            state.orders = [];
+            state.purchases = [];
+            return;
+        }
+        state.orders = store.orders || [];
+        state.purchases = store.purchases || [];
+    }
+
+    function reloadAfterMutation(kind) {
+        if (kind === 'orders') {
+            bustResourceCache('orders:');
+            bustTabStore(['sell', 'buy']);
+        } else {
+            bustResourceCache('purchases:');
+            bustTabStore(['purchases', 'incoming', 'reviews']);
+        }
+        return loadTabData({ force: true });
+    }
+
+    function schedulePrefetch() {
+        if (prefetchTimer) return;
+        prefetchTimer = window.setTimeout(function () {
+            prefetchTimer = 0;
+            DATA_TABS.forEach(function (tab, i) {
+                if (tab === state.tab) return;
+                if (tabStore[tab] && tabStore[tab].loaded) return;
+                window.setTimeout(function () {
+                    refreshTab(tab, { silent: true, force: false });
+                }, 280 * i);
+            });
+        }, 500);
+    }
+
     async function fetchMyStats() {
         var r = await fetch(joinUrl('/api/market/my/stats'), {
             headers: Object.assign({ Accept: 'application/json' }, authHeaders()),
@@ -330,47 +546,72 @@
         return null;
     }
 
-    async function loadTabData() {
-        state.loading = true;
-        renderPanel();
+    async function refreshTab(tab, options) {
+        if (!DATA_TABS.includes(tab)) return;
+        var force = !!(options && options.force);
+        var silent = !!(options && options.silent);
+        var seq = (tabLoadSeq[tab] || 0) + 1;
+        tabLoadSeq[tab] = seq;
+        var pane = paneFor(tab);
+        if (!silent && pane && !paneHasCards(tab) && tab === state.tab) {
+            pane.innerHTML = '<p class="market-empty">加载中…</p>';
+            if (el.empty) el.empty.hidden = true;
+        }
         try {
-            if (state.tab === 'sell') {
-                state.orders = await fetchMyOrders('sell');
-                state.purchases = [];
-            } else if (state.tab === 'buy') {
-                state.orders = await fetchMyOrders('buy');
-                state.purchases = [];
-            } else if (state.tab === 'purchases') {
-                state.orders = [];
-                state.purchases = await fetchPurchases('buyer');
-            } else if (state.tab === 'reviews') {
-                var buyerList = await fetchPurchases('buyer');
-                var sellerList = await fetchPurchases('seller');
-                var seen = {};
-                state.orders = [];
-                state.purchases = buyerList.concat(sellerList).filter(function (p) {
-                    if (!p || p.status !== 'completed' || seen[p.id]) return false;
-                    seen[p.id] = true;
-                    return true;
-                });
-            } else {
-                state.orders = [];
-                state.purchases = await fetchPurchases('seller');
-            }
+            var payload = await fetchPayloadForTab(tab, force);
+            if (tabLoadSeq[tab] !== seq) return;
+            tabStore[tab] = {
+                loaded: true,
+                at: Date.now(),
+                orders: payload.orders || [],
+                purchases: payload.purchases || [],
+            };
+            renderTab(tab);
+            if (tab === state.tab) schedulePrefetch();
         } catch (e) {
+            if (tabLoadSeq[tab] !== seq) return;
+            if (tab !== state.tab) return;
+            if (paneHasCards(tab)) return;
             state.orders = [];
             state.purchases = [];
+            if (pane) pane.innerHTML = '';
             if (el.empty) {
                 el.empty.hidden = false;
                 el.empty.textContent = (e && e.message) || '加载失败';
             }
-        } finally {
-            state.loading = false;
-            renderPanel();
-            if (window.UssMarketNotify && typeof window.UssMarketNotify.pollOnce === 'function') {
-                window.UssMarketNotify.pollOnce();
-            }
         }
+    }
+
+    function loadTabData(options) {
+        var tab = state.tab;
+        var force = !!(options && options.force);
+        showPane(tab);
+        if (tab === 'chat') {
+            renderChatPane();
+            return Promise.resolve();
+        }
+        var store = tabStore[tab];
+        var hasCache = !!(store && store.loaded);
+        var fresh = hasCache && Date.now() - store.at < TAB_CACHE_TTL_MS;
+        if (hasCache) {
+            applyStoreToState(tab);
+            renderTab(tab);
+            if (!force && fresh) {
+                schedulePrefetch();
+                return Promise.resolve();
+            }
+            return refreshTab(tab, { silent: true, force: force });
+        }
+        return refreshTab(tab, { silent: false, force: force });
+    }
+
+    function renderChatPane() {
+        var pane = paneFor('chat');
+        if (!pane) return;
+        if (el.empty) el.empty.hidden = true;
+        if (pane.getAttribute('data-ready') === '1') return;
+        pane.innerHTML = '<p class="market-empty">从「我的购买」或「收到订单」里点「联系卖家 / 联系买家」即可打开聊天。</p>';
+        pane.setAttribute('data-ready', '1');
     }
 
     function orderRowHtml(o) {
@@ -397,7 +638,17 @@
     }
 
     function findPurchase(id) {
-        return state.purchases.find(function (p) { return p && p.id === id; }) || null;
+        var hit = state.purchases.find(function (p) { return p && p.id === id; });
+        if (hit) return hit;
+        var tabs = Object.keys(tabStore);
+        var i;
+        for (i = 0; i < tabs.length; i++) {
+            var list = tabStore[tabs[i]] && tabStore[tabs[i]].purchases;
+            if (!list) continue;
+            hit = list.find(function (p) { return p && p.id === id; });
+            if (hit) return hit;
+        }
+        return null;
     }
 
     function openReadonlyListing(order) {
@@ -779,65 +1030,79 @@
         return orderRowHtml(o);
     }
 
-    function renderPanel() {
-        if (!el.panel) return;
-        if (state.loading) {
-            el.panel.className = 'market-trades-panel market-trades-grid';
-            el.panel.innerHTML = '<p class="market-empty">加载中…</p>';
-            if (el.empty) el.empty.hidden = true;
-            return;
+    function tabHtml(tab, orders, purchases) {
+        if (tab === 'sell' || tab === 'buy') {
+            return (orders || []).map(orderCardHtml).join('');
         }
-        var html = '';
-        if (state.tab === 'sell' || state.tab === 'buy') {
-            el.panel.className = 'market-trades-panel market-trades-grid';
-            if (!state.orders.length) {
-                if (el.empty) {
-                    el.empty.hidden = false;
-                    el.empty.textContent = state.tab === 'sell' ? '暂无出售挂单' : '暂无求购挂单';
-                }
-                el.panel.innerHTML = '';
-                return;
-            }
-            html = state.orders.map(orderCardHtml).join('');
-        } else if (state.tab === 'reviews') {
-            el.panel.className = 'market-trades-panel market-trades-grid';
-            if (!state.purchases.length) {
-                if (el.empty) {
-                    el.empty.hidden = false;
-                    el.empty.textContent = '暂无已完成交易可评价';
-                }
-                el.panel.innerHTML = '';
-                return;
-            }
-            html = state.purchases.map(function (p) {
+        if (tab === 'reviews') {
+            return (purchases || []).map(function (p) {
                 var sess = loadSession();
                 var myBid = sess && sess.bindingId ? String(sess.bindingId).toLowerCase() : '';
                 var cardRole = String(p.sellerBindingId || '').toLowerCase() === myBid ? 'seller' : 'buyer';
                 return reviewEntryHtml(p, cardRole);
             }).join('');
-        } else {
-            el.panel.className = 'market-trades-panel market-trades-grid';
-            var role = state.tab === 'incoming' ? 'seller' : 'buyer';
-            if (!state.purchases.length) {
-                if (el.empty) {
-                    el.empty.hidden = false;
-                    el.empty.textContent = state.tab === 'incoming' ? '暂无收到的购买订单' : '暂无购买记录';
-                }
-                el.panel.innerHTML = '';
-                return;
-            }
-            html = state.purchases.map(function (p) {
-                return purchaseCardHtml(p, role);
-            }).join('');
         }
-        if (el.empty) el.empty.hidden = true;
-        el.panel.innerHTML = html;
-        focusHighlightedPurchase();
+        var role = tab === 'incoming' ? 'seller' : 'buyer';
+        return (purchases || []).map(function (p) {
+            return purchaseCardHtml(p, role);
+        }).join('');
+    }
+
+    function emptyTextForTab(tab) {
+        if (tab === 'sell') return '暂无出售挂单';
+        if (tab === 'buy') return '暂无求购挂单';
+        if (tab === 'reviews') return '暂无已完成交易可评价';
+        if (tab === 'incoming') return '暂无收到的购买订单';
+        return '暂无购买记录';
+    }
+
+    function renderTab(tab) {
+        var pane = paneFor(tab);
+        if (!pane) return;
+        pane.className = 'market-trades-panel market-trades-grid';
+        var store = tabStore[tab] || { orders: [], purchases: [] };
+        var orders = store.orders || [];
+        var purchases = store.purchases || [];
+        if (tab === state.tab) {
+            state.orders = orders;
+            state.purchases = purchases;
+        }
+        var empty = tab === 'sell' || tab === 'buy' ? !orders.length : !purchases.length;
+        var sig = dataSig(orders, purchases) + '|' + (tab === state.tab ? JSON.stringify(state.closing || {}) : '');
+        if (empty) {
+            if (pane.getAttribute('data-sig') !== 'empty') {
+                pane.innerHTML = '';
+                pane.setAttribute('data-sig', 'empty');
+            }
+            if (tab === state.tab && el.empty) {
+                el.empty.hidden = false;
+                el.empty.textContent = emptyTextForTab(tab);
+            }
+            return;
+        }
+        if (tab === state.tab && el.empty) el.empty.hidden = true;
+        if (pane.getAttribute('data-sig') === sig && pane.childElementCount) {
+            if (tab === state.tab) focusHighlightedPurchase();
+            return;
+        }
+        pane.setAttribute('data-sig', sig);
+        pane.innerHTML = tabHtml(tab, orders, purchases);
+        if (tab === state.tab) focusHighlightedPurchase();
+    }
+
+    function renderPanel() {
+        if (state.tab === 'chat') {
+            renderChatPane();
+            return;
+        }
+        renderTab(state.tab);
     }
 
     function focusHighlightedPurchase() {
-        if (!state.highlightPurchaseId || !el.panel) return;
-        var card = el.panel.querySelector('[data-purchase-id="' + state.highlightPurchaseId + '"]');
+        if (!state.highlightPurchaseId) return;
+        var pane = paneFor(state.tab);
+        if (!pane) return;
+        var card = pane.querySelector('[data-purchase-id="' + state.highlightPurchaseId + '"]');
         if (!card) return;
         card.classList.add('is-highlighted');
         window.requestAnimationFrame(function () {
@@ -864,7 +1129,17 @@
     }
 
     function findOrder(id) {
-        return state.orders.find(function (o) { return o.id === id; }) || null;
+        var hit = state.orders.find(function (o) { return o && o.id === id; });
+        if (hit) return hit;
+        var tabs = Object.keys(tabStore);
+        var i;
+        for (i = 0; i < tabs.length; i++) {
+            var list = tabStore[tabs[i]] && tabStore[tabs[i]].orders;
+            if (!list) continue;
+            hit = list.find(function (o) { return o && o.id === id; });
+            if (hit) return hit;
+        }
+        return null;
     }
 
     async function openOrderEditor(orderId) {
@@ -984,7 +1259,7 @@
         try {
             await patchPurchase(state.completingPurchaseId, payload);
             closeCompleteModal();
-            await loadTabData();
+            await reloadAfterMutation('purchases');
             await loadUserStats();
         } catch (e) {
             el.completeError.textContent = (e && e.message) || '提交失败';
@@ -1038,8 +1313,9 @@
                 });
             });
         }
-        if (el.panel) {
-            el.panel.addEventListener('change', function (ev) {
+        var listHost = el.panesHost || el.panel;
+        if (listHost) {
+            listHost.addEventListener('change', function (ev) {
                 var input = ev.target.closest('.market-trades-proof-file');
                 if (!input) return;
                 var proofType = input.getAttribute('data-proof-type') || '';
@@ -1062,13 +1338,13 @@
                     if (proofType === 'transfer') body.buyerTransferProofImage = dataUrl;
                     else if (proofType === 'seller') body.sellerProofImage = dataUrl;
                     else return;
-                    patchPurchase(purchaseId, body).then(loadTabData).catch(function (e) {
+                    patchPurchase(purchaseId, body).then(function () { reloadAfterMutation('purchases'); }).catch(function (e) {
                         window.alert((e && e.message) || '上传失败');
                     });
                 };
                 reader.readAsDataURL(file);
             });
-            el.panel.addEventListener('pointerdown', function (ev) {
+            listHost.addEventListener('pointerdown', function (ev) {
                 if (ev.target && (ev.target.matches('input, textarea, select') || ev.target.closest('input, textarea, select'))) {
                     return;
                 }
@@ -1106,7 +1382,7 @@
                 box.addEventListener('pointerup', up);
                 box.addEventListener('pointercancel', up);
             });
-            el.panel.addEventListener('submit', function (ev) {
+            listHost.addEventListener('submit', function (ev) {
                 var form = ev.target.closest('.market-trades-review-form');
                 if (!form) return;
                 ev.preventDefault();
@@ -1129,13 +1405,13 @@
                 form.setAttribute('data-submitting', '1');
                 var submitBtn = form.querySelector('button[type="submit"]');
                 if (submitBtn) submitBtn.disabled = true;
-                patchPurchase(pid, body).then(loadTabData).catch(function (e) {
+                patchPurchase(pid, body).then(function () { reloadAfterMutation('purchases'); }).catch(function (e) {
                     form.removeAttribute('data-submitting');
                     if (submitBtn) submitBtn.disabled = false;
                     window.alert((e && e.message) || '评价失败');
                 });
             });
-            el.panel.addEventListener('click', function (ev) {
+            listHost.addEventListener('click', function (ev) {
                 var proofLink = ev.target.closest('[data-proof-lightbox]');
                 if (proofLink) {
                     ev.preventDefault();
@@ -1163,7 +1439,7 @@
                         confirmText: '确认下架',
                     }).then(function (ok) {
                         if (!ok) return;
-                        patchOrder(oid, { status: 'closed' }).then(loadTabData).catch(function (e) {
+                        patchOrder(oid, { status: 'closed' }).then(function () { reloadAfterMutation('orders'); }).catch(function (e) {
                             window.alert((e && e.message) || '下架失败');
                         });
                     });
@@ -1179,7 +1455,7 @@
                         confirmText: '确认上架',
                     }).then(function (ok) {
                         if (!ok) return;
-                        patchOrder(relistId, { status: 'active' }).then(loadTabData).catch(function (e) {
+                        patchOrder(relistId, { status: 'active' }).then(function () { reloadAfterMutation('orders'); }).catch(function (e) {
                             window.alert((e && e.message) || '上架失败');
                         });
                     });
@@ -1195,7 +1471,7 @@
                         confirmText: '确认删除',
                     }).then(function (ok) {
                         if (!ok) return;
-                        deleteOrder(oid2).then(loadTabData).catch(function (e) {
+                        deleteOrder(oid2).then(function () { reloadAfterMutation('orders'); }).catch(function (e) {
                             window.alert((e && e.message) || '删除失败');
                         });
                     });
@@ -1211,7 +1487,7 @@
                         confirmText: '确认删除',
                     }).then(function (ok) {
                         if (!ok) return;
-                        deletePurchase(pidDel).then(loadTabData).catch(function (e) {
+                        deletePurchase(pidDel).then(function () { reloadAfterMutation('purchases'); }).catch(function (e) {
                             window.alert((e && e.message) || '删除失败');
                         });
                     });
@@ -1240,7 +1516,7 @@
                         var chatItem = (chatOrder.items && chatOrder.items[0]) || {};
                         window.UssMarketChat.open({
                             purchaseId: chatId,
-                            itemName: chatItem.nameZh || chatItem.name || '交易沟通',
+                            itemName: itemPublicName(chatItem) || '交易沟通',
                             peerName: state.tab === 'incoming' ? (chatPurchase.buyerDisplayName || '') : (chatPurchase.sellerDisplayName || ''),
                             myRole: state.tab === 'incoming' ? 'seller' : 'buyer',
                         });
@@ -1264,7 +1540,7 @@
                         confirmText: '确认接受',
                     }).then(function (ok) {
                         if (!ok) return;
-                        patchPurchase(pidA, { status: 'approved' }).then(loadTabData).catch(function (e) {
+                        patchPurchase(pidA, { status: 'approved' }).then(function () { reloadAfterMutation('purchases'); }).catch(function (e) {
                             window.alert((e && e.message) || '操作失败');
                         });
                     });
@@ -1287,7 +1563,7 @@
                         confirmText: isReject ? '确认拒绝' : '确认取消',
                     }).then(function (ok) {
                         if (!ok) return;
-                        patchPurchase(pid, { status: 'cancelled' }).then(loadTabData).catch(function (e) {
+                        patchPurchase(pid, { status: 'cancelled' }).then(function () { reloadAfterMutation('purchases'); }).catch(function (e) {
                             window.alert((e && e.message) || '取消失败');
                         });
                     });
@@ -1379,11 +1655,12 @@
 
     function init() {
         cacheElements();
+        ensurePanes();
         wireEvents();
         applyRouteFromUrl();
         syncTabs();
         window.USS_MARKET_ON_ORDER_SAVED = function () {
-            loadTabData();
+            reloadAfterMutation('orders');
         };
         if (!isLoggedIn()) {
             showGate('请先登录后访问商城管理');

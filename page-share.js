@@ -973,10 +973,228 @@
         });
     }
 
+    function flattenMarketShareGrid(grid) {
+        if (!grid || !grid.ownerDocument) return;
+        var doc = grid.ownerDocument;
+        var kids = [];
+        var node = grid.firstChild;
+        while (node) {
+            if (node.nodeType === 1) kids.push(node);
+            node = node.nextSibling;
+        }
+        if (kids.length < 2) return;
+        var table = doc.createElement('table');
+        table.className = 'market-detail__grid--share';
+        table.setAttribute('role', 'presentation');
+        var tr = doc.createElement('tr');
+        kids.forEach(function (kid) {
+            var td = doc.createElement('td');
+            td.className = kid.classList && kid.classList.contains('market-detail__media')
+                ? 'market-detail__grid-media'
+                : 'market-detail__grid-main';
+            td.appendChild(kid);
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+        if (grid.parentNode) grid.parentNode.replaceChild(table, grid);
+    }
+
+    function flattenMarketShareDefinitionList(dl) {
+        if (!dl || !dl.ownerDocument) return;
+        var doc = dl.ownerDocument;
+        var table = doc.createElement('table');
+        table.className = 'market-detail__dl--share';
+        table.setAttribute('role', 'presentation');
+        var kids = [];
+        var node = dl.firstChild;
+        while (node) {
+            if (node.nodeType === 1) kids.push(node);
+            node = node.nextSibling;
+        }
+        var i = 0;
+        while (i < kids.length) {
+            var dt = kids[i];
+            if (!dt || dt.tagName !== 'DT') {
+                i += 1;
+                continue;
+            }
+            var dd = kids[i + 1] && kids[i + 1].tagName === 'DD' ? kids[i + 1] : null;
+            var tr = doc.createElement('tr');
+            var keyCell = doc.createElement('td');
+            var valCell = doc.createElement('td');
+            keyCell.className = 'market-detail__dl-k';
+            valCell.className = 'market-detail__dl-v';
+            while (dt.firstChild) keyCell.appendChild(dt.firstChild);
+            if (dd) {
+                while (dd.firstChild) valCell.appendChild(dd.firstChild);
+                i += 2;
+            } else {
+                i += 1;
+            }
+            tr.appendChild(keyCell);
+            tr.appendChild(valCell);
+            table.appendChild(tr);
+        }
+        if (dl.parentNode) dl.parentNode.replaceChild(table, dl);
+    }
+
+    function flattenMarketShareFacts(box) {
+        if (!box || !box.ownerDocument) return;
+        var facts = [];
+        var child = box.firstChild;
+        while (child) {
+            if (child.nodeType === 1 && child.classList && child.classList.contains('market-seller-card__fact')) {
+                facts.push(child);
+            }
+            child = child.nextSibling;
+        }
+        if (facts.length < 2) return;
+        var doc = box.ownerDocument;
+        var table = doc.createElement('table');
+        table.className = 'market-seller-card__facts--share';
+        table.setAttribute('role', 'presentation');
+        var tr = doc.createElement('tr');
+        facts.forEach(function (fact) {
+            var td = doc.createElement('td');
+            td.className = 'market-seller-card__fact';
+            while (fact.firstChild) td.appendChild(fact.firstChild);
+            tr.appendChild(td);
+        });
+        table.appendChild(tr);
+        if (box.parentNode) box.parentNode.replaceChild(table, box);
+    }
+
+    function flattenMarketShareLists(clone) {
+        if (!clone || !clone.querySelectorAll) return;
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-detail__grid'), flattenMarketShareGrid);
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-detail__dl'), flattenMarketShareDefinitionList);
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-seller-card__facts'), flattenMarketShareFacts);
+    }
+
+    function freezeMarketShareQty(clone) {
+        if (!clone || !clone.querySelector) return;
+        var qty = clone.querySelector('.market-detail__qty');
+        if (!qty) return;
+        if (qty.hidden || qty.getAttribute('hidden') != null) {
+            if (qty.parentNode) qty.parentNode.removeChild(qty);
+            return;
+        }
+        var doc = qty.ownerDocument;
+        var labelEl = qty.querySelector('.market-detail__qty-label');
+        var stepper = qty.querySelector('.market-detail__qty-stepper');
+        var input = qty.querySelector('.market-detail__qty-input');
+        var minus = qty.querySelector('#marketDetailQtyMinus, .market-detail__qty-btn');
+        var plus = qty.querySelector('#marketDetailQtyPlus');
+        var wrap = doc.createElement('table');
+        wrap.className = 'market-detail__qty market-detail__qty--share';
+        wrap.setAttribute('role', 'presentation');
+        var row = doc.createElement('tr');
+        var labelTd = doc.createElement('td');
+        labelTd.className = 'market-detail__qty-label';
+        labelTd.textContent = String((labelEl && labelEl.textContent) || '购买份数').trim();
+        var stepTable = doc.createElement('table');
+        stepTable.className = 'market-detail__qty-stepper market-detail__qty-stepper--share';
+        stepTable.setAttribute('role', 'presentation');
+        var stepRow = doc.createElement('tr');
+        function stepCell(className, text) {
+            var td = doc.createElement('td');
+            td.className = className;
+            td.textContent = text;
+            return td;
+        }
+        var minusText = minus ? String(minus.textContent || '−').trim() : '−';
+        var plusText = plus ? String(plus.textContent || '+').trim() : '+';
+        var valueText = input && String(input.value || '').trim() ? String(input.value).trim() : '1';
+        stepRow.appendChild(stepCell('market-detail__qty-btn', minusText || '−'));
+        stepRow.appendChild(stepCell('market-detail__qty-input', valueText));
+        stepRow.appendChild(stepCell('market-detail__qty-btn', plusText || '+'));
+        stepTable.appendChild(stepRow);
+        var stepTd = doc.createElement('td');
+        stepTd.appendChild(stepTable);
+        row.appendChild(labelTd);
+        row.appendChild(stepTd);
+        wrap.appendChild(row);
+        if (qty.parentNode) qty.parentNode.replaceChild(wrap, qty);
+    }
+
+    function pinMarketShareQty(clone) {
+        if (!clone || !clone.querySelectorAll) return;
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-detail__grid--share'), function (table) {
+            var mediaTd = table.querySelector('.market-detail__grid-media');
+            var main = table.querySelector('.market-detail__main');
+            var qty = table.querySelector('.market-detail__qty--share, .market-detail__qty');
+            if (!mediaTd || !main || !qty) return;
+            var mediaBox = mediaTd.querySelector('.market-detail__media') || mediaTd;
+            void table.offsetHeight;
+            var mediaH = mediaBox.offsetHeight || mediaTd.offsetHeight;
+            if (mediaH < 32) return;
+            var qtyH = qty.offsetHeight || 0;
+            var used = main.scrollHeight - qtyH;
+            var pad = Math.round(mediaH - used - qtyH);
+            if (pad > 8) qty.style.marginTop = pad + 'px';
+            main.style.minHeight = mediaH + 'px';
+        });
+    }
+
+    function flattenMarketShareMedia(clone) {
+        if (!clone || !clone.querySelectorAll) return;
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-detail__media'), function (media) {
+            media.style.border = 'none';
+            media.style.background = 'transparent';
+            media.style.aspectRatio = 'auto';
+            media.style.boxShadow = 'none';
+            media.style.outline = 'none';
+            var img = media.querySelector('img');
+            if (!img) return;
+            img.style.width = '100%';
+            img.style.height = 'auto';
+            img.style.maxHeight = 'none';
+            img.style.objectFit = 'cover';
+            img.style.display = 'block';
+            img.style.border = 'none';
+            img.style.boxShadow = 'none';
+            img.style.borderRadius = '0';
+        });
+    }
+
+    function fitMarketShareMainToMedia(clone) {
+        if (!clone || !clone.querySelectorAll) return;
+        Array.prototype.forEach.call(clone.querySelectorAll('.market-detail__grid--share'), function (table) {
+            var mediaTd = table.querySelector('.market-detail__grid-media');
+            var mainTd = table.querySelector('.market-detail__grid-main');
+            if (!mediaTd || !mainTd) return;
+            var mediaBox = mediaTd.querySelector('.market-detail__media') || mediaTd;
+            void table.offsetHeight;
+            var mediaH = mediaBox.offsetHeight || mediaTd.offsetHeight;
+            var mainH = mainTd.scrollHeight || mainTd.offsetHeight;
+            if (mediaH < 32) return;
+            mediaTd.style.verticalAlign = 'top';
+            mainTd.style.verticalAlign = 'top';
+            if (mainH <= mediaH + 4) {
+                mainTd.style.height = mediaH + 'px';
+                return;
+            }
+            var scale = mediaH / mainH;
+            if (scale > 1) scale = 1;
+            var doc = mainTd.ownerDocument;
+            var wrap = doc.createElement('div');
+            wrap.className = 'market-detail__share-fit';
+            while (mainTd.firstChild) wrap.appendChild(mainTd.firstChild);
+            mainTd.appendChild(wrap);
+            wrap.style.transform = 'scale(' + scale + ')';
+            wrap.style.transformOrigin = 'top left';
+            wrap.style.width = '100%';
+            mainTd.style.height = mediaH + 'px';
+            mainTd.style.overflow = 'hidden';
+            mediaTd.style.height = mediaH + 'px';
+            table.style.height = mediaH + 'px';
+        });
+    }
+
     function trimMarketDetailClone(clone) {
         if (!clone) return;
         var removeSel =
-            '.market-detail__actions, .market-detail__qty, #marketDetailQtyPicker, .market-detail__dash-link, ' +
+            '.market-detail__actions, .market-detail__dash-link, ' +
             '.market-detail__hint, .market-detail__nudge, .market-detail__takedown-btn, .market-seller-card__copy, ' +
             '.market-seller-card__reviews-toggle, .market-seller-card__review-reply-toggle, #marketDetailShareBtn, ' +
             '#marketDetailContactBtn, #marketDetailPurchaseBtn, #marketDetailLotteryBtn, #marketDetailTakedownBtn';
@@ -1603,10 +1821,33 @@
         if (!cloned || !cloned.ownerDocument) return;
         var style = cloned.ownerDocument.createElement('style');
         style.textContent =
-            '.market-detail__price{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif !important;letter-spacing:normal !important;font-weight:700 !important;line-height:1.4 !important;}' +
-            '.market-detail__title,.market-detail__cat{line-height:1.45 !important;letter-spacing:normal !important;}' +
-            '.market-detail__dl dt{padding-right:0.55rem !important;line-height:1.5 !important;letter-spacing:normal !important;}' +
-            '.market-detail__dl dd{line-height:1.55 !important;padding-top:0.12rem !important;padding-bottom:0.12rem !important;letter-spacing:normal !important;}' +
+            '.market-detail__price{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif !important;letter-spacing:normal !important;font-weight:700 !important;line-height:1.35 !important;margin:0 0 0.45rem !important;font-size:1rem !important;}' +
+            '.market-detail__cat{margin:0 0 0.2rem !important;font-size:0.6875rem !important;line-height:1.35 !important;letter-spacing:0.04em !important;}' +
+            '.market-detail__title{margin:0 0 0.25rem !important;font-size:1.05rem !important;line-height:1.35 !important;letter-spacing:normal !important;}' +
+            '.market-detail__title .market-name-en{font-size:0.72em !important;font-weight:500 !important;}' +
+            '.market-detail__grid--share{display:table !important;width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;margin:0;}' +
+            '.market-detail__grid--share tr{display:table-row !important;}' +
+            '.market-detail__grid--share td{display:table-cell !important;vertical-align:top;}' +
+            '.market-detail__grid-media{width:44%;padding:0 2rem 0 0;}' +
+            '.market-detail__grid-media .market-detail__media{width:100%;border:none !important;background:transparent !important;aspect-ratio:auto !important;box-shadow:none !important;overflow:hidden;}' +
+            '.market-detail__grid-media .market-detail__media img{width:100% !important;height:auto !important;max-height:none !important;object-fit:cover;display:block;border:none !important;box-shadow:none !important;border-radius:0 !important;}' +
+            '.market-detail__grid-main{width:56%;padding:0 0 0 0.15rem;}' +
+            '.market-detail__dl--share{display:table !important;width:auto;max-width:100%;border-collapse:separate;border-spacing:0 0.38rem;table-layout:auto;margin:0;font-size:0.8125rem;}' +
+            '.market-detail__dl--share tr{display:table-row !important;}' +
+            '.market-detail__dl--share td{display:table-cell !important;vertical-align:baseline;padding:0;line-height:1.45;letter-spacing:0.02em;}' +
+            '.market-detail__dl-k{width:1%;white-space:nowrap;padding-right:2rem !important;color:rgba(200,220,235,0.72);}' +
+            '.market-detail__dl-v{min-width:0;white-space:normal;word-break:break-word;}' +
+            '.market-detail__qty--share{display:table !important;border-collapse:collapse;border-spacing:0;margin-top:0.85rem;}' +
+            '.market-detail__qty--share td{vertical-align:middle;padding:0;}' +
+            '.market-detail__qty--share .market-detail__qty-label{padding-right:0.65rem;font-size:0.8125rem;color:rgba(200,220,235,0.72);white-space:nowrap;}' +
+            '.market-detail__qty-stepper--share{display:table !important;border-collapse:collapse;border-spacing:0;border:1px solid rgba(255,255,255,0.08);background:#0e2943;}' +
+            '.market-detail__qty-stepper--share td{text-align:center;vertical-align:middle;line-height:1;}' +
+            '.market-detail__qty-stepper--share .market-detail__qty-btn{width:2rem;padding:0.35rem 0;color:#00d4ff;background:rgba(0,212,255,0.06);font-size:1rem;}' +
+            '.market-detail__qty-stepper--share .market-detail__qty-input{width:3rem;padding:0.35rem 0;border-left:1px solid rgba(255,255,255,0.08);border-right:1px solid rgba(255,255,255,0.08);color:#e8f4ff;font-size:0.875rem;font-weight:600;}' +
+            '.market-seller-card__facts--share{display:table !important;width:100%;border-collapse:collapse;border-spacing:0;table-layout:fixed;margin-top:0.75rem;padding-top:0.75rem;border-top:1px solid rgba(95,184,255,0.18);}' +
+            '.market-seller-card__facts--share tr{display:table-row !important;}' +
+            '.market-seller-card__facts--share td{display:table-cell !important;vertical-align:top;padding:0 0.5rem 0 0;}' +
+            '.market-seller-card__facts--share td:last-child{padding-right:0;}' +
             '.market-seller-card__name,.market-seller-card__handle,.market-seller-card__subline,.market-seller-card__rank{line-height:1.4 !important;letter-spacing:normal !important;}' +
             '.market-seller-card__review-name,.market-seller-card__review-text,.market-seller-card__review-time{line-height:1.45 !important;letter-spacing:normal !important;}';
         if (cloned.ownerDocument.head) cloned.ownerDocument.head.appendChild(style);
@@ -1633,7 +1874,11 @@
                     });
                     if (marketDetail) {
                         trimMarketDetailClone(cloned);
+                        freezeMarketShareQty(cloned);
+                        flattenMarketShareLists(cloned);
+                        flattenMarketShareMedia(cloned);
                         loosenMarketShareText(cloned);
+                        pinMarketShareQty(cloned);
                     } else if (el && el.id === 'sellerPage') {
                         trimSellerPageClone(cloned);
                         loosenMarketShareText(cloned);
@@ -1667,12 +1912,12 @@
 
     async function raster(el) {
         var paint = await loadPainter();
-        var zoomHosts = scaledZoomHosts(el);
+        var marketDetail = isMarketDetailHost(el);
+        var zoomHosts = marketDetail ? [] : scaledZoomHosts(el);
         var zoomPrev = zoomHosts.map(function (node) { return node.style.zoom; });
         zoomHosts.forEach(function (node) { node.style.zoom = '1'; });
         if (zoomHosts.length && el) void el.getBoundingClientRect();
         try {
-            var marketDetail = isMarketDetailHost(el);
             var box = marketDetail ? captureMarketDetailBox(el) : captureBox(el);
             var w = box.w;
             var h = box.h;
@@ -1802,7 +2047,25 @@
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
     }
 
-    async function copyCanvas(canvas) {
+    function canWriteImageClipboard() {
+        return !!(
+            navigator.clipboard &&
+            typeof navigator.clipboard.write === 'function' &&
+            typeof window.ClipboardItem === 'function'
+        );
+    }
+
+    async function writePngBlob(png) {
+        if (!png || !canWriteImageClipboard()) return false;
+        try {
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async function pngFromCanvas(canvas) {
         var png = await blobFromCanvas(canvas);
         var steps = 0;
         while (!png && canvas && canvas.width > 400 && steps < 3) {
@@ -1810,18 +2073,19 @@
             png = await blobFromCanvas(canvas);
             steps += 1;
         }
-        if (!png) throw new Error('生成图片失败');
-        var long = canvas.height > 3200 || canvas.width > 4096 || steps > 0;
-        var copied = false;
-        if (!long && navigator.clipboard && window.ClipboardItem) {
-            try {
-                await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
-                copied = true;
-            } catch (e) { copied = false; }
+        return { png: png, canvas: canvas };
+    }
+
+    async function copyPngPreferClipboard(png, canvas) {
+        if (await writePngBlob(png)) return 'copied';
+        var steps = 0;
+        while (canvas && canvas.width > 480 && steps < 4) {
+            canvas = shrinkCanvas(canvas);
+            png = await blobFromCanvas(canvas);
+            steps += 1;
+            if (png && (await writePngBlob(png))) return 'copied';
         }
-        if (copied) return;
-        downloadBlob(png);
-        throw new Error(long ? 'long' : 'download');
+        return png ? 'failed' : 'empty';
     }
 
     async function share(host, btn) {
@@ -1837,14 +2101,52 @@
                 document.body.classList.remove('bp-own-batch-open');
             }
         }
-        try {
-            var url = (host && host.getAttribute && host.getAttribute('data-share-url')) || location.href.split('#')[0];
+        var url = (host && host.getAttribute && host.getAttribute('data-share-url')) || location.href.split('#')[0];
+        var built = null;
+        var pending = (async function () {
             var shot = await raster(host);
             var canvas = compose(shot, url);
-            await copyCanvas(canvas);
-            toast('图片已复制');
+            var out = await pngFromCanvas(canvas);
+            built = out;
+            if (!out.png) throw new Error('生成图片失败');
+            return out.png;
+        })();
+        var writeTask = null;
+        if (canWriteImageClipboard()) {
+            try {
+                writeTask = navigator.clipboard.write([
+                    new ClipboardItem({ 'image/png': pending })
+                ]);
+            } catch (eItem) {
+                writeTask = null;
+            }
+        }
+        try {
+            if (writeTask) {
+                try {
+                    await writeTask;
+                    toast('图片已复制');
+                    return;
+                } catch (eWrite) {
+                    try {
+                        await pending;
+                    } catch (eGen) {
+                        toast('生成图片失败');
+                        return;
+                    }
+                }
+            }
+            var png = built && built.png ? built.png : await pending;
+            var canvas = built && built.canvas;
+            var result = await copyPngPreferClipboard(png, canvas);
+            if (result === 'copied') {
+                toast('图片已复制');
+                return;
+            }
+            if (result === 'empty') throw new Error('生成图片失败');
+            toast('无法复制到剪贴板');
         } catch (err) {
-            toast(err && err.message === 'long' ? '图片较长，已下载' : (err && err.message === 'download' ? '无法复制，已下载图片' : '生成图片失败'));
+            toast(err && err.message === '生成图片失败' ? '生成图片失败' : '无法复制到剪贴板');
         } finally {
             if (hadBatchOpen && batchDlg) {
                 batchDlg.hidden = false;

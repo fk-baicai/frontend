@@ -5,6 +5,7 @@
     try { seller = new URLSearchParams(location.search).get('seller') || ''; } catch (e) { seller = ''; }
 
     var allOrders = [];
+    var listTab = 'sell';
     var showFleetExclusive = false;
     var fleetSwitchLabelTimer = null;
 
@@ -37,6 +38,41 @@
         });
     }
 
+    function ordersForTab(orders) {
+        var rows = filterOrders(orders);
+        if (listTab === 'buy') {
+            return rows.filter(function (order) {
+                return order && order.orderType === 'buy';
+            });
+        }
+        return rows.filter(function (order) {
+            return !order || order.orderType !== 'buy';
+        });
+    }
+
+    function emptyText(sourceLen, visibleLen) {
+        if (visibleLen) return '';
+        if (listTab === 'buy') {
+            return sourceLen ? '当前筛选下没有求购单据。' : '这位卖家当前没有求购单据。';
+        }
+        return sourceLen
+            ? '当前筛选下没有可展示的商品。开启右上角开关可显示抽奖与积分互换挂单。'
+            : '这位卖家当前没有在售商品。';
+    }
+
+    function syncSellerTabs() {
+        var sellBtn = document.getElementById('sellerTabSell');
+        var buyBtn = document.getElementById('sellerTabBuy');
+        if (sellBtn) {
+            sellBtn.classList.toggle('is-active', listTab === 'sell');
+            sellBtn.setAttribute('aria-selected', listTab === 'sell' ? 'true' : 'false');
+        }
+        if (buyBtn) {
+            buyBtn.classList.toggle('is-active', listTab === 'buy');
+            buyBtn.setAttribute('aria-selected', listTab === 'buy' ? 'true' : 'false');
+        }
+    }
+
     function revealFleetSwitchLabel(btn) {
         if (!btn) return;
         btn.classList.add('is-label-reveal');
@@ -61,14 +97,12 @@
         var listEl = document.getElementById('sellerList');
         var emptyEl = document.getElementById('sellerEmpty');
         if (!listEl) return;
-        var visible = filterOrders(orders);
+        var visible = ordersForTab(orders);
         if (!visible.length) {
             listEl.innerHTML = '';
             if (emptyEl) {
                 emptyEl.hidden = false;
-                emptyEl.textContent = orders.length
-                    ? '当前筛选下没有可展示的商品。开启右上角开关可显示抽奖与积分互换挂单。'
-                    : '这位卖家当前没有在售商品。';
+                emptyEl.textContent = emptyText((orders || []).length, 0);
             }
             return;
         }
@@ -115,6 +149,25 @@
             });
         }
         setupSuperAdminToggle();
+        var tabSell = document.getElementById('sellerTabSell');
+        var tabBuy = document.getElementById('sellerTabBuy');
+        if (tabSell) {
+            tabSell.addEventListener('click', function () {
+                if (listTab === 'sell') return;
+                listTab = 'sell';
+                syncSellerTabs();
+                renderSellerList(allOrders);
+            });
+        }
+        if (tabBuy) {
+            tabBuy.addEventListener('click', function () {
+                if (listTab === 'buy') return;
+                listTab = 'buy';
+                syncSellerTabs();
+                renderSellerList(allOrders);
+            });
+        }
+        syncSellerTabs();
         if (!listEl) return;
         if (!seller) {
             listEl.innerHTML = '';
@@ -131,7 +184,7 @@
             var sess = raw ? JSON.parse(raw) : null;
             if (sess && sess.token) headers.Authorization = 'Bearer ' + sess.token;
         } catch (e3) { /* ignore */ }
-        fetch(API + '/api/market/orders?orderType=sell&limit=200&seller=' + encodeURIComponent(seller), { headers: headers })
+        fetch(API + '/api/market/orders?limit=200&seller=' + encodeURIComponent(seller), { headers: headers })
             .then(function (r) { return r.json(); })
             .then(function (data) {
                 allOrders = (data && data.orders) || [];
@@ -139,7 +192,7 @@
                     listEl.innerHTML = '';
                     if (emptyEl) {
                         emptyEl.hidden = false;
-                        emptyEl.textContent = '这位卖家当前没有在售商品。';
+                        emptyEl.textContent = emptyText(0, 0);
                     }
                     return;
                 }

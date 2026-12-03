@@ -857,14 +857,6 @@
                     chips.push('<span class="sc-mission-chip">' + escapeHtml(label) + '</span>');
                 }
             });
-            (group.required_tags || []).forEach(function (tag) {
-                var t = String(tag || '').trim();
-                if (t) chips.push('<span class="sc-mission-chip sc-mission-chip--tag">' + escapeHtml(t) + '</span>');
-            });
-            (group.excluded_tags || []).forEach(function (tag) {
-                var t = String(tag || '').trim();
-                if (t) chips.push('<span class="sc-mission-chip sc-mission-chip--tag sc-mission-chip--tag-excluded">' + escapeHtml(t) + '</span>');
-            });
             if (chips.length) {
                 html += '<div class="sc-mission-chips sc-mission-chips--prereq">' + chips.join('') + '</div>';
             }

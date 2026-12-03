@@ -154,6 +154,96 @@
             border-bottom: 1px solid rgba(95, 184, 255, 0.18);
             text-shadow: 0 0 28px rgba(95, 212, 255, 0.25);
         }
+        .mkt-other-img-grid {
+            display: flex;
+            flex-direction: column;
+            max-height: min(62vh, 560px);
+            overflow-y: auto;
+            overflow-x: hidden;
+            border: 1px solid rgba(95, 184, 255, 0.18);
+            border-radius: 12px;
+            background: rgba(8, 22, 37, 0.35);
+        }
+        .mkt-other-img-card {
+            display: flex;
+            align-items: center;
+            gap: 0.85rem;
+            padding: 0.55rem 0.75rem;
+            border-bottom: 1px solid rgba(95, 184, 255, 0.12);
+            background: transparent;
+        }
+        .mkt-other-img-card:last-child {
+            border-bottom: 0;
+        }
+        .mkt-other-img-card__media {
+            flex: 0 0 56px;
+            width: 56px;
+            height: 56px;
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.28);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .mkt-other-img-card__media img {
+            max-width: 56px;
+            max-height: 56px;
+            object-fit: contain;
+        }
+        .mkt-other-img-card__body {
+            flex: 1 1 auto;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.12rem;
+        }
+        .mkt-other-img-card__zh {
+            margin: 0;
+            font-weight: 650;
+            color: #e8f4ff;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mkt-other-img-card__en,
+        .mkt-other-img-card__key {
+            margin: 0;
+            font-size: 0.72rem;
+            color: rgba(148, 186, 212, 0.78);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mkt-other-img-card__actions {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        .mkt-other-img-card__upload {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            border: 1px solid rgba(95, 184, 255, 0.32);
+            border-radius: 9px;
+            padding: 0.32rem 0.55rem;
+            color: #8ee0ff;
+            font-size: 0.8rem;
+            white-space: nowrap;
+        }
+        .mkt-other-img-card__upload input {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+        }
+        .mkt-other-img-card .btn-secondary {
+            margin: 0;
+            white-space: nowrap;
+        }
         table {
             width: 100%;
             border-collapse: collapse;
@@ -320,21 +410,107 @@
         #secVisitStats .vs-toolbar {
             display: flex;
             flex-wrap: wrap;
-            gap: 0.55rem;
+            gap: 0.55rem 0.7rem;
             align-items: center;
-            margin: 0.4rem 0 0.85rem;
+            margin: 0.15rem 0 0.85rem;
+        }
+        #secVisitStats .vs-range {
+            display: inline-flex;
+            align-items: stretch;
+            border: 1px solid rgba(95, 184, 255, 0.28);
+            border-radius: 10px;
+            overflow: hidden;
+            background: rgba(8, 22, 37, 0.55);
+        }
+        #secVisitStats .vs-range button {
+            border: 0;
+            border-radius: 0;
+            background: transparent;
+            color: var(--muted);
+            padding: 0.42rem 0.78rem;
+            font-weight: 650;
+            box-shadow: none;
+        }
+        #secVisitStats .vs-range button + button {
+            border-left: 1px solid rgba(95, 184, 255, 0.18);
+        }
+        #secVisitStats .vs-range button:hover {
+            color: var(--txt);
+            background: rgba(95, 184, 255, 0.1);
+        }
+        #secVisitStats .vs-range button.is-on {
+            color: #e8f4ff;
+            background: rgba(95, 184, 255, 0.22);
+        }
+        #secVisitStats .vs-dates {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+        #secVisitStats .vs-dates[hidden] {
+            display: none !important;
+        }
+        #secVisitStats .vs-date {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            min-width: 8.6rem;
+            min-height: 2.15rem;
+            padding: 0 0.7rem;
+            border: 1px solid rgba(95, 184, 255, 0.28);
+            border-radius: 10px;
+            background: rgba(8, 18, 28, 0.72);
+            color: var(--txt);
+            cursor: pointer;
+        }
+        #secVisitStats .vs-date small {
+            color: var(--muted);
+            font-size: 0.68rem;
+            margin-right: 0.4rem;
+            flex-shrink: 0;
+        }
+        #secVisitStats .vs-date-face {
+            font-variant-numeric: tabular-nums;
+            font-size: 0.86rem;
+            font-weight: 650;
+            letter-spacing: 0.02em;
+        }
+        #secVisitStats .vs-date-face.is-empty {
+            color: var(--muted);
+            font-weight: 500;
+        }
+        #secVisitStats .vs-date input[type='date'] {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            border: 0;
+            padding: 0;
+            color-scheme: dark;
+        }
+        #secVisitStats .vs-date-sep {
+            color: var(--muted);
+            font-size: 0.78rem;
+        }
+        #secVisitStats .vs-range-meta {
+            margin: 0;
+            color: var(--muted);
+            font-size: 0.75rem;
         }
         #secVisitStats .vs-kpis {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 0.75rem;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 0.65rem;
             margin-bottom: 0.9rem;
         }
         #secVisitStats .vs-kpi small {
             display: block;
             margin-top: 0.25rem;
             color: rgba(168, 216, 232, 0.72);
-            font-size: 0.78rem;
+            font-size: 0.72rem;
+            line-height: 1.4;
         }
         #secVisitStats .vs-plain {
             margin: 0;
@@ -355,13 +531,17 @@
             border: 1px solid rgba(95, 184, 255, 0.22);
             border-radius: 12px;
             background: rgb(14, 41, 67);
+            min-width: 0;
+            min-height: 5.6rem;
         }
         #secVisitStats .vs-kpi b {
             display: block;
             margin-top: 0.2rem;
-            font-size: 1.8rem;
+            font-size: clamp(1.05rem, 1.5vw, 1.45rem);
             letter-spacing: 0.02em;
             color: #fff;
+            line-height: 1.2;
+            overflow-wrap: anywhere;
         }
         #secVisitStats .vs-kpi span {
             color: var(--muted);
@@ -372,8 +552,10 @@
             font-size: 0.72rem;
             margin-left: 0.35rem;
         }
-        #secVisitStats .vs-kpi em.is-up { color: var(--ok); }
-        #secVisitStats .vs-kpi em.is-down { color: var(--danger); }
+        #secVisitStats .vs-kpi em.is-up,
+        #secVisitStats .vs-kpi small.is-up { color: var(--ok); }
+        #secVisitStats .vs-kpi em.is-down,
+        #secVisitStats .vs-kpi small.is-down { color: var(--danger); }
         #secVisitStats .vs-grid {
             display: grid;
             grid-template-columns: 1.4fr 1fr;
@@ -393,6 +575,192 @@
             letter-spacing: 0.08em;
             text-transform: uppercase;
             color: var(--muted);
+        }
+        #secVisitStats .vs-chart {
+            margin-bottom: 0.85rem;
+        }
+        #secVisitStats .vs-chart-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.5rem 1rem;
+            margin-bottom: 0.45rem;
+        }
+        #secVisitStats .vs-chart-head h3 {
+            margin: 0;
+        }
+        #secVisitStats .vs-chart-head .hint {
+            margin: 0;
+        }
+        #secVisitStats .vs-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.85rem;
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+        #secVisitStats .vs-legend i {
+            display: inline-block;
+            width: 0.7rem;
+            height: 0.7rem;
+            margin-right: 0.28rem;
+            border-radius: 2px;
+            vertical-align: -0.08rem;
+        }
+        #secVisitStats .vs-legend i.is-pv {
+            background: linear-gradient(180deg, #7ae8ff, #5fb8ff);
+        }
+        #secVisitStats .vs-legend i.is-uv {
+            background: linear-gradient(180deg, #d4c4ff, #8b6cff);
+        }
+        #secVisitStats .vs-stack,
+        #secVisitStats .vs-histo {
+            display: flex;
+            flex-direction: column;
+            gap: 0.7rem;
+            min-width: 0;
+        }
+        #secVisitStats .vs-stack-row {
+            display: grid;
+            grid-template-columns: 3.1rem 2.3rem minmax(0, 1fr);
+            gap: 0.25rem 0.4rem;
+            align-items: stretch;
+        }
+        #secVisitStats .vs-stack-name {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            text-align: right;
+            font-size: 0.68rem;
+            line-height: 1.25;
+            color: var(--muted);
+            padding-top: 0.85rem;
+        }
+        #secVisitStats .vs-stack-row.has-x .vs-stack-name {
+            padding-bottom: 1.35rem;
+        }
+        #secVisitStats .vs-histo-y {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: flex-end;
+            padding: 0.9rem 0 0.2rem;
+            font-size: 0.62rem;
+            color: var(--muted);
+            line-height: 1;
+        }
+        #secVisitStats .vs-stack-row.has-x .vs-histo-y {
+            padding-bottom: 1.35rem;
+        }
+        #secVisitStats .vs-histo-y.is-uv {
+            color: #c9b3ff;
+        }
+        #secVisitStats .vs-histo-plot {
+            position: relative;
+            min-width: 0;
+            height: var(--vs-plot-h, 9.6rem);
+            padding: 0.9rem 0.2rem 0.2rem;
+            box-sizing: border-box;
+            border-bottom: 1px solid rgba(95, 184, 255, 0.22);
+            background:
+                repeating-linear-gradient(
+                    to top,
+                    transparent 0,
+                    transparent calc(25% - 1px),
+                    rgba(95, 184, 255, 0.12) calc(25% - 1px),
+                    rgba(95, 184, 255, 0.12) 25%
+                );
+            background-size: 100% 100%;
+            overflow: visible;
+        }
+        #secVisitStats .vs-stack-row.has-x .vs-histo-plot {
+            padding-bottom: 1.35rem;
+            background-size: 100% calc(100% - 1.35rem);
+        }
+        #secVisitStats .vs-stack-row.is-pv {
+            --vs-plot-h: 9.4rem;
+        }
+        #secVisitStats .vs-stack-row.is-uv {
+            --vs-plot-h: 6.2rem;
+        }
+        #secVisitStats .vs-histo--hours .vs-stack-row {
+            --vs-plot-h: 9.4rem;
+        }
+        #secVisitStats .vs-histo-cols {
+            display: flex;
+            align-items: stretch;
+            height: 100%;
+            min-width: 100%;
+            gap: 0.28rem;
+            padding: 0.2rem 0.15rem 0;
+        }
+        #secVisitStats .vs-col {
+            flex: 1 1 0;
+            min-width: 1.7rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            height: 100%;
+            position: relative;
+        }
+        #secVisitStats .vs-histo--hours .vs-col {
+            min-width: 0.85rem;
+        }
+        #secVisitStats .vs-col-val {
+            position: absolute;
+            left: 50%;
+            transform: translate(-50%, -100%);
+            font-size: 0.58rem;
+            color: rgba(232, 246, 255, 0.88);
+            white-space: nowrap;
+            pointer-events: none;
+            z-index: 1;
+        }
+        #secVisitStats .vs-col-bars {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 2px;
+            width: 100%;
+            height: 100%;
+        }
+        #secVisitStats .vs-col-bars i {
+            display: block;
+            width: 56%;
+            max-width: 34px;
+            min-height: 0;
+            border-radius: 6px 6px 0 0;
+        }
+        #secVisitStats .vs-histo--hours .vs-col-bars i {
+            width: 62%;
+            max-width: 22px;
+            border-radius: 4px 4px 0 0;
+        }
+        #secVisitStats .vs-col-bars i.is-pv {
+            background: linear-gradient(180deg, #7ae8ff, #3d9adf);
+        }
+        #secVisitStats .vs-col-bars i.is-uv {
+            background: linear-gradient(180deg, #d4c4ff, #7b5ce0);
+        }
+        #secVisitStats .vs-col.is-peak .vs-col-bars i.is-pv {
+            box-shadow: 0 0 10px rgba(122, 232, 255, 0.45);
+            background: linear-gradient(180deg, #b7f4ff, #5fd4ff);
+        }
+        #secVisitStats .vs-col.is-peak .vs-col-bars i.is-uv {
+            box-shadow: 0 0 10px rgba(179, 136, 255, 0.4);
+            background: linear-gradient(180deg, #efe7ff, #9b7dff);
+        }
+        #secVisitStats .vs-stack-row.is-uv .vs-col-val {
+            color: #dccfff;
+        }
+        #secVisitStats .vs-col small {
+            position: absolute;
+            top: calc(100% + 0.28rem);
+            color: var(--muted);
+            font-size: 0.62rem;
+            white-space: nowrap;
         }
         #secVisitStats .vs-bars {
             display: flex;
@@ -425,8 +793,8 @@
             white-space: nowrap;
         }
         #secVisitStats .vs-table-clip {
-            height: 26rem;
-            max-height: 26rem;
+            height: 16rem;
+            max-height: 16rem;
             overflow-y: auto;
             overflow-x: hidden;
             min-height: 0;
@@ -469,6 +837,15 @@
         #secVisitStats table.vs-table {
             width: 100%;
             font-size: 0.8rem;
+            table-layout: fixed;
+        }
+        #secVisitStats .vs-table-clip td:first-child,
+        #secVisitStats .vs-table-clip td:nth-child(3) {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: normal;
+            line-height: 1.35;
+            word-break: break-word;
         }
         #secVisitStats table.vs-table th {
             text-transform: none;
@@ -541,10 +918,15 @@
         }
         #secVisitStats .vs-dist-row {
             display: grid;
-            grid-template-columns: 5.5rem 1fr 2.5rem;
+            grid-template-columns: minmax(4.5rem, 7.5rem) 1fr 2.8rem;
             gap: 0.45rem;
             align-items: center;
             font-size: 0.78rem;
+        }
+        #secVisitStats .vs-dist-row > span:first-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
         #secVisitStats .vs-dist-row b {
             height: 8px;
@@ -567,6 +949,24 @@
             #secVisitStats .vs-kpis,
             #secVisitStats .vs-grid {
                 grid-template-columns: 1fr;
+            }
+            #secVisitStats .vs-stack-row {
+                grid-template-columns: 2.5rem 1.9rem minmax(0, 1fr);
+            }
+            #secVisitStats .vs-range {
+                width: 100%;
+            }
+            #secVisitStats .vs-range button {
+                flex: 1;
+                padding: 0.42rem 0.4rem;
+                font-size: 0.8rem;
+            }
+            #secVisitStats .vs-dates {
+                width: 100%;
+            }
+            #secVisitStats .vs-date {
+                flex: 1;
+                min-width: 0;
             }
         }
         .hint {
@@ -2167,33 +2567,102 @@
                 <p class="hint">注册用户在配件详情页上传的图片，通过后压缩为 WebP 进入图库随机展示；点击缩略图可放大检查，点击名称打开配件详情；已通过记录可在下方删除。</p>
                 <div id="scUserImageReviewRoot"></div>
             </section>
+            <section id="secMarketOtherImages" style="display: none;">
+                <h2>商城其他 / 积分图片</h2>
+                <p class="hint">给「其他」预设物品和签到积分换默认图。挂单时用户没自己传图就用这里的图。中文来自汉化库，英文是 loc key / 调试名。</p>
+                <p id="marketOtherImgErr" class="err" hidden></p>
+                <div id="marketOtherImgGrid" class="mkt-other-img-grid"></div>
+            </section>
             <section id="secVisitStats" style="display: none;">
                 <h2>访问统计</h2>
-                <p class="hint">只看有多少人来过、打开了多少页、登录成员看了什么。时间按北京时间，不含管理页。</p>
+                <p class="hint">统计有多少人来过、打开了哪些页、登录成员看了什么。时间按北京时间，不含管理页。每日上下两排柱对齐同一天，上面是打开页，下面是来访人。</p>
                 <div class="vs-toolbar">
-                    <label>看
-                        <select id="visitRange">
-                            <option value="today">今天</option>
-                            <option value="7d" selected>近 7 天</option>
-                            <option value="30d">近 30 天</option>
-                            <option value="custom">自己选日期</option>
-                        </select>
-                    </label>
-                    <label>从 <input type="date" id="visitFrom" /></label>
-                    <label>到 <input type="date" id="visitTo" /></label>
+                    <input type="hidden" id="visitRange" value="7d" />
+                    <div class="vs-range" id="visitRangeBtns" role="tablist" aria-label="统计区间">
+                        <button type="button" data-range="today">今天</button>
+                        <button type="button" data-range="7d" class="is-on">近 7 天</button>
+                        <button type="button" data-range="30d">近 30 天</button>
+                        <button type="button" data-range="custom">自选日期</button>
+                    </div>
+                    <div class="vs-dates" id="visitCustomWrap" hidden>
+                        <label class="vs-date">
+                            <small>从</small>
+                            <span class="vs-date-face is-empty" id="visitFromFace">选日期</span>
+                            <input type="date" id="visitFrom" />
+                        </label>
+                        <span class="vs-date-sep">至</span>
+                        <label class="vs-date">
+                            <small>到</small>
+                            <span class="vs-date-face is-empty" id="visitToFace">选日期</span>
+                            <input type="date" id="visitTo" />
+                        </label>
+                    </div>
                     <button type="button" class="btn-secondary" id="btnReloadVisitStats">刷新</button>
+                    <p class="vs-range-meta" id="visitRangeMeta"></p>
                 </div>
-                <p class="hint" id="visitRangeMeta"></p>
                 <div id="visitStatsErr" class="err" hidden></div>
                 <div class="vs-kpis" id="visitKpis"></div>
+                <div class="vs-panel vs-chart">
+                    <div class="vs-chart-head">
+                        <h3>每日来访</h3>
+                        <div class="vs-legend">
+                            <span><i class="is-pv"></i>打开页</span>
+                            <span><i class="is-uv"></i>来访人</span>
+                        </div>
+                    </div>
+                    <div class="vs-stack" id="visitTrend"></div>
+                </div>
+                <div class="vs-panel vs-chart">
+                    <div class="vs-chart-head">
+                        <h3>一天里什么时候来</h3>
+                        <p class="hint">北京时间 · 打开次数</p>
+                    </div>
+                    <div class="vs-histo vs-histo--hours" id="visitHours"></div>
+                </div>
                 <div class="vs-grid vs-grid--tables">
                     <div class="vs-panel">
                         <h3>大家最常看</h3>
-                        <ol class="vs-plain" id="visitTopPages"></ol>
+                        <div class="vs-table-clip">
+                            <table class="vs-table">
+                                <thead>
+                                    <tr><th>页面</th><th>打开</th><th>来访人</th></tr>
+                                </thead>
+                                <tbody id="visitTopPages"></tbody>
+                            </table>
+                        </div>
                     </div>
                     <div class="vs-panel">
                         <h3>登录后来过</h3>
-                        <ol class="vs-plain" id="visitTopUsers"></ol>
+                        <div class="vs-table-clip">
+                            <table class="vs-table">
+                                <thead>
+                                    <tr><th>成员</th><th>打开</th><th>最后一页</th></tr>
+                                </thead>
+                                <tbody id="visitTopUsers"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div class="vs-grid">
+                    <div class="vs-panel">
+                        <h3>从哪来 / 用什么打开</h3>
+                        <div class="vs-dist" id="visitDist"></div>
+                    </div>
+                    <div class="vs-panel vs-panel--recent">
+                        <h3>最近打开</h3>
+                        <div class="vs-recent-wrap">
+                            <table class="vs-table">
+                                <thead>
+                                    <tr><th>时间</th><th>页面</th><th>谁</th></tr>
+                                </thead>
+                                <tbody id="visitRecent"></tbody>
+                            </table>
+                        </div>
+                        <div class="vs-recent-pager">
+                            <button type="button" class="btn-secondary" id="visitRecentPrev">上一页</button>
+                            <span id="visitRecentPageLbl"></span>
+                            <button type="button" class="btn-secondary" id="visitRecentNext">下一页</button>
+                        </div>
                     </div>
                 </div>
             </section>
@@ -2767,6 +3236,7 @@
     <script src="auth-api.js?v=19"></script>
     <script src="admin-step-up.js?v=4"></script>
     <script src="admin-sc-image-review.js?v=12"></script>
+    <script src="admin-market-other-images.js?v=2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
         (function () {
@@ -2813,6 +3283,7 @@
                 setSectionVisible('secWhitelist', superPage);
                 setSectionVisible('secAdmins', superPage);
                 setSectionVisible('secComponentImageReview', superPage);
+                setSectionVisible('secMarketOtherImages', superPage);
                 setSectionVisible('secVisitStats', superPage);
             }
 
@@ -3002,10 +3473,26 @@
                     document.getElementById('btnReloadSiteFeedback').onclick = loadSiteFeedback;
                     loadSiteFeedback();
                     document.getElementById('btnReloadVisitStats').onclick = loadVisitStats;
-                    document.getElementById('visitRange').onchange = loadVisitStats;
+                    document.getElementById('visitRangeBtns').onclick = function (ev) {
+                        var btn = ev.target && ev.target.closest ? ev.target.closest('[data-range]') : null;
+                        if (!btn) return;
+                        setVisitRange(btn.getAttribute('data-range'), true);
+                    };
                     document.getElementById('visitFrom').onchange = onVisitCustomDates;
                     document.getElementById('visitTo').onchange = onVisitCustomDates;
+                    syncVisitRangeUi();
+                    document.getElementById('visitRecentPrev').onclick = function () {
+                        showVisitRecentPage(visitRecentState.page - 1);
+                    };
+                    document.getElementById('visitRecentNext').onclick = function () {
+                        showVisitRecentPage(visitRecentState.page + 1);
+                    };
                     loadVisitStats();
+                    (function mountMarketOtherImages() {
+                        var root = document.getElementById('marketOtherImgGrid');
+                        if (!root || !window.UssMarketOtherImages || typeof window.UssMarketOtherImages.mount !== 'function') return;
+                        window.UssMarketOtherImages.mount(root, s.token);
+                    })();
                     (function lazyMountImageReview() {
                         var root = document.getElementById('scUserImageReviewRoot');
                         if (!root || !window.UssScUserImageReview || typeof window.UssScUserImageReview.mount !== 'function') return;
@@ -3823,6 +4310,126 @@
                     .join('');
             }
 
+            function vsNiceMax(n) {
+                n = Math.max(1, Number(n) || 1);
+                var p = Math.pow(10, Math.floor(Math.log10(n)));
+                var m = n / p;
+                if (m <= 1) return p;
+                if (m <= 2) return 2 * p;
+                if (m <= 5) return 5 * p;
+                return 10 * p;
+            }
+
+            function vsHistoHeight(value, max) {
+                var v = Number(value) || 0;
+                if (v <= 0) return 0;
+                return Math.max(4, Math.round((v / max) * 1000) / 10);
+            }
+
+            function vsHistoRow(items, opts) {
+                opts = opts || {};
+                var key = opts.key || 'pv';
+                var barClass = opts.barClass || 'is-pv';
+                var scale = opts.scale || 1;
+                var showX = !!opts.showX;
+                var n = items.length;
+                var peak = 0;
+                items.forEach(function (it, i) {
+                    var a = Number(it[key] != null ? it[key] : it.value) || 0;
+                    var b = Number(items[peak][key] != null ? items[peak][key] : items[peak].value) || 0;
+                    if (a >= b) peak = i;
+                });
+                var cols = items
+                    .map(function (it, i) {
+                        var v = Number(it[key] != null ? it[key] : it.value) || 0;
+                        var h = vsHistoHeight(v, scale);
+                        var label = String(it.label || '');
+                        var tip = it.tip || label + ' ' + v;
+                        var showVal = v > 0 && (n <= 16 || h >= 16 || i === peak);
+                        var tick = showX && !it.hideLabel ? '<small>' + esc(label) + '</small>' : '';
+                        return (
+                            '<div class="vs-col' +
+                            (i === peak && v > 0 ? ' is-peak' : '') +
+                            '" title="' +
+                            esc(tip) +
+                            '">' +
+                            (showVal ? '<span class="vs-col-val" style="bottom:' + h + '%">' + v + '</span>' : '') +
+                            '<div class="vs-col-bars"><i class="' +
+                            barClass +
+                            '" style="height:' +
+                            h +
+                            '%"></i></div>' +
+                            tick +
+                            '</div>'
+                        );
+                    })
+                    .join('');
+                return (
+                    '<div class="vs-stack-row ' +
+                    (opts.rowClass || '') +
+                    (showX ? ' has-x' : '') +
+                    '">' +
+                    '<span class="vs-stack-name">' +
+                    esc(opts.name || '') +
+                    '</span>' +
+                    '<div class="vs-histo-y' +
+                    (barClass === 'is-uv' ? ' is-uv' : '') +
+                    '"><span>' +
+                    scale +
+                    '</span><span>' +
+                    Math.round(scale / 2) +
+                    '</span><span>0</span></div>' +
+                    '<div class="vs-histo-plot"><div class="vs-histo-cols">' +
+                    cols +
+                    '</div></div></div>'
+                );
+            }
+
+            function vsRenderHisto(el, items, mode) {
+                if (!el) return;
+                items = items || [];
+                if (!items.length) {
+                    el.innerHTML = '<p class="hint">这段时间还没有人来</p>';
+                    return;
+                }
+                var maxPv = 1;
+                var maxUv = 1;
+                items.forEach(function (it) {
+                    var pv = Number(it.pv != null ? it.pv : it.value) || 0;
+                    var uv = Number(it.uv) || 0;
+                    if (pv > maxPv) maxPv = pv;
+                    if (uv > maxUv) maxUv = uv;
+                });
+                if (mode === 'dual') {
+                    el.innerHTML =
+                        vsHistoRow(items, {
+                            key: 'pv',
+                            barClass: 'is-pv',
+                            rowClass: 'is-pv',
+                            name: '打开页',
+                            scale: vsNiceMax(maxPv),
+                            showX: false,
+                        }) +
+                        vsHistoRow(items, {
+                            key: 'uv',
+                            barClass: 'is-uv',
+                            rowClass: 'is-uv',
+                            name: '来访人',
+                            scale: vsNiceMax(maxUv),
+                            showX: true,
+                        });
+                    return;
+                }
+                el.innerHTML = vsHistoRow(items, {
+                    key: 'pv',
+                    barClass: 'is-pv',
+                    rowClass: 'is-pv',
+                    name: mode === 'hours' ? '打开次' : '',
+                    scale: vsNiceMax(maxPv),
+                    showX: true,
+                });
+            }
+
             function vsRenderDist(el, groups) {
                 if (!el) return;
                 var html = '';
@@ -3835,8 +4442,10 @@
                     g.items.forEach(function (it) {
                         var pct = Math.round((it.value / max) * 100);
                         html +=
-                            '<div class="vs-dist-row"><span>' +
-                            String(it.label || it.key) +
+                            '<div class="vs-dist-row"><span title="' +
+                            esc(it.label || it.key) +
+                            '">' +
+                            esc(it.label || it.key) +
                             '</span><b><i style="width:' +
                             pct +
                             '%"></i></b><span>' +
@@ -3873,15 +4482,17 @@
                     tb.innerHTML = slice.length
                         ? slice
                               .map(function (r) {
+                                  var who = r.loggedIn ? r.bindingId || '已登录' : '游客';
+                                  var device = r.device === 'mobile' ? '手机' : r.device === 'tablet' ? '平板' : r.device === 'desktop' ? '桌面' : r.device || '';
                                   return (
                                       '<tr><td>' +
-                                      vsFmtTime(r.t) +
+                                      esc(vsFmtTime(r.t)) +
+                                      '</td><td title="' +
+                                      esc(r.path || '') +
+                                      '">' +
+                                      esc(r.title || r.path || '') +
                                       '</td><td>' +
-                                      (r.title || r.path || '') +
-                                      '</td><td>' +
-                                      (r.loggedIn ? r.bindingId || '已登录' : '游客') +
-                                      ' · ' +
-                                      (r.device || '') +
+                                      esc(who + (device ? ' · ' + device : '')) +
                                       '</td></tr>'
                                   );
                               })
@@ -3893,10 +4504,69 @@
                 if (next) next.disabled = p >= total;
             }
 
+            function vsFmtDateFace(isoDay) {
+                var s = String(isoDay || '');
+                if (s.length >= 10) return s.slice(5, 7) + '-' + s.slice(8, 10);
+                return '';
+            }
+
+            function syncVisitDateFace(inputId, faceId) {
+                var input = document.getElementById(inputId);
+                var face = document.getElementById(faceId);
+                if (!input || !face) return;
+                var txt = vsFmtDateFace(input.value);
+                face.textContent = txt || '选日期';
+                face.classList.toggle('is-empty', !txt);
+            }
+
+            function syncVisitRangeUi() {
+                var range = (document.getElementById('visitRange') || {}).value || '7d';
+                var wrap = document.getElementById('visitCustomWrap');
+                if (wrap) wrap.hidden = range !== 'custom';
+                var box = document.getElementById('visitRangeBtns');
+                if (box) {
+                    Array.prototype.forEach.call(box.querySelectorAll('[data-range]'), function (btn) {
+                        btn.classList.toggle('is-on', btn.getAttribute('data-range') === range);
+                    });
+                }
+                syncVisitDateFace('visitFrom', 'visitFromFace');
+                syncVisitDateFace('visitTo', 'visitToFace');
+            }
+
+            function setVisitRange(range, reload) {
+                var el = document.getElementById('visitRange');
+                if (el) el.value = range;
+                if (range === 'custom') {
+                    var from = document.getElementById('visitFrom');
+                    var to = document.getElementById('visitTo');
+                    if (from && !from.value && visitLastRange.from) from.value = visitLastRange.from;
+                    if (to && !to.value && visitLastRange.to) to.value = visitLastRange.to;
+                }
+                syncVisitRangeUi();
+                if (reload !== false) loadVisitStats();
+            }
+
             function onVisitCustomDates() {
-                var sel = document.getElementById('visitRange');
-                if (sel) sel.value = 'custom';
-                loadVisitStats();
+                setVisitRange('custom', true);
+            }
+
+            var visitLastRange = { from: '', to: '' };
+
+            function vsFmtDur(sec) {
+                sec = Math.max(0, Math.round(Number(sec) || 0));
+                if (sec < 60) return sec + '秒';
+                var m = Math.floor(sec / 60);
+                var s = sec % 60;
+                if (m < 60) return m + '分' + (s ? s + '秒' : '');
+                var h = Math.floor(m / 60);
+                m = m % 60;
+                return h + '时' + (m ? m + '分' : '');
+            }
+
+            function vsDayLabel(date) {
+                var s = String(date || '');
+                if (s.length >= 10) return s.slice(5, 10);
+                return s;
             }
 
             async function loadVisitStats() {
@@ -3912,33 +4582,153 @@
                     var data = await window.UssAuthApi.adminGetVisitStats(s.token, query);
                     var k = data.kpis || {};
                     var c = data.compare || {};
-                    document.getElementById('visitRangeMeta').textContent = (data.from || '') + ' 到 ' + (data.to || '');
+                    visitLastRange.from = data.from || '';
+                    visitLastRange.to = data.to || '';
+                    var fromEl = document.getElementById('visitFrom');
+                    var toEl = document.getElementById('visitTo');
+                    if (range !== 'custom') {
+                        if (fromEl) fromEl.value = visitLastRange.from;
+                        if (toEl) toEl.value = visitLastRange.to;
+                    }
+                    syncVisitRangeUi();
+                    document.getElementById('visitRangeMeta').textContent =
+                        vsFmtDateFace(data.from) && vsFmtDateFace(data.to)
+                            ? vsFmtDateFace(data.from) + ' 至 ' + vsFmtDateFace(data.to) + ' · 对比上一同等时长'
+                            : '';
                     function vsWords(value) {
                         var n = Number(value);
-                        if (!isFinite(n)) return '没有上一时段可以比';
-                        if (Math.abs(n) < 0.5) return '和上一时段差不多';
-                        return (n > 0 ? '比上一时段多 ' : '比上一时段少 ') + Math.abs(Math.round(n)) + '%';
+                        if (!isFinite(n)) return '没有可对比的上一时段';
+                        if (Math.abs(n) < 0.5) return '与上一时段持平';
+                        return (n > 0 ? '↑ ' : '↓ ') + Math.abs(Math.round(n)) + '%';
+                    }
+                    function vsDeltaClass(value) {
+                        var n = Number(value);
+                        if (!isFinite(n) || Math.abs(n) < 0.5) return '';
+                        return n > 0 ? ' is-up' : ' is-down';
                     }
                     document.getElementById('visitKpis').innerHTML =
                         '<div class="vs-kpi"><span>来过的人</span><b>' +
                         (k.uv || 0) +
-                        '</b><small>' + vsWords(c.uv) + '</small></div>' +
+                        '</b><small class="' +
+                        vsDeltaClass(c.uv) +
+                        '">' +
+                        vsWords(c.uv) +
+                        '</small></div>' +
                         '<div class="vs-kpi"><span>打开的页面</span><b>' +
                         (k.pv || 0) +
-                        '</b><small>' + vsWords(c.pv) + '</small></div>' +
+                        '</b><small class="' +
+                        vsDeltaClass(c.pv) +
+                        '">' +
+                        vsWords(c.pv) +
+                        '</small></div>' +
                         '<div class="vs-kpi"><span>登录的成员</span><b>' +
                         (k.loggedInUsers || 0) +
-                        '</b><small>' + vsWords(c.loggedInUsers) + '</small></div>';
-                    document.getElementById('visitTopPages').innerHTML = (data.topPages || []).slice(0, 6)
-                        .map(function (p) {
-                            return '<li><span>' + (p.title || p.path) + '</span><b>' + (p.pv || 0) + ' 次</b></li>';
+                        '</b><small class="' +
+                        vsDeltaClass(c.loggedInUsers) +
+                        '">' +
+                        vsWords(c.loggedInUsers) +
+                        '</small></div>' +
+                        '<div class="vs-kpi"><span>只开一页就走</span><b>' +
+                        (k.bounceRate || 0) +
+                        '%</b><small>跳出率</small></div>' +
+                        '<div class="vs-kpi"><span>每人打开</span><b>' +
+                        (k.pagesPerSession || 0) +
+                        '</b><small>页 / 来访</small></div>' +
+                        '<div class="vs-kpi"><span>平均停留</span><b>' +
+                        vsFmtDur(k.avgDurationSec) +
+                        '</b><small>新访客 ' +
+                        (k.newVisitors || 0) +
+                        ' · 回访 ' +
+                        (k.returningVisitors || 0) +
+                        '</small></div>' +
+                        '<div class="vs-kpi"><span>游客打开</span><b>' +
+                        (k.guestPv || 0) +
+                        '</b><small>未登录页次</small></div>' +
+                        '<div class="vs-kpi"><span>登录打开</span><b>' +
+                        (k.loggedInPv || 0) +
+                        '</b><small>已登录页次</small></div>';
+                    var trend = (data.trend || []).map(function (d, i, arr) {
+                        var hide = arr.length > 14 && i % 2 === 1 && i !== arr.length - 1;
+                        return {
+                            label: vsDayLabel(d.date),
+                            pv: d.pv,
+                            uv: d.uv,
+                            hideLabel: hide,
+                            tip:
+                                (d.date || '') +
+                                ' 打开 ' +
+                                (d.pv || 0) +
+                                ' · 来访 ' +
+                                (d.uv || 0) +
+                                ' · 登录成员 ' +
+                                (d.users || 0),
+                        };
+                    });
+                    vsRenderHisto(document.getElementById('visitTrend'), trend, 'dual');
+                    var hours = (data.hours || []).map(function (n, h) {
+                        var mark = h % 3 === 0;
+                        return {
+                            label: mark ? h + '时' : '',
+                            pv: n,
+                            hideLabel: !mark,
+                            tip: h + '时 打开 ' + (n || 0) + ' 次',
+                        };
+                    });
+                    vsRenderHisto(document.getElementById('visitHours'), hours, 'hours');
+                    var pagesEl = document.getElementById('visitTopPages');
+                    var pages = data.topPages || [];
+                    pagesEl.innerHTML = pages.length
+                        ? pages
+                              .map(function (p) {
+                                  return (
+                                      '<tr><td title="' +
+                                      esc(p.path || '') +
+                                      '">' +
+                                      esc(p.title || p.path || '') +
+                                      '</td><td>' +
+                                      (p.pv || 0) +
+                                      '</td><td>' +
+                                      (p.uv || 0) +
+                                      '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="3">这段时间还没有人来</td></tr>';
+                    var usersEl = document.getElementById('visitTopUsers');
+                    var users = data.topUsers || [];
+                    usersEl.innerHTML = users.length
+                        ? users
+                              .map(function (u) {
+                                  return (
+                                      '<tr><td>' +
+                                      esc(u.bindingId || '—') +
+                                      '</td><td>' +
+                                      (u.pv || 0) +
+                                      '</td><td title="' +
+                                      esc(u.lastPath || '') +
+                                      '">' +
+                                      esc(u.lastTitle || u.lastPath || '—') +
+                                      '</td></tr>'
+                                  );
+                              })
+                              .join('')
+                        : '<tr><td colspan="3">这段时间没有登录成员</td></tr>';
+                    vsRenderDist(
+                        document.getElementById('visitDist'),
+                        [
+                            { title: '设备', items: data.devices || [] },
+                            { title: '浏览器', items: data.browsers || [] },
+                            { title: '来源', items: data.sources || [] },
+                            { title: '外部站点', items: data.topHosts || [] },
+                        ].filter(function (g) {
+                            return (g.items || []).some(function (it) {
+                                return Number(it.value) > 0;
+                            });
                         })
-                        .join('') || '<li><span>这段时间还没有人来</span></li>';
-                    document.getElementById('visitTopUsers').innerHTML = (data.topUsers || []).slice(0, 6)
-                        .map(function (u) {
-                            return '<li><span>' + (u.bindingId || '—') + '</span><b>' + (u.pv || 0) + ' 次</b></li>';
-                        })
-                        .join('') || '<li><span>这段时间没有登录成员</span></li>';
+                    );
+                    visitRecentState.items = data.recent || [];
+                    visitRecentState.page = 1;
+                    showVisitRecentPage(1);
                 } catch (e) {
                     showErr('visitStatsErr', (e && e.message) || '加载访问统计失败');
                 }

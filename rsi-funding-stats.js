@@ -3,6 +3,8 @@
     'use strict';
 
     var POLL_MS = 5 * 60 * 1000;
+    var SNAP_KEY = 'ussHomeFundingStats.v1';
+    var preloadPromise = null;
     var PERIODS = [
         { id: 'hour', label: '小时' },
         { id: 'day', label: '天' },
@@ -30,7 +32,9 @@
         if (typeof window !== 'undefined' && window.USS_AUTH_API_BASE) {
             return String(window.USS_AUTH_API_BASE).replace(/\/$/, '');
         }
-        return 'http://127.0.0.1:3789';
+        var origin = window.location && window.location.origin;
+        if (origin && /^https?:\/\//i.test(origin)) return String(origin).replace(/\/$/, '');
+        return '';
     }
 
     function apiBaseCandidates() {
@@ -38,16 +42,14 @@
         var list = [];
         function add(url) {
             var u = String(url || '').replace(/\/$/, '');
-            if (!u || seen[u]) return;
+            if (seen[u]) return;
             seen[u] = true;
             list.push(u);
         }
         add(apiBase());
         var origin = window.location && window.location.origin;
-        var host = window.location && window.location.hostname;
-        if (origin && /^https?:\/\//i.test(origin)) add(origin);
-        if (host === 'localhost' || host === '[::1]' || host === '::1') add('http://localhost:3789');
-        add('http://127.0.0.1:3789');
+        if (origin && /^https?:\/\//i.test(origin)) add(String(origin).replace(/\/$/, ''));
+        add('');
         return list;
     }
 
@@ -547,11 +549,32 @@
         return data.periods[period].points || [];
     }
 
+    function writeSnap(data) {
+        try {
+            sessionStorage.setItem(SNAP_KEY, JSON.stringify(data));
+        } catch (e) { /* ignore quota */ }
+    }
+
+    function readSnap() {
+        try {
+            var raw = sessionStorage.getItem(SNAP_KEY);
+            if (!raw) return null;
+            var data = JSON.parse(raw);
+            if (!data || data.ok === false) return null;
+            return data;
+        } catch (e) {
+            return null;
+        }
+    }
+
     function render(data) {
         lastData = data;
+        if (data && data.ok !== false) writeSnap(data);
         if (fundsEl) fundsEl.textContent = formatUsd(data && data.fundsUsd);
         if (fansEl) fansEl.textContent = formatInt(data && data.fans);
-        renderChart(getPeriodPoints(data, currentPeriod), currentPeriod);
+        window.requestAnimationFrame(function () {
+            renderChart(getPeriodPoints(data, currentPeriod), currentPeriod);
+        });
         if (updatedEl && data && data.fetchedAt) {
             var when = formatFetchedAt(data.fetchedAt);
             var ageMs = Number(data.cacheAgeMs) || 0;
@@ -624,13 +647,17 @@
 
     async function loadStats(options) {
         var opts = options || {};
-        if (!opts.silent) renderLoading();
+        if (!opts.silent && !lastData) renderLoading();
 
         try {
-            var data = await fetchFromBackend(!!opts.force);
+            var data = preloadPromise && !opts.force
+                ? await preloadPromise
+                : await fetchFromBackend(!!opts.force);
+            preloadPromise = null;
             render(data);
         } catch (err) {
-            renderError(formatFetchError(err));
+            preloadPromise = null;
+            if (!lastData) renderError(formatFetchError(err));
         }
     }
 
@@ -661,16 +688,30 @@
         });
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState !== 'visible') return;
+            var age = lastData && lastData.fetchedAt ? Date.now() - Date.parse(lastData.fetchedAt) : Infinity;
+            if (Number.isFinite(age) && age < POLL_MS) return;
             loadStats({ silent: true });
         });
     }
 
+    function beginPreload() {
+        if (preloadPromise) return;
+        preloadPromise = fetchFromBackend(false).catch(function (err) {
+            preloadPromise = null;
+            throw err;
+        });
+    }
+
     function scheduleInit() {
+        beginPreload();
         var start = function () {
-            if (window.UssHomeBoot && typeof window.UssHomeBoot.afterPageReadyIdle === 'function') {
-                window.UssHomeBoot.afterPageReadyIdle(init, 400);
-                return;
-            }
+            var snap = readSnap();
+            fundsEl = document.getElementById('rsiFundingFunds');
+            fansEl = document.getElementById('rsiFundingFans');
+            chartEl = document.getElementById('rsiFundingChart');
+            tabsEl = document.getElementById('rsiFundingPeriodTabs');
+            updatedEl = document.getElementById('rsiFundingUpdated');
+            if (snap && fundsEl && fansEl) render(snap);
             init();
         };
         if (document.readyState === 'loading') {

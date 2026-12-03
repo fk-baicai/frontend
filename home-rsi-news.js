@@ -4,6 +4,9 @@
     var grid = document.getElementById('homeRsiNewsGrid');
     if (!grid) return;
 
+    var SNAP_KEY = 'ussHomeCommLink.v1';
+    var renderedUrls = '';
+
     function escapeHtml(value) {
         return String(value == null ? '' : value)
             .replace(/&/g, '&amp;')
@@ -12,11 +15,49 @@
             .replace(/"/g, '&quot;');
     }
 
+    function itemKey(items) {
+        return (items || []).map(function (item) {
+            return (item && item.url) || '';
+        }).join('|');
+    }
+
+    function readSnap() {
+        try {
+            var raw = sessionStorage.getItem(SNAP_KEY);
+            if (!raw) return null;
+            var data = JSON.parse(raw);
+            if (!data || !Array.isArray(data.items) || !data.items.length) return null;
+            return data;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function writeSnap(data) {
+        try {
+            sessionStorage.setItem(SNAP_KEY, JSON.stringify({
+                items: (data && data.items) || [],
+                fetchedAt: (data && data.fetchedAt) || '',
+            }));
+        } catch (e) { /* ignore quota */ }
+    }
+
     function render(items) {
         if (!items.length) {
             grid.innerHTML = '<p class="home-rsi-news-status">暂时没有拉到官方资讯</p>';
+            renderedUrls = '';
             return;
         }
+        var key = itemKey(items);
+        if (key && key === renderedUrls) {
+            var cards = grid.querySelectorAll('.home-rsi-news-card');
+            items.forEach(function (item, i) {
+                var name = cards[i] && cards[i].querySelector('.home-rsi-news-name .home-rsi-news-marquee');
+                if (name) name.textContent = item.title || item.titleEn || '';
+            });
+            return;
+        }
+        renderedUrls = key;
         grid.innerHTML = items.map(function (item) {
             var title = item.title || item.titleEn || '';
             var en = item.titleEn && item.titleEn !== title ? item.titleEn : '';
@@ -76,13 +117,19 @@
         });
     }
 
+    var snap = readSnap();
+    if (snap) render(snap.items.slice(0, 6));
+
     var api = (window.USS_API_BASE || '') + '/api/rsi/comm-link';
-    fetch(api)
+    fetch(api, { cache: 'default' })
         .then(function (res) { return res.json(); })
         .then(function (data) {
-            render(((data && data.items) || []).slice(0, 6));
+            var items = ((data && data.items) || []).slice(0, 6);
+            if (!items.length && snap) return;
+            render(items);
+            if (items.length) writeSnap({ items: items, fetchedAt: data && data.fetchedAt });
         })
         .catch(function () {
-            grid.innerHTML = '<p class="home-rsi-news-status">暂时没有拉到官方资讯</p>';
+            if (!snap) grid.innerHTML = '<p class="home-rsi-news-status">暂时没有拉到官方资讯</p>';
         });
 })();

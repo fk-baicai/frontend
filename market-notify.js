@@ -60,9 +60,36 @@
             .replace(/"/g, '&quot;');
     }
 
+    function looksLikeCjk(s) {
+        return /[\u4e00-\u9fff]/.test(String(s || ''));
+    }
+
+    function itemPublicName(it) {
+        if (!it) return '';
+        var n = String(it.name || it.nameZh || '').replace(/\s+/g, '');
+        if (String(it.componentId || '').trim() === 'uss-hq-points' || n === '积分' || n === '签到积分') {
+            return '签到积分';
+        }
+        var zh = String(it.nameZh || '').trim();
+        var en = String(it.nameEn || it.name_en || '').trim();
+        var name = String(it.name || '').trim();
+        if (!en || looksLikeCjk(en)) {
+            var mashed = name.match(/^(.*)\s+\(([^()]+)\)\s*$/);
+            if (mashed && mashed[2].trim() && !looksLikeCjk(mashed[2])) {
+                en = mashed[2].trim();
+                if (!zh && looksLikeCjk(mashed[1])) zh = mashed[1].trim();
+            } else if (name && !looksLikeCjk(name) && name !== zh) {
+                en = name;
+            }
+        }
+        if (!zh && looksLikeCjk(name)) zh = name;
+        if (zh && en && zh !== en) return zh + ' (' + en + ')';
+        return zh || en || name;
+    }
+
     function primaryItemName(order) {
         var it = (order && order.items && order.items[0]) || {};
-        return it.nameZh || it.name || '未填物品';
+        return itemPublicName(it) || '未填物品';
     }
 
     function loadState() {
@@ -529,20 +556,28 @@
     function markChatSeen(purchaseId, lastAt) {
         var pid = String(purchaseId || '').trim();
         if (!pid) return;
+        var at = String(lastAt || new Date().toISOString());
         var map = loadChatSeen();
-        map[pid] = String(lastAt || new Date().toISOString());
+        var prev = String(map[pid] || '');
+        if (!prev || at > prev) map[pid] = at;
         saveChatSeen(map);
         unreadChatThreads = unreadChatThreads.filter(function (t) {
             return !(t && String(t.purchaseId) === pid);
         });
         renderAvatarChatPings();
+        if (!isLoggedIn()) return;
+        fetch(joinUrl('/api/market/chat/threads/' + encodeURIComponent(pid) + '/seen'), {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
+            body: JSON.stringify({ lastAt: at }),
+        }).catch(function () { /* ignore */ });
     }
 
     function isChatUnread(thread) {
         if (!thread || !thread.purchaseId || !thread.unreadFromPeer || !thread.lastAt) return false;
         var seen = loadChatSeen()[String(thread.purchaseId)];
-        if (!seen) return true;
-        return String(seen) < String(thread.lastAt);
+        if (seen && String(seen) >= String(thread.lastAt)) return false;
+        return true;
     }
 
     function pickUnreadChats(chatThreads) {
@@ -617,7 +652,7 @@
                 return;
             }
             var s = document.createElement('script');
-            s.src = 'market-chat.js?v=5';
+            s.src = 'market-chat.js?v=7';
             s.defer = true;
             s.onload = function () {
                 if (global.UssMarketChat) resolve(global.UssMarketChat);

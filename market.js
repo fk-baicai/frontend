@@ -245,7 +245,14 @@
     }
 
     function isMineralCatalogItem(it) {
-        return !!(it && it._mineral);
+        return !!(it && (it._mineral || mineralComponentSlug(it.componentId)));
+    }
+
+    function marketCatalogHostAllowed(host) {
+        var h = String(host || '').trim().toLowerCase();
+        if (!h) return false;
+        if (h === 'media.starcitizen.tools' || h === 'starcitizen.tools' || h === 'uexcorp.space') return true;
+        return h.slice(-19) === '.starcitizen.tools' || h.slice(-13) === '.uexcorp.space';
     }
 
     function marketImageAcceptedByServer(url) {
@@ -257,6 +264,16 @@
         }
         if (/\/(?:api\/market\/uploads|market-uploads)\//i.test(s)) {
             return absMediaUrl(s);
+        }
+        if (/\/api\/market\/other-images\//i.test(s)) {
+            return joinUrl(s.indexOf('/') === 0 ? s : '/' + s.replace(/^https?:\/\/[^/]+/i, ''));
+        }
+        if (/^https?:\/\//i.test(s)) {
+            try {
+                var abs = new URL(s);
+                if (abs.protocol === 'http:') abs.protocol = 'https:';
+                if (abs.protocol === 'https:' && marketCatalogHostAllowed(abs.hostname)) return abs.href;
+            } catch (e) { /* ignore */ }
         }
         return '';
     }
@@ -284,13 +301,21 @@
 
     function ensureMineralFormLock(it) {
         if (!it) return;
-        if (!it._mineral) return;
         var slug = mineralComponentSlug(it.componentId);
         if (!slug) return;
-        it._mineralFormLock = mineralOreFormKeyFromNames(slug, it.name, it.nameZh);
-        if (it._mineralFormLock && it.typeKey !== it._mineralFormLock) {
-            applyTypeToItem(it, it._mineralFormLock);
+        it._mineral = true;
+        var stored = listingTypeKeyOf(it);
+        if (stored === 'raw_ore' || stored === 'refined_ore') {
+            it._mineralFormLock = stored;
+            if (it.typeKey !== stored) applyTypeToItem(it, stored);
+            return;
         }
+        var inferred = commodityOreFormKeyFromName(it.nameEn || it.name, it.nameZh);
+        if (inferred !== 'raw_ore' && inferred !== 'refined_ore') {
+            inferred = mineralOreFormKeyFromNames(slug, it.nameEn || it.name, it.nameZh);
+        }
+        it._mineralFormLock = inferred;
+        applyTypeToItem(it, inferred);
     }
 
     function releaseMineralCatalogPick(it, keepName) {
@@ -347,6 +372,56 @@
     }
 
     var mineralImageBySlug = null;
+    var mineralNameEnBySlug = null;
+    var otherCatalogItems = null;
+    var otherCatalogLoad = null;
+
+    function loadOtherCatalog() {
+        if (otherCatalogLoad) return otherCatalogLoad;
+        otherCatalogLoad = fetch(joinUrl('/api/market/other-items'), { headers: { Accept: 'application/json' } })
+            .then(function (r) { return r.json().catch(function () { return {}; }); })
+            .then(function (data) {
+                otherCatalogItems = Array.isArray(data.items) ? data.items : [];
+                return otherCatalogItems;
+            })
+            .catch(function () {
+                otherCatalogItems = [];
+                return otherCatalogItems;
+            });
+        return otherCatalogLoad;
+    }
+
+    function otherSuggestItem(row) {
+        if (!row || !row.id) return null;
+        return {
+            id_item: 'other:' + row.id,
+            name: row.name_en,
+            name_en: row.name_en,
+            name_zh: row.name_zh,
+            type: 'other',
+            type_label_zh: CATEGORY_LABELS.other || '其他',
+            _otherItem: true,
+            image: joinUrl('/api/market/other-images/' + encodeURIComponent(row.id)),
+        };
+    }
+
+    function matchOtherCatalogSuggest(q) {
+        var rows = otherCatalogItems || [];
+        var needle = String(q || '').trim().toLowerCase();
+        var out = [];
+        var i;
+        for (i = 0; i < rows.length; i += 1) {
+            var row = rows[i];
+            if (!row) continue;
+            if (needle) {
+                var blob = [row.name_zh, row.name_en, row.locKey, row.id].join(' ').toLowerCase();
+                if (blob.indexOf(needle) < 0) continue;
+            }
+            var item = otherSuggestItem(row);
+            if (item) out.push(item);
+        }
+        return out;
+    }
 
     function loadMineralCatalogSuggest() {
         if (mineralSuggestCache) return mineralSuggestCache;
@@ -355,14 +430,19 @@
             .then(function (data) {
                 var rows = Array.isArray(data.minerals) ? data.minerals : [];
                 var bySlug = {};
+                var enBySlug = {};
                 rows.forEach(function (row) {
                     if (!row || !row.slug) return;
                     if (row.image && String(row.image).indexOf('http') === 0) {
                         bySlug[row.slug] = row.image;
                     }
+                    var en = String(row.name || row.name_en || '').trim();
+                    if (en && !looksLikeCjk(en)) enBySlug[row.slug] = en;
                 });
                 mineralImageBySlug = bySlug;
+                mineralNameEnBySlug = enBySlug;
                 refreshListingsForMineralImages();
+                refreshFormItemNamesFromCatalog();
                 return rows;
             })
             .catch(function () { return []; });
@@ -399,9 +479,18 @@
         if (state.loading || !el.grid || !state.orders || !state.orders.length) return;
         var i;
         for (i = 0; i < state.orders.length; i += 1) {
-            if (orderNeedsMineralCatalogImage(state.orders[i])) {
+            var order = state.orders[i];
+            if (orderNeedsMineralCatalogImage(order)) {
                 renderGrid();
                 return;
+            }
+            var items = (order && order.items) || [];
+            var j;
+            for (j = 0; j < items.length && j < 2; j += 1) {
+                if (mineralComponentSlug(items[j] && items[j].componentId)) {
+                    renderGrid();
+                    return;
+                }
             }
         }
     }
@@ -583,7 +672,12 @@
         });
     }
 
-    async function mergeMarketItemSuggest(q, subtype, signal) {
+    async function mergeMarketItemSuggest(q, subtype, signal, side) {
+        await loadOtherCatalog();
+        var group = side === 'want' ? state.create.barterWantCategoryGroup : state.create.categoryGroup;
+        if (group === 'other') {
+            return matchOtherCatalogSuggest(q);
+        }
         var queries = mineralSuggestQueryVariants(q);
         var components = [];
         for (var qi = 0; qi < queries.length; qi += 1) {
@@ -619,14 +713,14 @@
         if (subtype === 'raw_ore' || subtype === 'refined_ore') {
             merged = filterItemsByMineralSubtype(merged, subtype);
         }
+        merged = uniqueSuggestItems(matchOtherCatalogSuggest(q).concat(merged));
         return withHqPointsSuggest(q, merged);
     }
 
     function applyRefinedCommodityPick(it, picked, isOffer) {
         var oreSlug = String(picked._oreSlug || '').trim();
         it.componentId = oreSlug ? 'mineral:' + oreSlug : null;
-        it.name = String(picked.name_zh || picked.name_en || picked.name || '').trim();
-        it.nameZh = picked.name_zh || null;
+        assignCatalogItemNames(it, picked);
         it._mineral = false;
         it._mineralFormLock = null;
         it._terminalScu = true;
@@ -663,8 +757,8 @@
             picked.name_zh
         );
         it.componentId = 'mineral:' + slug;
-        it.name = String(picked.name_zh || picked.name_en || picked.name || slug);
-        it.nameZh = picked.name_zh || null;
+        assignCatalogItemNames(it, picked);
+        if (!it.name) it.name = slug;
         it.categoryGroup = 'minerals';
         it._mineral = true;
         it._mineralFormLock = typeKey;
@@ -858,7 +952,7 @@
     var PAGE_SIZES = [20, 40, 60];
 
     var state = {
-        tab: 'sell',
+        tab: 'all',
         categoryGroup: '',
         categoryType: '',
         searchQ: '',
@@ -883,7 +977,7 @@
             autoImageComponentId: null,
             userImage: null,
             existingImage: null,
-            barterWant: { componentId: null, name: '', nameZh: null, categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', quality: DEFAULT_QUALITY },
+            barterWant: { componentId: null, name: '', nameZh: null, nameEn: null, categoryGroup: null, typeKey: null, typeLabel: '', quantity: '', quality: DEFAULT_QUALITY },
             barterWantCategoryGroup: '',
             barterWantAutoImage: null,
             barterWantAutoComponentId: null,
@@ -995,11 +1089,25 @@
     }
 
     function hqPointsImageUrl() {
-        return 'market-hq-points.webp';
+        return joinUrl('/api/market/other-images/uss-hq-points');
+    }
+
+    function otherItemSlug(componentId) {
+        var id = String(componentId || '');
+        if (id.indexOf('other:') !== 0) return '';
+        return id.slice('other:'.length).trim();
+    }
+
+    function otherItemImageUrl(componentId) {
+        var slug = otherItemSlug(componentId);
+        if (!slug) return '';
+        return joinUrl('/api/market/other-images/' + encodeURIComponent(slug));
     }
 
     function componentImageUrl(componentId, size) {
         if (!componentId) return '';
+        if (String(componentId) === 'uss-hq-points') return hqPointsImageUrl();
+        if (otherItemSlug(componentId)) return otherItemImageUrl(componentId);
         if (mineralComponentSlug(componentId)) {
             return mineralCatalogImageUrl(componentId);
         }
@@ -1057,6 +1165,23 @@
         if (s.length === 2) return { display: s.charAt(0) + '*', full: s };
         if (s.length <= 4) return { display: s.charAt(0) + '**' + s.charAt(s.length - 1), full: s };
         return { display: s.slice(0, 2) + '***' + s.slice(-1), full: s };
+    }
+
+    function listingWatermarkText(order) {
+        if (!order) return '';
+        var seller = getSeller(order) || {};
+        var raw = String(seller.bindingId || order.bindingId || order.authorHandle || '').trim();
+        if (!raw || raw === '—') return '';
+        var revealed = isOwnOrder(order) || (!!seller.contactRevealed && !isPrivilegedSession());
+        return revealed ? raw : maskAuthorName(raw).display;
+    }
+
+    function openListingLightbox(src, order) {
+        if (!src) return;
+        if (!window.UssCommunityImageLightbox || typeof window.UssCommunityImageLightbox.open !== 'function') return;
+        window.UssCommunityImageLightbox.open(marketOriginalUrl(src), {
+            watermark: listingWatermarkText(order),
+        });
     }
 
     function maskSidDisplay(sid) {
@@ -1229,7 +1354,7 @@
 
     function subtypesForGroup(group) {
         var g = String(group || '').trim();
-        if (!g || g === 'gift' || g === 'lottery' || g === 'hq_points') return [];
+        if (!g || g === 'gift' || g === 'lottery' || g === 'hq_points' || g === 'other') return [];
         return (SUBTYPES_BY_GROUP[g] || []).slice();
     }
 
@@ -1239,10 +1364,29 @@
         return TYPE_LABELS[t] || t;
     }
 
+    function typeKeyFromLabel(label) {
+        var lab = String(label || '').trim();
+        if (!lab) return '';
+        if (TYPE_LABELS[lab]) return lab;
+        var keys = Object.keys(TYPE_LABELS);
+        var i;
+        for (i = 0; i < keys.length; i += 1) {
+            if (TYPE_LABELS[keys[i]] === lab) return keys[i];
+        }
+        return '';
+    }
+
+    function listingTypeKeyOf(it) {
+        if (!it) return '';
+        var key = canonicalTypeKey(it.typeKey);
+        if (key && (TYPE_LABELS[key] || TYPE_TO_NAV_GROUP[key])) return key;
+        return typeKeyFromLabel(it.typeLabel || it.typeKey);
+    }
+
     function fillTypeSelect(selectEl, group, selected) {
         if (!selectEl) return;
         var types = subtypesForGroup(group);
-        var cur = String(selected || '').trim();
+        var cur = listingTypeKeyOf({ typeKey: selected, typeLabel: selected });
         var html = '<option value="">请选择子分类</option>';
         if (!String(group || '').trim()) {
             Object.keys(SUBTYPES_BY_GROUP).forEach(function (id) {
@@ -1293,12 +1437,14 @@
         var cur = selectEl.value;
         var html = '<option value="">请选择分类</option>';
         Object.keys(SUBTYPES_BY_GROUP).forEach(function (id) {
+            if (id === 'other') return;
             html += '<option value="' + id + '">' + escapeHtml(CATEGORY_LABELS[id] || id) + '</option>';
         });
         if (withSpecial) {
             html += '<option value="gift" id="marketGiftCategoryOption" hidden>礼物</option>';
             html += '<option value="lottery" id="marketLotteryCategoryOption" hidden>抽奖</option>';
         }
+        html += '<option value="other">其他</option>';
         html += '<option value="hq_points">签到积分</option>';
         selectEl.innerHTML = html;
         if (cur) selectEl.value = cur;
@@ -1333,8 +1479,8 @@
     function syncTypeFieldsVisibility() {
         var offerGroup = state.create.categoryGroup || '';
         var wantGroup = state.create.barterWantCategoryGroup || '';
-        var offerSpecial = offerGroup === 'gift' || offerGroup === 'lottery' || offerGroup === 'hq_points';
-        var wantSpecial = wantGroup === 'hq_points';
+        var offerSpecial = offerGroup === 'gift' || offerGroup === 'lottery' || offerGroup === 'hq_points' || offerGroup === 'other';
+        var wantSpecial = wantGroup === 'hq_points' || wantGroup === 'other';
         if (el.typeField) el.typeField.hidden = offerSpecial;
         if (el.wantTypeField) el.wantTypeField.hidden = state.create.tradeType !== 'barter' || wantSpecial;
         fillTypeSelect(el.typeSelect, offerGroup, currentItem().typeKey);
@@ -1375,12 +1521,77 @@
             .catch(function () {});
     }
 
+    function looksLikeCjk(s) {
+        return /[\u4e00-\u9fff]/.test(String(s || ''));
+    }
+
+    function catalogOriginalEnglish(src) {
+        if (!src) return '';
+        var en = String(src.name_en || src.nameEn || '').trim();
+        if (en && !looksLikeCjk(en)) return en;
+        var name = String(src.name || '').trim();
+        var zh = String(src.name_zh || src.nameZh || '').trim();
+        if (name && !looksLikeCjk(name) && name !== zh) return name;
+        return '';
+    }
+
+    function catalogOriginalChinese(src) {
+        if (!src) return '';
+        var zh = String(src.name_zh || src.nameZh || '').trim();
+        if (zh) return zh;
+        var name = String(src.name || '').trim();
+        if (looksLikeCjk(name)) return name;
+        return '';
+    }
+
+    function assignCatalogItemNames(it, picked) {
+        if (!it) return;
+        var en = catalogOriginalEnglish(picked);
+        var zh = catalogOriginalChinese(picked);
+        var fallback = String((picked && (picked.name || picked.id_item)) || '').trim();
+        it.nameEn = en || null;
+        it.nameZh = zh || null;
+        it.name = en || zh || fallback;
+    }
+
+    function itemChineseName(it) {
+        if (!it) return '';
+        var zh = String(it.nameZh || it.name_zh || '').trim();
+        if (zh) return zh;
+        var name = String(it.name || '').trim();
+        var mashed = name.match(/^(.*)\s+\(([^()]+)\)\s*$/);
+        if (mashed && looksLikeCjk(mashed[1])) return mashed[1].trim();
+        if (looksLikeCjk(name)) return name;
+        return '';
+    }
+
+    function extractStoredEnglish(it) {
+        if (!it) return '';
+        var en = String(it.nameEn || it.name_en || '').trim();
+        if (en && !looksLikeCjk(en)) return en;
+        var name = String(it.name || '').trim();
+        var zh = String(it.nameZh || it.name_zh || '').trim();
+        var mashed = name.match(/^(.*)\s+\(([^()]+)\)\s*$/);
+        if (mashed) {
+            var inner = mashed[2].trim();
+            var outer = mashed[1].trim();
+            if (inner && !looksLikeCjk(inner) && (!zh || outer === zh)) return inner;
+        }
+        if (name && !looksLikeCjk(name) && name !== zh) return name;
+        var slug = mineralComponentSlug(it.componentId);
+        if (slug && mineralNameEnBySlug && mineralNameEnBySlug[slug]) {
+            return mineralNameEnBySlug[slug];
+        }
+        return '';
+    }
+
     function itemDisplayName(it) {
         if (!it) return '';
-        var zh = String(it.name_zh || it.nameZh || '').trim();
-        var en = String(it.name_en || it.name || '').trim();
+        if (it._hqPoints || isHqPointsItem(it)) return '签到积分';
+        var zh = catalogOriginalChinese(it);
+        var en = catalogOriginalEnglish(it);
         if (zh && en && zh !== en) return zh + ' (' + en + ')';
-        return zh || en || '';
+        return zh || en || String(it.name || '').trim();
     }
 
     function itemTypeLabel(it) {
@@ -1395,6 +1606,7 @@
     function isOtherCategory(group) {
         var g = String(group || '').trim();
         if (!g) return true;
+        if (g === 'other') return true;
         if (g === 'hq_points' || g === 'gift' || g === 'lottery') return false;
         return !MAIN_CATEGORY_GROUPS[g];
     }
@@ -1472,7 +1684,6 @@
             id_item: 'uss-hq-points',
             name: '积分',
             name_zh: '签到积分',
-            name_en: 'HQ Check-in Points',
             type: 'hq_points',
             type_label_zh: '签到积分',
             _hqPoints: true,
@@ -1502,7 +1713,47 @@
     function itemPublicName(it) {
         if (!it) return '';
         if (isHqPointsItem(it)) return '签到积分';
-        return String(it.nameZh || it.name || '').trim();
+        var zh = itemChineseName(it);
+        var en = extractStoredEnglish(it);
+        if (zh && en && zh !== en) return zh + ' (' + en + ')';
+        return zh || en || String(it.name || '').trim();
+    }
+
+    function itemPublicNameHtml(it) {
+        if (!it) return '';
+        if (isHqPointsItem(it)) return escapeHtml('签到积分');
+        var zh = itemChineseName(it);
+        var en = extractStoredEnglish(it);
+        if (zh && en && zh !== en) {
+            return escapeHtml(zh) + ' <span class="market-name-en">(' + escapeHtml(en) + ')</span>';
+        }
+        return escapeHtml(zh || en || String(it.name || '').trim());
+    }
+
+    function itemInputDisplayName(it) {
+        if (!it) return '';
+        if (isHqPointsItem(it)) return '积分';
+        return itemPublicName(it);
+    }
+
+    function applyMineralCatalogEnglish(it) {
+        if (!it) return false;
+        var slug = mineralComponentSlug(it.componentId);
+        if (!slug || !mineralNameEnBySlug) return false;
+        var en = String(mineralNameEnBySlug[slug] || '').trim();
+        if (!en) return false;
+        it.nameEn = en;
+        if (!it.name || looksLikeCjk(it.name)) it.name = en;
+        return true;
+    }
+
+    function refreshFormItemNamesFromCatalog() {
+        if (applyMineralCatalogEnglish(currentItem()) && el.itemInput) {
+            el.itemInput.value = itemInputDisplayName(currentItem());
+        }
+        if (applyMineralCatalogEnglish(currentWantItem()) && el.wantItemInput) {
+            el.wantItemInput.value = itemInputDisplayName(currentWantItem());
+        }
     }
 
     function itemSwapQty(it) {
@@ -1548,6 +1799,17 @@
             return offerName || wantName || '物品互换';
         }
         return primaryItemName(order);
+    }
+
+    function listingHeadlineHtml(order) {
+        if (order && order.tradeType === 'barter') {
+            var offerName = itemPublicNameHtml((order.items && order.items[0]) || {});
+            var wantName = itemPublicNameHtml((order.items && order.items[1]) || {});
+            if (offerName && wantName) return offerName + ' 互换 ' + wantName;
+            return offerName || wantName || '物品互换';
+        }
+        var it = (order && order.items && order.items[0]) || {};
+        return itemPublicNameHtml(it) || '未填物品';
     }
 
     function formatQualityBrief(order) {
@@ -1659,6 +1921,7 @@
             componentId: null,
             name: '',
             nameZh: null,
+            nameEn: null,
             categoryGroup: null,
             typeKey: null,
             typeLabel: '',
@@ -1872,7 +2135,7 @@
         state.loading = true;
         renderGrid();
         var params = new URLSearchParams();
-        params.set('orderType', state.tab === 'sell' ? 'sell' : 'buy');
+        if (state.tab === 'sell' || state.tab === 'buy') params.set('orderType', state.tab);
         if (state.searchQ) params.set('q', state.searchQ);
         var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var abortTimer = null;
@@ -1907,7 +2170,7 @@
                         var raw = String(it.typeKey || '').trim();
                         if (canonicalTypeKey(raw) === typeKey) return true;
                         if (!raw && typeLabel) {
-                            var blob = String(it.name || '') + String(it.nameZh || '') + String(it.typeLabel || '');
+                            var blob = String(it.name || '') + String(it.nameZh || '') + String(it.nameEn || '') + String(it.typeLabel || '');
                             return blob.indexOf(typeLabel) >= 0;
                         }
                         return false;
@@ -2507,7 +2770,7 @@
             el.grid.innerHTML = '';
             if (el.gridEmpty) {
                 el.gridEmpty.hidden = false;
-                el.gridEmpty.textContent = state.tab === 'sell' ? '暂无售卖单据' : '暂无收购单据';
+                el.gridEmpty.textContent = state.tab === 'buy' ? '暂无收购单据' : (state.tab === 'sell' ? '暂无售卖单据' : '暂无单据');
             }
             renderPager();
             return;
@@ -2533,7 +2796,7 @@
             '<div class="market-card__info">' +
             '<div class="market-card__text">' +
             '<span class="market-card__cat">' + catLine + '</span>' +
-            '<h2 class="market-card__title">' + escapeHtml(listingHeadline(o)) +
+            '<h2 class="market-card__title">' + listingHeadlineHtml(o) +
             (o.tradeType !== 'barter' && Array.isArray(o.items) && o.items.length > 1 ? ' 等' + o.items.length + '件' : '') + '</h2>' +
             '<p class="market-card__price' + priceClass + '" title="' + escapeHtml(formatPrice(o)) + '">' + escapeHtml(formatPriceCard(o)) + '</p>' +
             '</div>' +
@@ -2565,7 +2828,7 @@
             '<div class="market-card__info">' +
             '<div class="market-card__text">' +
             '<span class="market-card__cat">' + catLine + '</span>' +
-            '<h2 class="market-card__title">' + escapeHtml(listingHeadline(o)) +
+            '<h2 class="market-card__title">' + listingHeadlineHtml(o) +
             (o.tradeType !== 'barter' && o.items.length > 1 ? ' 等' + o.items.length + '件' : '') + '</h2>' +
             '<p class="market-card__price' + priceClass + '">' + escapeHtml(formatPrice(o)) + '</p>' +
             '</div>' +
@@ -3154,7 +3417,7 @@
                 '<div class="market-detail__media">' + wantMediaInner + '</div>' +
                 '<div class="market-detail__main">' +
                 '<p class="market-detail__cat">' + escapeHtml(categoryLabel(it1.categoryGroup)) + '</p>' +
-                '<h3 class="market-detail__title">' + escapeHtml(wantName) + '</h3>' +
+                '<h3 class="market-detail__title">' + (itemPublicNameHtml(it1) || escapeHtml(wantName)) + '</h3>' +
                 '<dl class="market-detail__dl">' +
                 (isHqPointsItem(it1)
                     ? '<dt>积分数</dt><dd>×' + escapeHtml(String(it1.hqPointsAmount || it1.quantity || 1)) + '</dd>'
@@ -3255,7 +3518,7 @@
             '</div>' +
             '<div class="market-detail__main">' +
             '<p class="market-detail__cat">' + escapeHtml(categoryLabel(it0.categoryGroup)) + '</p>' +
-            '<h3 class="market-detail__title">' + escapeHtml(listingHeadline(order)) + '</h3>' +
+            '<h3 class="market-detail__title">' + listingHeadlineHtml(order) + '</h3>' +
             '<p class="market-detail__price' + priceClass + '" id="marketDetailPriceLine">' + escapeHtml(formatPrice(order)) + '</p>' +
             '<dl class="market-detail__dl">' +
             (isLottery
@@ -3350,9 +3613,7 @@
                 ev.stopPropagation();
                 var src = img.getAttribute('data-full') || img.currentSrc || img.src;
                 if (!src) return;
-                if (window.UssCommunityImageLightbox && typeof window.UssCommunityImageLightbox.open === 'function') {
-                    window.UssCommunityImageLightbox.open(marketOriginalUrl(src));
-                }
+                openListingLightbox(src, order);
             });
         });
         var contactBtn = document.getElementById('marketDetailContactBtn');
@@ -3675,10 +3936,12 @@
 
     function syncTabs() {
         if (!el.tabSell || !el.tabBuy) return;
-        el.tabSell.classList.toggle('is-active', state.tab === 'sell');
-        el.tabBuy.classList.toggle('is-active', state.tab === 'buy');
-        el.tabSell.setAttribute('aria-selected', state.tab === 'sell' ? 'true' : 'false');
-        el.tabBuy.setAttribute('aria-selected', state.tab === 'buy' ? 'true' : 'false');
+        var sellOn = state.tab === 'all' || state.tab === 'sell';
+        var buyOn = state.tab === 'all' || state.tab === 'buy';
+        el.tabSell.classList.toggle('is-active', sellOn);
+        el.tabBuy.classList.toggle('is-active', buyOn);
+        el.tabSell.setAttribute('aria-selected', sellOn ? 'true' : 'false');
+        el.tabBuy.setAttribute('aria-selected', buyOn ? 'true' : 'false');
     }
 
     function openModal() {
@@ -3856,11 +4119,12 @@
             } : null,
             items: [{
                 componentId: it0.componentId || null,
-                name: it0.nameZh || it0.name || '',
-                nameZh: it0.nameZh || null,
+                name: extractStoredEnglish(it0) || itemChineseName(it0) || it0.name || '',
+                nameZh: itemChineseName(it0) || it0.nameZh || null,
+                nameEn: extractStoredEnglish(it0) || null,
                 categoryGroup: it0.categoryGroup || null,
-                typeKey: it0.typeKey || null,
-                typeLabel: it0.typeLabel || typeLabelOf(it0.typeKey) || '',
+                typeKey: listingTypeKeyOf(it0) || it0.typeKey || null,
+                typeLabel: typeLabelOf(listingTypeKeyOf(it0) || it0.typeKey) || it0.typeLabel || '',
                 quantity: it0.quantity || 1,
                 swapGiveQty: isHqPointsItem(it0)
                     ? (it0.swapGiveQty || it0.hqPointsAmount || 1)
@@ -3879,11 +4143,12 @@
             existingImage: (order.images && order.images[0]) ? absMediaUrl(order.images[0]) : null,
             barterWant: {
                 componentId: it1.componentId || null,
-                name: it1.nameZh || it1.name || '',
-                nameZh: it1.nameZh || null,
+                name: extractStoredEnglish(it1) || itemChineseName(it1) || it1.name || '',
+                nameZh: itemChineseName(it1) || it1.nameZh || null,
+                nameEn: extractStoredEnglish(it1) || null,
                 categoryGroup: it1.categoryGroup || null,
-                typeKey: it1.typeKey || null,
-                typeLabel: it1.typeLabel || typeLabelOf(it1.typeKey) || '',
+                typeKey: listingTypeKeyOf(it1) || it1.typeKey || null,
+                typeLabel: typeLabelOf(listingTypeKeyOf(it1) || it1.typeKey) || it1.typeLabel || '',
                 quantity: isHqPointsItem(it1) ? (it1.hqPointsAmount || it1.quantity || 1) : (it1.quantity || 1),
                 hqPointsAmount: it1.hqPointsAmount,
                 quality: itemQuality(it1),
@@ -3897,7 +4162,11 @@
         if (el.imageInput) el.imageInput.value = '';
         if (el.wantImageInput) el.wantImageInput.value = '';
         setEditModalUi(true);
+        ensureMineralFormLock(currentItem());
+        ensureMineralFormLock(currentWantItem());
         syncCreateFormUi();
+        refreshFormItemNamesFromCatalog();
+        loadMineralCatalogSuggest();
         if (el.modalBackdrop) {
             el.modalBackdrop.hidden = false;
             el.modalBackdrop.scrollTop = 0;
@@ -4262,7 +4531,7 @@
         syncSeg(el.segExpireDays, String(c.expireDays), 'expire-days');
         if (el.locInput) el.locInput.value = c.location ? c.location.name || '' : '';
         if (el.categorySelect) el.categorySelect.value = c.categoryGroup || it.categoryGroup || '';
-        if (el.itemInput) el.itemInput.value = it.name || '';
+        if (el.itemInput) el.itemInput.value = itemInputDisplayName(it);
         if (el.priceInput) {
             el.priceInput.value = it.pricePerUnit !== '' && it.pricePerUnit != null ? it.pricePerUnit : '';
         }
@@ -4286,7 +4555,7 @@
             el.offerLabel.textContent = isLottery ? '奖品名称' : (isBarter ? '我方物品' : '商品名称');
         }
         var want = currentWantItem();
-        if (el.wantItemInput) el.wantItemInput.value = want.name || '';
+        if (el.wantItemInput) el.wantItemInput.value = itemInputDisplayName(want);
         if (el.wantCategorySelect) el.wantCategorySelect.value = c.barterWantCategoryGroup || want.categoryGroup || '';
         if (el.wantQualityInput) el.wantQualityInput.value = itemQuality(want);
         if (el.qtyInput) {
@@ -4320,6 +4589,10 @@
         if (state.create.autoImage) return state.create.autoImage;
         var it = currentItem();
         if (it && isHqPointsItem(it)) return hqPointsImageUrl();
+        if (it && otherItemSlug(it.componentId)) {
+            var otherImg = otherItemImageUrl(it.componentId);
+            if (otherImg) return otherImg;
+        }
         if (it && mineralComponentSlug(it.componentId)) {
             var catImg = mineralCatalogImageUrl(it.componentId);
             if (catImg) return catImg;
@@ -4373,6 +4646,10 @@
         if (state.create.barterWantAutoImage) return state.create.barterWantAutoImage;
         var want = currentWantItem();
         if (want && isHqPointsItem(want)) return hqPointsImageUrl();
+        if (want && otherItemSlug(want.componentId)) {
+            var wantOtherImg = otherItemImageUrl(want.componentId);
+            if (wantOtherImg) return wantOtherImg;
+        }
         if (want && mineralComponentSlug(want.componentId)) {
             var wantCatImg = mineralCatalogImageUrl(want.componentId);
             if (wantCatImg) return wantCatImg;
@@ -4414,19 +4691,30 @@
     }
 
     function catalogImageRef(componentId) {
-        if (!componentId || componentId === 'uss-lottery' || componentId === 'uss-gift' || componentId === 'uss-hq-points') {
+        if (!componentId || componentId === 'uss-lottery' || componentId === 'uss-gift') {
             return '';
         }
+        if (componentId === 'uss-hq-points') return hqPointsImageUrl();
+        if (otherItemSlug(componentId)) return otherItemImageUrl(componentId);
         if (mineralComponentSlug(componentId)) {
-            return '';
+            return mineralCatalogImageUrl(componentId);
         }
         return componentImageUrl(componentId);
+    }
+
+    function submitCatalogFallback(componentId, autoImage) {
+        return catalogImageRef(componentId) || autoImage ||
+            (mineralComponentSlug(componentId) ? mineralCatalogImageUrl(componentId) : '') || '';
     }
 
     function submitImages() {
         var offer = state.create.userImage || state.create.existingImage || '';
         if (!offer) {
-            offer = catalogImageRef(state.create.autoImageComponentId) || state.create.autoImage || '';
+            var offerIt = currentItem();
+            offer = submitCatalogFallback(
+                state.create.autoImageComponentId || (offerIt && offerIt.componentId),
+                state.create.autoImage
+            );
         }
         offer = marketImageAcceptedByServer(offer);
         if (state.create.tradeType !== 'barter') {
@@ -4434,7 +4722,11 @@
         }
         var want = state.create.barterWantUserImage || state.create.barterWantExistingImage || '';
         if (!want) {
-            want = catalogImageRef(state.create.barterWantAutoComponentId) || state.create.barterWantAutoImage || '';
+            var wantIt = currentWantItem();
+            want = submitCatalogFallback(
+                state.create.barterWantAutoComponentId || (wantIt && wantIt.componentId),
+                state.create.barterWantAutoImage
+            );
         }
         want = marketImageAcceptedByServer(want);
         var out = [];
@@ -4449,6 +4741,7 @@
             componentId: it.componentId,
             name: it.name,
             nameZh: it.nameZh,
+            nameEn: it.nameEn,
             categoryGroup: it.categoryGroup,
             typeKey: it.typeKey,
             typeLabel: it.typeLabel,
@@ -4475,6 +4768,7 @@
         it.componentId = snap.componentId;
         it.name = snap.name;
         it.nameZh = snap.nameZh;
+        it.nameEn = snap.nameEn;
         it.categoryGroup = snap.categoryGroup;
         it.typeKey = snap.typeKey;
         it.typeLabel = snap.typeLabel;
@@ -4513,7 +4807,7 @@
         if (picked && (picked._refinedCommodity || (picked.type === 'refined_ore' && picked._terminalScu && !picked._mineral))) {
             applyRefinedCommodityPick(want, picked, false);
             if (el.wantItemInput) {
-                el.wantItemInput.value = want.name;
+                el.wantItemInput.value = itemInputDisplayName(want);
                 el.wantItemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.wantItemSuggest);
@@ -4528,7 +4822,7 @@
         if (picked && picked._mineral) {
             applyMineralItemPick(want, picked, false);
             if (el.wantItemInput) {
-                el.wantItemInput.value = want.name;
+                el.wantItemInput.value = itemInputDisplayName(want);
                 el.wantItemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.wantItemSuggest);
@@ -4541,10 +4835,17 @@
             return;
         }
         var want = currentWantItem();
+        if (picked && (picked._otherItem || otherItemSlug(picked.id_item || picked.componentId))) {
+            applyOtherCatalogPick(want, picked, false);
+            syncHqPointsFormHints();
+            return;
+        }
+        var want = currentWantItem();
         if (picked && (picked._hqPoints || String(picked.id_item || picked.componentId || '') === 'uss-hq-points')) {
             want.componentId = 'uss-hq-points';
             want.name = '积分';
             want.nameZh = '签到积分';
+            want.nameEn = null;
             want.typeKey = null;
             want.typeLabel = '签到积分';
             want.categoryGroup = 'hq_points';
@@ -4555,8 +4856,8 @@
                 el.wantItemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.wantItemSuggest);
-            state.create.barterWantAutoImage = null;
-            state.create.barterWantAutoComponentId = null;
+            state.create.barterWantAutoComponentId = want.componentId;
+            state.create.barterWantAutoImage = hqPointsImageUrl();
             renderWantProductImage(want);
             syncHqPointsFormHints();
             syncTypeFieldsVisibility();
@@ -4564,8 +4865,8 @@
         }
         var want = currentWantItem();
         want.componentId = itemComponentId(picked);
-        want.name = itemDisplayName(picked) || String(picked.id_item || '');
-        want.nameZh = picked.name_zh || null;
+        assignCatalogItemNames(want, picked);
+        if (!want.name) want.name = String(picked.id_item || '');
         var wantListingType = listingTypeKey(picked.type);
         want.categoryGroup = inferNavGroupFromType(wantListingType) || inferNavGroupFromType(picked.type) || 'other';
         applyTypeToItem(want, wantListingType);
@@ -4579,7 +4880,7 @@
         if (el.wantCategorySelect) el.wantCategorySelect.value = want.categoryGroup;
         if (el.wantQualityInput) el.wantQualityInput.value = DEFAULT_QUALITY;
         if (el.wantItemInput) {
-            el.wantItemInput.value = want.name;
+            el.wantItemInput.value = itemInputDisplayName(want);
             el.wantItemInput.setAttribute('aria-expanded', 'false');
         }
         hideSuggest(el.wantItemSuggest);
@@ -4592,6 +4893,7 @@
     function clearWantItemPick() {
         var want = currentWantItem();
         want.componentId = null;
+        want.nameEn = null;
         applyTypeToItem(want, '');
         if (!state.create.barterWantCategoryGroup) want.categoryGroup = null;
         state.create.barterWantAutoImage = null;
@@ -4601,12 +4903,50 @@
         renderWantProductImage(want);
     }
 
+    function applyOtherCatalogPick(it, picked, isOffer) {
+        if (!it || !picked) return;
+        it.componentId = itemComponentId(picked) || picked.id_item;
+        assignCatalogItemNames(it, picked);
+        it.categoryGroup = 'other';
+        applyTypeToItem(it, 'other');
+        applyQtyUnitToItem(it, '个', true);
+        it.quality = DEFAULT_QUALITY;
+        if (isOffer) {
+            state.create.categoryGroup = 'other';
+            if (el.categorySelect) el.categorySelect.value = 'other';
+            if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
+            state.create.autoImageComponentId = it.componentId;
+            state.create.autoImage = componentImageUrl(it.componentId);
+            if (el.itemInput) {
+                el.itemInput.value = itemInputDisplayName(it);
+                el.itemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.itemSuggest);
+            renderProductImage(it);
+        } else {
+            state.create.barterWantCategoryGroup = 'other';
+            if (el.wantCategorySelect) el.wantCategorySelect.value = 'other';
+            if (el.wantQualityInput) el.wantQualityInput.value = DEFAULT_QUALITY;
+            state.create.barterWantAutoComponentId = it.componentId;
+            state.create.barterWantAutoImage = componentImageUrl(it.componentId);
+            if (el.wantItemInput) {
+                el.wantItemInput.value = itemInputDisplayName(it);
+                el.wantItemInput.setAttribute('aria-expanded', 'false');
+            }
+            hideSuggest(el.wantItemSuggest);
+            renderWantProductImage(it);
+        }
+        syncTypeFieldsVisibility();
+        paintAllCategoryChips();
+        if (isOffer) syncQtyUnitUi();
+    }
+
     async function applyItemPick(picked) {
         var it = currentItem();
         if (picked && (picked._refinedCommodity || (picked.type === 'refined_ore' && picked._terminalScu && !picked._mineral))) {
             applyRefinedCommodityPick(it, picked, true);
             if (el.itemInput) {
-                el.itemInput.value = it.name;
+                el.itemInput.value = itemInputDisplayName(it);
                 el.itemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.itemSuggest);
@@ -4618,7 +4958,7 @@
         if (picked && picked._mineral) {
             applyMineralItemPick(it, picked, true);
             if (el.itemInput) {
-                el.itemInput.value = it.name;
+                el.itemInput.value = itemInputDisplayName(it);
                 el.itemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.itemSuggest);
@@ -4627,10 +4967,17 @@
             return;
         }
         var it = currentItem();
+        if (picked && (picked._otherItem || otherItemSlug(picked.id_item || picked.componentId))) {
+            applyOtherCatalogPick(it, picked, true);
+            syncHqPointsFormHints();
+            return;
+        }
+        var it = currentItem();
         if (picked && (picked._hqPoints || String(picked.id_item || picked.componentId || '') === 'uss-hq-points')) {
             it.componentId = 'uss-hq-points';
             it.name = '积分';
             it.nameZh = '签到积分';
+            it.nameEn = null;
             it.typeKey = null;
             it.typeLabel = '签到积分';
             it.categoryGroup = 'hq_points';
@@ -4641,8 +4988,8 @@
                 el.itemInput.setAttribute('aria-expanded', 'false');
             }
             hideSuggest(el.itemSuggest);
-            state.create.autoImage = null;
-            state.create.autoImageComponentId = null;
+            state.create.autoImageComponentId = it.componentId;
+            state.create.autoImage = hqPointsImageUrl();
             renderProductImage(it);
             syncHqPointsFormHints();
             syncTypeFieldsVisibility();
@@ -4650,8 +4997,8 @@
         }
         var it = currentItem();
         it.componentId = itemComponentId(picked);
-        it.name = itemDisplayName(picked) || String(picked.id_item || '');
-        it.nameZh = picked.name_zh || null;
+        assignCatalogItemNames(it, picked);
+        if (!it.name) it.name = String(picked.id_item || '');
         it._mineral = false;
         it._mineralFormLock = null;
         var listingType = listingTypeKey(picked.type);
@@ -4674,7 +5021,7 @@
         if (el.categorySelect) el.categorySelect.value = it.categoryGroup;
         if (el.qualityInput) el.qualityInput.value = DEFAULT_QUALITY;
         if (el.itemInput) {
-            el.itemInput.value = it.name;
+            el.itemInput.value = itemInputDisplayName(it);
             el.itemInput.setAttribute('aria-expanded', 'false');
         }
         hideSuggest(el.itemSuggest);
@@ -4688,6 +5035,7 @@
     function clearItemPick() {
         var it = currentItem();
         it.componentId = null;
+        it.nameEn = null;
         it._mineral = false;
         it._mineralFormLock = null;
         applyTypeToItem(it, '');
@@ -4774,7 +5122,7 @@
         }
         if (c.tradeType === 'barter') {
             var want = currentWantItem();
-            if (el.wantItemInput) want.name = el.wantItemInput.value.trim();
+            if (el.wantItemInput && !want.componentId) want.name = el.wantItemInput.value.trim();
             if (el.wantQtyInput) {
                 want.quantity = Math.max(1, parseInt(el.wantQtyInput.value, 10) || 1);
                 if (isHqPointsItem(want)) want.hqPointsAmount = want.quantity;
@@ -4829,11 +5177,11 @@
         if (itemSuggestController) itemSuggestController.abort();
         itemSuggestController = new AbortController();
         try {
-            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), itemSuggestController.signal);
+            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), itemSuggestController.signal, 'offer');
             cb(merged);
         } catch (e) {
             if (e && e.name === 'AbortError') return;
-            mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), null).then(cb).catch(function () { cb([]); });
+            mergeMarketItemSuggest(q, mineralSubtypeForSuggest(), null, 'offer').then(cb).catch(function () { cb([]); });
         } finally {
             itemSuggestController = null;
         }
@@ -4871,11 +5219,11 @@
         if (wantItemSuggestController) wantItemSuggestController.abort();
         wantItemSuggestController = new AbortController();
         try {
-            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), wantItemSuggestController.signal);
+            var merged = await mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), wantItemSuggestController.signal, 'want');
             cb(merged);
         } catch (e) {
             if (e && e.name === 'AbortError') return;
-            mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), null).then(cb).catch(function () { cb([]); });
+            mergeMarketItemSuggest(q, mineralSubtypeForWantSuggest(), null, 'want').then(cb).catch(function () { cb([]); });
         } finally {
             wantItemSuggestController = null;
         }
@@ -5007,6 +5355,7 @@
             componentId: it.componentId,
             name: it.name,
             nameZh: it.nameZh,
+            nameEn: it.nameEn,
             categoryGroup: offerPts ? 'hq_points' : (c.categoryGroup || it.categoryGroup),
             quantity: it.quantity,
             quality: itemQuality(it),
@@ -5024,6 +5373,11 @@
                 ? 1
                 : (Number.isFinite(giveParsed) && giveParsed >= 1 ? giveParsed : 0);
             if (offerPts) row.hqPointsAmount = row.swapGiveQty || 0;
+        }
+        if (!offerPts && (c.categoryGroup === 'other' || it.categoryGroup === 'other')) {
+            row.categoryGroup = 'other';
+            row.typeKey = 'other';
+            row.typeLabel = CATEGORY_LABELS.other || '其他';
         }
         if (isGiftCategorySelected()) {
             row.categoryGroup = 'gift';
@@ -5050,6 +5404,7 @@
             componentId: want.componentId,
             name: want.name,
             nameZh: want.nameZh,
+            nameEn: want.nameEn,
             categoryGroup: wantPts ? 'hq_points' : (c.barterWantCategoryGroup || want.categoryGroup),
             quantity: wantPts ? wantAmount : want.quantity,
             quality: itemQuality(want),
@@ -5060,6 +5415,11 @@
             wantRow.typeLabel = want.typeLabel || typeLabelOf(want.typeKey);
         }
         if (wantPts) wantRow.hqPointsAmount = wantAmount;
+        if (!wantPts && (c.barterWantCategoryGroup === 'other' || want.categoryGroup === 'other')) {
+            wantRow.categoryGroup = 'other';
+            wantRow.typeKey = 'other';
+            wantRow.typeLabel = CATEGORY_LABELS.other || '其他';
+        }
         return [row, wantRow];
     }
 
@@ -5094,6 +5454,7 @@
             return failRequired('请选择物品分类', el.categorySelect);
         }
         if (!isHqPointsItem(currentItem()) && !isLotteryCategorySelected() && !isGiftCategorySelected()) {
+            if (c.categoryGroup === 'other') applyTypeToItem(currentItem(), 'other');
             var offerSubs = subtypesForGroup(c.categoryGroup);
             if (offerSubs.length && (!currentItem().typeKey || offerSubs.indexOf(currentItem().typeKey) < 0)) {
                 return failRequired('请选择子分类', el.typeSelect || el.categorySelect);
@@ -5154,6 +5515,7 @@
                 }
                 if (!wantPts) {
                     var wantGroup = c.barterWantCategoryGroup || items[1].categoryGroup;
+                    if (wantGroup === 'other') applyTypeToItem(items[1], 'other');
                     var wantSubs = subtypesForGroup(wantGroup);
                     if (wantSubs.length && (!items[1].typeKey || wantSubs.indexOf(items[1].typeKey) < 0)) {
                         return failRequired('请选择换取子分类', el.wantTypeSelect || el.wantCategorySelect);
@@ -5279,8 +5641,10 @@
                 avatarUrl: sess.avatarUrl || '',
             });
             closeModal();
-            state.tab = c.orderType === 'buy' ? 'buy' : 'sell';
-            syncTabs();
+            if (state.tab !== 'all') {
+                state.tab = c.orderType === 'buy' ? 'buy' : 'sell';
+                syncTabs();
+            }
             state.orders.unshift(optimistic);
             renderGrid();
             fetch(joinUrl('/api/market/orders'), {
@@ -5352,14 +5716,14 @@
         }
         if (el.tabSell) {
             el.tabSell.addEventListener('click', function () {
-                state.tab = 'sell';
+                state.tab = state.tab === 'sell' ? 'all' : 'sell';
                 syncTabs();
                 fetchOrders();
             });
         }
         if (el.tabBuy) {
             el.tabBuy.addEventListener('click', function () {
-                state.tab = 'buy';
+                state.tab = state.tab === 'buy' ? 'all' : 'buy';
                 syncTabs();
                 fetchOrders();
             });
@@ -5387,9 +5751,12 @@
                     ev.preventDefault();
                     ev.stopPropagation();
                     var full = zoom.getAttribute('data-full') || zoom.getAttribute('src');
-                    if (full && window.UssCommunityImageLightbox && typeof window.UssCommunityImageLightbox.open === 'function') {
-                        window.UssCommunityImageLightbox.open(marketOriginalUrl(full));
-                    }
+                    var card = zoom.closest('.market-card');
+                    var oid = card && card.getAttribute('data-order-id');
+                    var listed = oid && state.orders
+                        ? state.orders.find(function (o) { return o && String(o.id) === String(oid); })
+                        : null;
+                    if (full) openListingLightbox(full, listed);
                     return;
                 }
                 var card = ev.target.closest('.market-card');
@@ -5619,7 +5986,10 @@
                 syncLotteryFormUi();
                 refreshCreateFormUi();
                 var qCat = el.itemInput ? el.itemInput.value.trim() : '';
-                if (qCat.length >= 1 && state.create.categoryGroup === 'minerals') {
+                if (state.create.categoryGroup === 'other') {
+                    applyTypeToItem(it, 'other');
+                    suggestItems(qCat, renderItemSuggestList);
+                } else if (qCat.length >= 1 && state.create.categoryGroup === 'minerals') {
                     suggestItems(qCat, renderItemSuggestList);
                 }
             });
@@ -5791,6 +6161,10 @@
                 if (state.create.barterWantCategoryGroup) want.categoryGroup = state.create.barterWantCategoryGroup;
                 var allowedWant = subtypesForGroup(state.create.barterWantCategoryGroup);
                 if (!allowedWant.length || allowedWant.indexOf(want.typeKey) < 0) applyTypeToItem(want, '');
+                if (state.create.barterWantCategoryGroup === 'other') {
+                    applyTypeToItem(want, 'other');
+                    suggestWantItems(el.wantItemInput ? el.wantItemInput.value.trim() : '', renderWantItemSuggestList);
+                }
                 syncTypeFieldsVisibility();
             });
         }
@@ -5813,7 +6187,10 @@
                 if (typeof onInputChange === 'function') onInputChange();
                 clearTimeout(timerKey === 'want' ? wantItemSuggestTimer : itemSuggestTimer);
                 var q = inputEl.value.trim();
-                if (q.length < 1) {
+                var otherCat = timerKey === 'want'
+                    ? state.create.barterWantCategoryGroup === 'other'
+                    : state.create.categoryGroup === 'other';
+                if (q.length < 1 && !otherCat) {
                     hideSuggest(suggestNode);
                     return;
                 }
@@ -5826,7 +6203,10 @@
             });
             inputEl.addEventListener('focus', function () {
                 var q = inputEl.value.trim();
-                if (q) {
+                var otherCat = timerKey === 'want'
+                    ? state.create.barterWantCategoryGroup === 'other'
+                    : state.create.categoryGroup === 'other';
+                if (q || otherCat) {
                     var fn = timerKey === 'want' ? suggestWantItems : suggestItems;
                     fn(q, onRender);
                 }
@@ -6142,6 +6522,7 @@
         initHeroParallax();
         loadComponentCatalogTypes();
         loadMineralCatalogSuggest();
+        loadOtherCatalog();
         loadTerminalMineralCommodities();
         window.UssMarket = {
             openEditModal: openEditModal,
@@ -6163,6 +6544,8 @@
             formatDateYmd: formatDateYmd,
             dateTimeHtml: dateTimeHtml,
             timeLineHtml: timeLineHtml,
+            listingWatermarkText: listingWatermarkText,
+            openListingLightbox: openListingLightbox,
         };
         if (document.body.classList.contains('market-seller-body')) {
             return;

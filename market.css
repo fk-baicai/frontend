@@ -458,6 +458,11 @@ html:has(body.market-body) {
     border-bottom-color: var(--mkt-accent);
 }
 
+.market-tab--demand.is-active {
+    color: #7ee8ff;
+    border-bottom-color: #4ec8e8;
+}
+
 .market-cats {
     display: flex;
     flex-direction: column;
@@ -1243,14 +1248,18 @@ html:has(body.market-body) {
 
 .market-card__badges {
     position: absolute;
-    top: 0.65rem;
-    left: 0.65rem;
-    z-index: 1;
+    top: 0.4rem;
+    left: 0.4rem;
+    right: auto;
+    bottom: auto;
+    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
+    justify-content: flex-start;
     gap: 0.35rem;
-    max-width: calc(100% - 1.3rem);
+    width: max-content;
+    max-width: calc(100% - 0.8rem);
 }
 
 .market-card__badges .market-card__badge {
@@ -1283,9 +1292,11 @@ html:has(body.market-body) {
 
 .market-card__media > .market-card__badge {
     position: absolute;
-    top: 0.65rem;
-    left: 0.65rem;
-    z-index: 1;
+    top: 0.4rem;
+    left: 0.4rem;
+    right: auto;
+    bottom: auto;
+    z-index: 2;
 }
 
 .market-card__badge--sell {
@@ -1294,8 +1305,8 @@ html:has(body.market-body) {
 }
 
 .market-card__badge--buy {
-    border-color: rgba(255, 170, 60, 0.45);
-    color: #ffaa3c;
+    border-color: rgba(78, 200, 232, 0.65);
+    color: #7ee8ff;
 }
 
 .market-card__badge--barter {
@@ -1346,9 +1357,19 @@ html:has(body.market-body) {
     font-weight: 600;
     line-height: 1.3;
     color: #fff;
-    white-space: nowrap;
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+}
+
+.market-name-en {
+    font-size: 0.72em;
+    font-weight: 500;
+    color: rgba(184, 208, 224, 0.52);
+    letter-spacing: 0.01em;
 }
 
 .market-card__price {
@@ -1808,8 +1829,10 @@ html:has(body.market-body) {
 
 .market-product-media__badge {
     position: absolute;
+    top: 0.45rem;
     left: 0.45rem;
-    bottom: 0.45rem;
+    right: auto;
+    bottom: auto;
     padding: 0.2rem 0.45rem;
     font-size: 0.6875rem;
     color: rgba(240, 244, 248, 0.92);
@@ -2818,9 +2841,11 @@ html:has(body.market-body) {
 
 .market-detail__badge {
     position: absolute;
-    top: 0.65rem;
-    left: 0.65rem;
-    z-index: 1;
+    top: 0.4rem;
+    left: 0.4rem;
+    right: auto;
+    bottom: auto;
+    z-index: 2;
     font-size: 0.6875rem;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -2831,8 +2856,8 @@ html:has(body.market-body) {
 }
 
 .market-detail__badge--buy {
-    border-color: rgba(255, 170, 60, 0.45);
-    color: #ffaa3c;
+    border-color: rgba(78, 200, 232, 0.65);
+    color: #7ee8ff;
 }
 
 .market-detail__badge--barter {
@@ -2850,6 +2875,10 @@ html:has(body.market-body) {
     font-size: 1.05rem;
     font-weight: 600;
     line-height: 1.35;
+}
+
+.market-detail__title .market-name-en {
+    font-size: 0.72em;
 }
 
 .market-detail__price {
@@ -2901,8 +2930,8 @@ html:has(body.market-body) {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
     align-items: baseline;
-    column-gap: 0.75rem;
-    row-gap: 0.28rem;
+    column-gap: 1.15rem;
+    row-gap: 0.32rem;
     font-size: 0.8125rem;
 }
 
@@ -3317,6 +3346,10 @@ body.market-seller-body .market-seller-card__body {
     margin: 0 var(--home-content-pad-x, 40px) 1.25rem;
 }
 
+.market-seller-tabs {
+    margin: 0 var(--home-content-pad-x, 40px) 1.1rem;
+}
+
 .market-seller-profile .market-seller-card {
     margin: 0;
 }
@@ -3327,7 +3360,8 @@ body.market-seller-body .market-card {
 
 @media (max-width: 640px) {
     .market-seller-head,
-    .market-seller-profile {
+    .market-seller-profile,
+    .market-seller-tabs {
         margin-left: 1rem;
         margin-right: 1rem;
     }
@@ -4083,6 +4117,14 @@ body.market-trades-body .nav-mega-panel {
     border-bottom: 1px solid var(--mkt-border);
 }
 
+.market-trades-panes {
+    min-height: 8rem;
+}
+
+.market-trades-panes > [hidden] {
+    display: none !important;
+}
+
 .market-trades-tab {
     appearance: none;
     border: 1px solid var(--mkt-border);
@@ -4148,6 +4190,8 @@ body.market-trades-body .uss-site-footer {
 
 .market-card--manage {
     cursor: default;
+    content-visibility: auto;
+    contain-intrinsic-size: 280px 420px;
 }
 
 .market-card--manage .market-card__media,
@@ -4695,6 +4739,22 @@ body.market-trades-body .uss-site-footer {
         inset: 0;
         width: 100%;
         height: 100%;
+    }
+
+    .market-card__badges,
+    .market-card__media > .market-card__badge,
+    .market-detail__badge {
+        top: 0.2rem;
+        left: 0.2rem;
+        right: auto;
+        bottom: auto;
+        transform: none;
+        max-width: calc(100% - 0.4rem);
+    }
+
+    .market-card__badges {
+        flex-wrap: nowrap;
+        gap: 0.2rem;
     }
 
     .market-card__info {

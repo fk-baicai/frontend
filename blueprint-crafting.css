@@ -3283,6 +3283,15 @@ html:has(body.bp-craft-body)::-webkit-scrollbar-thumb {
         height: auto;
         max-height: none;
         min-height: 0;
+        overflow: visible;
+    }
+
+    .bp-sidebar__search,
+    .bp-filter,
+    .bp-search-wrap {
+        position: relative;
+        z-index: 6;
+        overflow: visible;
     }
 
     .bp-list-wrap {
@@ -3673,19 +3682,112 @@ html:has(body.bp-craft-body)::-webkit-scrollbar-thumb {
         --sc-bp-mission-cols: minmax(0, 1fr) max-content minmax(4.35rem, auto) 1rem;
     }
 
+    .bp-mission-wrap .sc-blueprint-mission-item,
+    .bp-mission-wrap .sc-blueprint-mission-item.is-open {
+        overflow: visible;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-item.is-open {
+        z-index: 4;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-item.is-open .sc-blueprint-mission-detail {
+        min-height: 0;
+        max-height: none;
+    }
+
     .bp-mission-wrap[data-blueprint-panel] .sc-blueprint-mission-toggle,
     .bp-mission-wrap .sc-blueprint-mission-toggle {
+        flex-wrap: wrap;
+        align-items: flex-start;
         padding: 0.5rem 0.75rem;
-        gap: 0.55rem;
+        gap: 0.4rem 0.55rem;
     }
 
     .bp-mission-wrap .sc-blueprint-mission-title {
+        flex: 1 1 100%;
         font-size: 0.82rem;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-title-text,
+    .bp-mission-wrap .sc-blueprint-mission-title-en {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+        word-break: break-word;
+        line-height: 1.35;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-scope,
+    .bp-mission-wrap .sc-blueprint-mission-variants {
+        white-space: normal;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-meta {
+        flex: 1 1 auto;
+        flex-wrap: wrap;
+        max-width: 100%;
+        align-self: flex-start;
+    }
+
+    .bp-mission-wrap .sc-blueprint-mission-type,
+    .bp-mission-wrap .sc-blueprint-mission-giver,
+    .bp-mission-wrap .sc-blueprint-mission-legality,
+    .bp-mission-wrap .sc-blueprint-mission-rep {
+        white-space: normal;
+        overflow: visible;
+        text-overflow: unset;
+        word-break: break-word;
     }
 
     .bp-mission-wrap .sc-blueprint-mission-reward {
         font-size: 0.76rem;
         padding-right: 0.15rem;
+        min-width: 0;
+        white-space: nowrap;
+    }
+
+    .bp-mission-wrap .sc-mission-variant-btn {
+        flex-wrap: wrap;
+        align-items: flex-start;
+        row-gap: 0.28rem;
+    }
+
+    .bp-mission-wrap .sc-mission-variant-name {
+        flex: 1 1 calc(100% - 5.5rem);
+        overflow: visible;
+        white-space: normal;
+        word-break: break-word;
+    }
+
+    .bp-mission-wrap .sc-mission-variant-tags {
+        flex: 1 1 100%;
+        max-width: 100%;
+        align-items: flex-start;
+        justify-content: flex-start;
+    }
+
+    .bp-mission-wrap .sc-mission-variant-inherited,
+    .bp-mission-wrap .sc-mission-variant-diff,
+    .bp-mission-wrap .sc-mission-variant-inherited .sc-blueprint-mission-meta {
+        justify-content: flex-start;
+    }
+
+    .bp-mission-wrap .sc-mission-loc-item .sc-loc-path {
+        flex-wrap: wrap;
+        white-space: normal;
+    }
+
+    .bp-mission-wrap .sc-mission-summary-item {
+        grid-template-columns: minmax(4rem, 5.2rem) minmax(0, 1fr);
+        align-items: start;
+    }
+
+    .bp-mission-wrap .sc-mission-summary-value,
+    .bp-mission-wrap .sc-mission-chip {
+        white-space: normal;
+        overflow: visible;
+        word-break: break-word;
     }
 }
 

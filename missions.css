@@ -1115,28 +1115,37 @@ body.missions-body {
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-toggle {
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 0.35rem 0.45rem;
+        display: grid;
+        grid-template-columns: auto auto minmax(0, 1fr) max-content;
+        grid-template-areas:
+            "chevron note title title"
+            "meta meta meta pay";
+        align-items: start;
+        column-gap: 0.45rem;
+        row-gap: 0.35rem;
         padding: 0.55rem 0.45rem;
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-chevron {
-        order: 0;
+        grid-area: chevron;
         flex: 0 0 auto;
         margin-top: 0.15rem;
+        align-self: start;
     }
 
     :is(.missions-body, .home-mission-card) .sc-mission-note {
-        order: 1;
+        grid-area: note;
         flex: 0 0 auto;
+        align-self: start;
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-title {
-        order: 2;
-        flex: 1 1 calc(100% - 4.25rem);
+        grid-area: title;
+        flex: 1 1 auto;
         min-width: 0;
         padding-left: 0;
+        width: auto;
+        max-width: none;
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-title-text {
@@ -1159,24 +1168,31 @@ body.missions-body {
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-toggle .sc-blueprint-mission-meta,
     :is(.missions-body .mc-board, .home-mission-card .home-mission-list) .sc-blueprint-mission-meta,
     :is(.missions-body .mc-board, .home-mission-card .home-mission-list) .mc-sort-meta {
-        order: 3;
-        flex: 1 1 100%;
-        width: 100%;
+        grid-area: meta;
+        flex: 1 1 auto;
+        width: auto;
         min-width: 0;
-        max-width: 100%;
+        max-width: none;
         justify-content: flex-start;
+        align-self: end;
         flex-wrap: wrap;
         gap: 0.28rem;
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-pay {
-        order: 4;
-        flex: 1 1 auto;
+        grid-area: pay;
+        flex: 0 0 auto;
         width: auto;
         min-width: 0;
         max-width: none;
         justify-content: flex-end;
-        margin-left: auto;
+        align-self: end;
+        align-items: flex-end;
+        margin-left: 0;
+    }
+
+    :is(.missions-body, .home-mission-card) .sc-blueprint-mission-pay .sc-blueprint-mission-reward {
+        align-self: flex-end;
     }
 
     :is(.missions-body, .home-mission-card) .sc-blueprint-mission-type,

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@300;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Raleway:wght@200;300;500;600&display=swap');
 
 * {
  margin: 0;
@@ -2544,6 +2544,11 @@ body.home-page-body .hero-media {
 
 .hero-media__img.is-active {
  opacity: 1;
+}
+
+video.hero-media__img {
+ background: #0e2943;
+ pointer-events: none;
 }
 
 .hero-content {
@@ -5401,7 +5406,7 @@ body.home-page-body .sc-festival-card:hover .sc-festival-days--soon .sc-festival
 .home-exec-hangar-lead-row {
  display: flex;
  flex-wrap: wrap;
- align-items: baseline;
+ align-items: center;
  gap: 0 10px;
  margin-top: 4px;
  padding-left: calc(0.62rem + 2px);
@@ -5412,14 +5417,20 @@ body.home-page-body .sc-festival-card:hover .sc-festival-days--soon .sc-festival
 }
 
 .home-exec-hangar-lead {
- display: flex;
+ display: inline-flex;
+ flex-direction: row;
  align-items: center;
- flex-wrap: wrap;
- gap: 0.35rem;
+ flex-wrap: nowrap;
+ gap: 0.32em;
  margin: 0;
  font-size: var(--home-section-lead-size);
  color: rgba(168, 216, 232, 0.62);
- line-height: 1.45;
+ line-height: 1.2;
+}
+
+.home-exec-hangar-lead-text {
+ display: inline;
+ line-height: inherit;
 }
 
 .home-exec-hangar-lead a.home-open-full {
@@ -5427,15 +5438,22 @@ body.home-page-body .sc-festival-card:hover .sc-festival-days--soon .sc-festival
  align-items: center;
  justify-content: center;
  flex: 0 0 auto;
+ width: 1em;
+ height: 1em;
+ margin: 0;
+ padding: 0;
  color: #8ad0ff;
  text-decoration: none;
  line-height: 0;
+ transform: none;
 }
 
 .home-exec-hangar-lead a.home-open-full svg {
- width: 1.15rem;
- height: 1.15rem;
+ width: 1em;
+ height: 1em;
+ display: block;
  fill: currentColor;
+ transform: none;
 }
 
 .home-exec-hangar-lead a.home-open-full:hover {
@@ -5697,6 +5715,20 @@ body.home-page-body .sc-festival-card:hover .sc-festival-days--soon .sc-festival
 }
 
 @media (max-width: 720px) {
+ .home-exec-hangar-lead {
+  align-items: center;
+  line-height: 1.2;
+ }
+
+ .home-exec-hangar-lead a.home-open-full {
+  width: 1em;
+  height: 1em;
+ }
+
+ .home-exec-hangar-lead a.home-open-full svg {
+  transform: none;
+ }
+
  .home-mission-body {
   grid-template-columns: 1fr;
   height: auto;
@@ -10209,6 +10241,66 @@ a.community-author-avatar-link:focus-visible {
  will-change: transform;
 }
 
+.community-image-lightbox-stage {
+ position: relative;
+ display: inline-block;
+ line-height: 0;
+ max-width: 100%;
+}
+
+.community-image-lightbox-mark {
+ position: absolute;
+ inset: 0;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ margin: 0;
+ padding: 0 6%;
+ pointer-events: none;
+ user-select: none;
+ z-index: 2;
+ font-family: 'Raleway', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+ font-size: clamp(2.6rem, 10vw, 6rem);
+ font-weight: 200;
+ font-synthesis: none;
+ letter-spacing: 0.18em;
+ line-height: 1.15;
+ text-align: center;
+ color: rgba(255, 255, 255, 0.2);
+ text-shadow: none;
+ -webkit-font-smoothing: antialiased;
+ word-break: break-all;
+}
+
+.community-image-lightbox-mark[hidden] {
+ display: none !important;
+}
+
+.community-image-lightbox-shield {
+ display: none;
+ position: absolute;
+ inset: 0;
+ z-index: 3;
+ background: transparent;
+ cursor: grab;
+ user-select: none;
+ -webkit-user-select: none;
+ -webkit-touch-callout: none;
+}
+
+.community-image-lightbox.has-nosave .community-image-lightbox-shield {
+ display: block;
+}
+
+.community-image-lightbox.has-nosave .community-image-lightbox-img {
+ pointer-events: none;
+ -webkit-touch-callout: none;
+}
+
+.community-image-lightbox.has-nosave .community-image-lightbox-shield.is-dragging {
+ cursor: grabbing;
+}
+
 .community-image-lightbox-by {
  margin: 8px 0 0;
  padding: 0;
@@ -12212,10 +12304,11 @@ body.uss-donate-modal-open .min-note-mask {
  background: conic-gradient(
   from var(--uss-frame-turn, 0deg),
   transparent 0deg,
-  transparent 300deg,
-  rgba(232, 176, 70, 0.5) 328deg,
-  rgba(255, 236, 170, 0.9) 338deg,
-  rgba(196, 140, 40, 0.45) 348deg,
+  transparent 286deg,
+  rgba(255, 210, 90, 0.85) 318deg,
+  rgba(255, 250, 220, 1) 334deg,
+  rgba(255, 214, 110, 0.95) 346deg,
+  rgba(255, 186, 64, 0.7) 354deg,
   transparent 360deg
  );
  -webkit-mask: radial-gradient(circle, transparent 58%, #000 66%, #000 74%, transparent 82%);
@@ -12314,10 +12407,10 @@ body.uss-donate-modal-open .min-note-mask {
 
 @keyframes uss-frame-glow {
  0%, 100% {
-  filter: drop-shadow(0 0 2px rgba(212, 160, 48, 0.4));
+  filter: brightness(1.22) drop-shadow(0 0 5px rgba(255, 210, 90, 0.85)) drop-shadow(0 0 10px rgba(255, 236, 170, 0.45));
  }
  50% {
-  filter: drop-shadow(0 0 5px rgba(255, 214, 110, 0.62));
+  filter: brightness(1.45) drop-shadow(0 0 9px rgba(255, 240, 190, 1)) drop-shadow(0 0 16px rgba(255, 214, 110, 0.7));
  }
 }
 

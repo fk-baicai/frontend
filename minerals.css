@@ -748,6 +748,26 @@ button.min-craft-link {
     border-top: 1px solid rgba(95, 184, 255, 0.1);
     cursor: pointer;
 }
+
+.min-sig-name {
+    appearance: none;
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.min-sig-name:hover .min-place-zh,
+.min-sig-name:focus-visible .min-place-zh,
+.min-sig-row.is-selected .min-place-zh {
+    color: #8ee0ff;
+}
 .min-sig-row:nth-child(even) { background: rgba(95, 184, 255, 0.045); }
 .min-sig-row:hover { background: rgba(95, 184, 255, 0.08); }
 

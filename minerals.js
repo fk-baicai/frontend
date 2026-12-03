@@ -361,7 +361,42 @@
         box.appendChild(wrap);
         box.appendChild(pager(box, locPage, pages, "loc"));
     }
-    function select(slug) {
+    function pageSize() {
+        var grid = document.getElementById("minGrid");
+        return window.innerWidth <= 980 ? 8 : capacity(grid, 40, 46);
+    }
+    function revealInList(slug) {
+        var list = filtered();
+        var idx = -1;
+        var i;
+        for (i = 0; i < list.length; i++) {
+            if (list[i].slug === slug) { idx = i; break; }
+        }
+        if (idx < 0) {
+            var q = document.getElementById("minQuery");
+            if (q && q.value) q.value = "";
+            if (method) {
+                method = "";
+                Array.prototype.forEach.call(document.querySelectorAll(".min-filter"), function (node) {
+                    node.classList.toggle("is-on", (node.getAttribute("data-method") || "") === "");
+                });
+            }
+            list = filtered();
+            for (i = 0; i < list.length; i++) {
+                if (list[i].slug === slug) { idx = i; break; }
+            }
+        }
+        var size = pageSize();
+        if (idx >= 0 && size > 0) listPage = Math.floor(idx / size);
+    }
+    function syncChartSelection() {
+        var chart = document.querySelector(".min-sig-chart");
+        if (!chart) return;
+        Array.prototype.forEach.call(chart.querySelectorAll(".min-sig-row"), function (row) {
+            row.classList.toggle("is-selected", row.getAttribute("data-slug") === selected);
+        });
+    }
+    function select(slug, options) {
         if (slug !== selected) {
             systemKey = "";
             locPage = 0;
@@ -372,6 +407,15 @@
         if (item) renderDetail(item);
         else document.getElementById("minDetail").hidden = true;
         if (slug && location.hash !== "#" + slug) history.replaceState(null, "", "#" + slug);
+        syncChartSelection();
+        if (options && options.scrollTop) {
+            window.requestAnimationFrame(function () {
+                var layout = document.querySelector(".min-layout");
+                var row = document.querySelector('#minGrid .min-row.is-on');
+                if (layout) layout.scrollIntoView({ behavior: "smooth", block: "start" });
+                else if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
+            });
+        }
     }
     document.documentElement.classList.add("minerals-lock");
     document.getElementById("minDetail").addEventListener("click", function (ev) {
@@ -957,9 +1001,13 @@
         head.appendChild(el("span", "", "留言"));
         chart.appendChild(head);
         rows.forEach(function (row) {
-            var line = el("div", "min-sig-row");
+            var mineral = data.filter(function (item) { return oreKey(item.name) === oreKey(row.name); })[0];
+            var line = el("div", "min-sig-row" + (mineral && mineral.slug === selected ? " is-selected" : ""));
             line.setAttribute("data-name", row.name);
-            var name = el("div", "min-sig-name");
+            if (mineral) line.setAttribute("data-slug", mineral.slug);
+            var name = el("button", "min-sig-name");
+            name.type = "button";
+            name.setAttribute("aria-label", "选中 " + (row.name_zh || row.name));
             name.appendChild(el("div", "min-place-zh", row.name_zh || row.name));
             if (row.name_zh) name.appendChild(el("div", "min-place-en", row.name));
             line.appendChild(name);
@@ -983,7 +1031,6 @@
                 track.appendChild(pill);
             });
             line.appendChild(track);
-            var mineral = data.filter(function (item) { return oreKey(item.name) === oreKey(row.name); })[0];
             if (mineral) line.appendChild(noteButton(mineral.slug, row.name_zh || row.name));
             chart.appendChild(line);
         });
@@ -991,6 +1038,16 @@
             var noteBtn = ev.target.closest(".min-note");
             if (noteBtn) {
                 openNotes(noteBtn.getAttribute("data-slug"));
+                return;
+            }
+            var nameBtn = ev.target.closest(".min-sig-name");
+            if (nameBtn) {
+                var namedRow = nameBtn.closest(".min-sig-row");
+                var slug = namedRow && namedRow.getAttribute("data-slug");
+                if (slug) {
+                    revealInList(slug);
+                    select(slug, { scrollTop: true });
+                }
                 return;
             }
             var row = ev.target.closest(".min-sig-row");
