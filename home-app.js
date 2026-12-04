@@ -96,6 +96,8 @@
             if (!loginDrawer) return;
             if (sidebarModal) sidebarModal.classList.remove('active');
             loginDrawer.classList.add('active');
+            var siteHeader = document.querySelector('.site-header');
+            if (siteHeader) siteHeader.classList.remove('site-header--scroll-away');
             clearLoginFormHint();
             clearRegisterFormHint();
             refreshLoginDrawerView();

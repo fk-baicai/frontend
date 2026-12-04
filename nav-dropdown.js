@@ -541,6 +541,11 @@
                 header.classList.remove('site-header--scroll-away');
                 return;
             }
+            var drawer = document.getElementById('loginDrawer');
+            if (drawer && drawer.classList.contains('active')) {
+                header.classList.remove('site-header--scroll-away');
+                return;
+            }
             var y = window.scrollY || 0;
             if (y <= 6) {
                 header.classList.remove('site-header--scroll-away');
