@@ -90,6 +90,34 @@ h1 {
     gap: 0.5rem;
 }
 
+@media (max-width: 640px) {
+    header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
+        padding: 0.85rem 0.9rem;
+    }
+    h1 {
+        font-size: 1.05rem;
+        letter-spacing: 0.1em;
+    }
+    .header-links {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+    header a {
+        justify-content: center;
+        width: 100%;
+        padding: 0.52rem 0.4rem;
+        font-size: 0.8rem;
+        text-align: center;
+    }
+    .header-links a:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+}
+
 header a {
     display: inline-flex;
     align-items: center;
