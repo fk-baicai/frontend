@@ -11,6 +11,68 @@
     <script>
         document.documentElement.classList.add('hero-video-pending');
 </script>
+    <link rel="preconnect" href="https://media.robertsspaceindustries.com" crossorigin>
+    <link rel="dns-prefetch" href="https://media.robertsspaceindustries.com">
+    <script>
+        (function () {
+            var MEDIA = /^https:\/\/(?:media|cdn)\.robertsspaceindustries\.com\//i;
+            var SEED = [
+                {
+                    id: '22e02orbbcji6',
+                    mp4: 'https://media.robertsspaceindustries.com/22e02orbbcji6/mp4_1920.mp4',
+                    webm: 'https://media.robertsspaceindustries.com/22e02orbbcji6/webm_1920.webm',
+                    mp4Mobile: 'https://media.robertsspaceindustries.com/22e02orbbcji6/mp4_1280.mp4',
+                    webmMobile: 'https://media.robertsspaceindustries.com/22e02orbbcji6/webm_1280.webm'
+                },
+                {
+                    id: 'zrgd69ed6z5rm',
+                    mp4: 'https://media.robertsspaceindustries.com/zrgd69ed6z5rm/mp4_1920.mp4',
+                    webm: 'https://media.robertsspaceindustries.com/zrgd69ed6z5rm/webm_1920.webm',
+                    mp4Mobile: 'https://media.robertsspaceindustries.com/zrgd69ed6z5rm/mp4_1280.mp4',
+                    webmMobile: 'https://media.robertsspaceindustries.com/zrgd69ed6z5rm/webm_1280.webm'
+                }
+            ];
+            function clean(list) {
+                if (!Array.isArray(list)) return [];
+                return list.filter(function (v) {
+                    return v && MEDIA.test(String(v.mp4 || '')) && MEDIA.test(String(v.mp4Mobile || v.mp4 || ''));
+                }).slice(0, 2);
+            }
+            var stored = [];
+            try {
+                var parsed = JSON.parse(localStorage.getItem('ussHeroVideos') || 'null');
+                stored = clean(parsed && parsed.videos ? parsed.videos : parsed);
+            } catch (e) {}
+            var list = stored.length ? stored : SEED;
+            window.USS_HERO_VIDEOS = list;
+            var item = list[0];
+            if (!item) return;
+            var ua = String((navigator && navigator.userAgent) || '');
+            var mobile =
+                typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 600px)').matches;
+            var ios =
+                /iP(hone|ad|od)/i.test(ua) ||
+                (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints || 0) > 1);
+            var preferMp4 = mobile || ios;
+            var webmOk = false;
+            try {
+                var probe = document.createElement('video');
+                webmOk = !!(probe.canPlayType && probe.canPlayType('video/webm'));
+            } catch (e2) {}
+            var src;
+            if (preferMp4 || !webmOk) {
+                src = (mobile ? item.mp4Mobile || item.mp4 : item.mp4) || item.webm;
+            } else {
+                src = (mobile ? item.webmMobile || item.webm : item.webm) || item.mp4;
+            }
+            if (!src || !MEDIA.test(src)) return;
+            var link = document.createElement('link');
+            link.rel = 'preload';
+            link.as = 'video';
+            link.href = src;
+            document.head.appendChild(link);
+        })();
+    </script>
     <style id="home-critical-css">
         .hero {
             position: relative;
@@ -1231,7 +1293,7 @@
     <script src="home-boot.js"></script>
     <script defer src="material-icons-svg.js"></script>
     <script defer src="pw-toggle-icons.js"></script>
-    <script defer src="hero-image.js?v=20261203e"></script>
+    <script defer src="hero-image.js?v=20261207a"></script>
     <script defer src="hero-tools.js?v=20261117b"></script>
     <script defer src="home-rsi-news.js?v=20261203a"></script>
     <script defer src="rsi-funding-stats.js?v=20261203a"></script>

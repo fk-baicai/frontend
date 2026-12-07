@@ -176,6 +176,7 @@
         video.setAttribute('x5-playsinline', 'true');
         video.setAttribute('x5-video-player-type', 'h5');
         video.setAttribute('preload', 'auto');
+        video.setAttribute('fetchpriority', 'high');
         video.setAttribute('disablepictureinpicture', '');
         video.playsInline = true;
         video.addEventListener('ended', function () {
@@ -233,6 +234,46 @@
         return true;
     }
 
+    function playlistKey(list) {
+        return (list || [])
+            .map(function (item) {
+                return pickSrc(item);
+            })
+            .join('|');
+    }
+
+    function sanitizeList(list) {
+        if (!Array.isArray(list)) return [];
+        return list
+            .filter(function (item) {
+                return item && pickSrc(item).indexOf('https://media.robertsspaceindustries.com/') === 0;
+            })
+            .slice(0, 2);
+    }
+
+    function persistList(list, fetchedAt) {
+        try {
+            localStorage.setItem(
+                'ussHeroVideos',
+                JSON.stringify({ fetchedAt: fetchedAt || '', videos: list })
+            );
+        } catch (e) {
+            /* ignore quota */
+        }
+    }
+
+    function applyList(list, fetchedAt) {
+        var next = sanitizeList(list);
+        if (!next.length) return;
+        if (playlistKey(next) === playlistKey(playlist) && videoEl && videoEl.getAttribute('src')) {
+            playlist = next;
+            if (fetchedAt) persistList(next, fetchedAt);
+            return;
+        }
+        mountVideos(next);
+        if (fetchedAt) persistList(next, fetchedAt);
+    }
+
     function loadRsiVideos() {
         var api = (window.USS_API_BASE || '') + '/api/rsi/hero-videos';
         return fetch(api, { credentials: 'same-origin' })
@@ -242,13 +283,14 @@
             .then(function (data) {
                 var list = data && Array.isArray(data.videos) ? data.videos : [];
                 if (!list.length) return;
-                mountVideos(list.slice(0, 2));
+                applyList(list, data.fetchedAt);
             })
             .catch(function () {
-                /* hero stays on solid background until videos load */
+                /* keep bootstrap playlist */
             });
     }
 
+    applyList(window.USS_HERO_VIDEOS);
     loadRsiVideos();
 
     if (picker) {
