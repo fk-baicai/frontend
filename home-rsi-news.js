@@ -65,7 +65,9 @@
                 '<a class="home-rsi-news-card" href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer">' +
                 '<span class="home-rsi-news-media">' +
                 (item.image
-                    ? '<img src="' + escapeHtml(item.image) + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+                    ? '<img src="' +
+                      escapeHtml(item.image) +
+                      '" alt="" width="160" height="70" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">'
                     : '') +
                 '</span>' +
                 '<span class="home-rsi-news-copy">' +
@@ -121,15 +123,38 @@
     if (snap) render(snap.items.slice(0, 6));
 
     var api = (window.USS_API_BASE || '') + '/api/rsi/comm-link';
-    fetch(api, { cache: 'default' })
-        .then(function (res) { return res.json(); })
-        .then(function (data) {
-            var items = ((data && data.items) || []).slice(0, 6);
-            if (!items.length && snap) return;
-            render(items);
-            if (items.length) writeSnap({ items: items, fetchedAt: data && data.fetchedAt });
-        })
-        .catch(function () {
-            if (!snap) grid.innerHTML = '<p class="home-rsi-news-status">暂时没有拉到官方资讯</p>';
+    var refreshTries = 0;
+
+    function needsZh(items) {
+        return (items || []).some(function (item) {
+            return item && item.titleEn && !/[\u4e00-\u9fff]/.test(String(item.title || ''));
         });
+    }
+
+    function pull(cacheMode) {
+        return fetch(api, { cache: cacheMode || 'no-store' })
+            .then(function (res) {
+                return res.json();
+            })
+            .then(function (data) {
+                var items = ((data && data.items) || []).slice(0, 6);
+                if (!items.length && snap) return;
+                render(items);
+                if (items.length) {
+                    writeSnap({ items: items, fetchedAt: data && data.fetchedAt });
+                    snap = { items: items, fetchedAt: data && data.fetchedAt };
+                }
+                if (needsZh(items) && refreshTries < 4) {
+                    refreshTries += 1;
+                    window.setTimeout(function () {
+                        pull('no-store');
+                    }, 3000 * refreshTries);
+                }
+            })
+            .catch(function () {
+                if (!snap) grid.innerHTML = '<p class="home-rsi-news-status">暂时没有拉到官方资讯</p>';
+            });
+    }
+
+    pull('default');
 })();
