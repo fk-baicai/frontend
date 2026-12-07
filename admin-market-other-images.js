@@ -27,8 +27,11 @@
         return fallback;
     }
 
-    function publicImageUrl(id, bust) {
-        return apiBase() + '/api/market/other-images/' + encodeURIComponent(id) + (bust ? ('?t=' + bust) : '');
+    function publicImageUrl(id, bust, thumb) {
+        var q = [];
+        if (thumb) q.push('size=thumb');
+        if (bust) q.push('t=' + bust);
+        return apiBase() + '/api/market/other-images/' + encodeURIComponent(id) + (q.length ? '?' + q.join('&') : '');
     }
 
     function mount(root, token) {
@@ -68,11 +71,11 @@
             var bust = Date.now();
             gridEl.innerHTML = items.map(function (it) {
                 var id = esc(it.id);
-                var img = publicImageUrl(it.id, bust);
+                var img = publicImageUrl(it.id, bust, true);
                 return (
                     '<article class="mkt-other-img-card" data-id="' + id + '">' +
                     '<div class="mkt-other-img-card__media">' +
-                    '<img src="' + esc(img) + '" alt="" onerror="this.style.visibility=\'hidden\'">' +
+                    '<img src="' + esc(img) + '" alt="" width="56" height="56" loading="lazy" decoding="async" onerror="this.style.visibility=\'hidden\'">' +
                     '</div>' +
                     '<div class="mkt-other-img-card__body">' +
                     '<p class="mkt-other-img-card__zh">' + esc(it.name_zh) + '</p>' +
