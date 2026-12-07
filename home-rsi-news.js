@@ -15,9 +15,13 @@
             .replace(/"/g, '&quot;');
     }
 
+    function hasZh(value) {
+        return /[\u4e00-\u9fff]/.test(String(value || ''));
+    }
+
     function itemKey(items) {
         return (items || []).map(function (item) {
-            return (item && item.url) || '';
+            return [(item && item.url) || '', (item && item.title) || '', (item && item.titleEn) || ''].join('\n');
         }).join('|');
     }
 
@@ -49,18 +53,12 @@
             return;
         }
         var key = itemKey(items);
-        if (key && key === renderedUrls) {
-            var cards = grid.querySelectorAll('.home-rsi-news-card');
-            items.forEach(function (item, i) {
-                var name = cards[i] && cards[i].querySelector('.home-rsi-news-name .home-rsi-news-marquee');
-                if (name) name.textContent = item.title || item.titleEn || '';
-            });
-            return;
-        }
+        if (key && key === renderedUrls) return;
         renderedUrls = key;
         grid.innerHTML = items.map(function (item) {
-            var title = item.title || item.titleEn || '';
-            var en = item.titleEn && item.titleEn !== title ? item.titleEn : '';
+            var en = item.titleEn || '';
+            var zh = hasZh(item.title) ? item.title : '';
+            var top = zh || en;
             return (
                 '<a class="home-rsi-news-card" href="' + escapeHtml(item.url) + '" target="_blank" rel="noopener noreferrer">' +
                 '<span class="home-rsi-news-media">' +
@@ -71,8 +69,10 @@
                     : '') +
                 '</span>' +
                 '<span class="home-rsi-news-copy">' +
-                '<span class="home-rsi-news-name"><span class="home-rsi-news-marquee">' + escapeHtml(title) + '</span></span>' +
-                (en ? '<span class="home-rsi-news-en"><span class="home-rsi-news-marquee">' + escapeHtml(en) + '</span></span>' : '') +
+                '<span class="home-rsi-news-name"><span class="home-rsi-news-marquee">' + escapeHtml(top) + '</span></span>' +
+                (zh && en
+                    ? '<span class="home-rsi-news-en"><span class="home-rsi-news-marquee">' + escapeHtml(en) + '</span></span>'
+                    : '') +
                 '</span></a>'
             );
         }).join('');
