@@ -1817,11 +1817,29 @@
         return loadPainter.task;
     }
 
+    function wrapShareAuec(cloned) {
+        if (!cloned || !cloned.querySelectorAll) return;
+        Array.prototype.forEach.call(
+            cloned.querySelectorAll('.market-detail__price, .market-card__price'),
+            function (el) {
+                var t = String(el.textContent || '');
+                if (t.indexOf('aUEC') < 0) return;
+                el.innerHTML = t
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/aUEC/g, '<span class="market-detail__auec">aUEC</span>');
+            }
+        );
+    }
+
     function loosenMarketShareText(cloned) {
         if (!cloned || !cloned.ownerDocument) return;
+        wrapShareAuec(cloned);
         var style = cloned.ownerDocument.createElement('style');
         style.textContent =
             '.market-detail__price{font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif !important;letter-spacing:normal !important;font-weight:700 !important;line-height:1.35 !important;margin:0 0 0.45rem !important;font-size:1rem !important;}' +
+            '.market-detail__auec{display:inline-block !important;margin-left:0.55em !important;padding-left:0.12em !important;letter-spacing:0.04em !important;}' +
             '.market-detail__cat{margin:0 0 0.2rem !important;font-size:0.6875rem !important;line-height:1.35 !important;letter-spacing:0.04em !important;}' +
             '.market-detail__title{margin:0 0 0.25rem !important;font-size:1.05rem !important;line-height:1.35 !important;letter-spacing:normal !important;}' +
             '.market-detail__title .market-name-en{font-size:0.72em !important;font-weight:500 !important;}' +

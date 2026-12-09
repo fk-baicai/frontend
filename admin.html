@@ -163,6 +163,27 @@
             border: 1px solid rgba(95, 184, 255, 0.18);
             border-radius: 12px;
             background: rgba(8, 22, 37, 0.35);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(95, 184, 255, 0.4) transparent;
+        }
+        .mkt-other-img-grid::-webkit-scrollbar {
+            width: 6px;
+        }
+        .mkt-other-img-grid::-webkit-scrollbar-button {
+            display: none;
+            width: 0;
+            height: 0;
+        }
+        .mkt-other-img-grid::-webkit-scrollbar-track {
+            background: transparent;
+            margin: 8px 0;
+        }
+        .mkt-other-img-grid::-webkit-scrollbar-thumb {
+            background: rgba(95, 184, 255, 0.38);
+            border-radius: 999px;
+        }
+        .mkt-other-img-grid::-webkit-scrollbar-thumb:hover {
+            background: rgba(142, 224, 255, 0.55);
         }
         .mkt-other-img-card {
             display: flex;
@@ -2667,7 +2688,7 @@
             </section>
             <section id="secMarketOtherImages" style="display: none;">
                 <h2>商城其他 / 积分图片</h2>
-                <p class="hint">给「其他」预设物品和签到积分换默认图。挂单时用户没自己传图就用这里的图。中文来自汉化库，英文是 loc key / 调试名。</p>
+                <p class="hint">给「其他」预设物品和签到积分换默认图。挂单时用户没自己传图就用这里的图。中文来自汉化库，英文是物品英文名。</p>
                 <p id="marketOtherImgErr" class="err" hidden></p>
                 <div id="marketOtherImgGrid" class="mkt-other-img-grid"></div>
             </section>

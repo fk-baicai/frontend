@@ -2889,6 +2889,13 @@ html:has(body.market-body) {
     color: var(--mkt-accent, #00d4ff);
 }
 
+.market-detail__auec {
+    display: inline-block;
+    margin-left: 0.45em;
+    padding-left: 0.08em;
+    letter-spacing: 0.04em;
+}
+
 .market-detail__price--barter {
     color: #ffaa3c;
 }

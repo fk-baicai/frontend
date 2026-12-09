@@ -1859,6 +1859,10 @@
         return sign + String(Math.round(abs)) + ' aUEC';
     }
 
+    function priceLineHtml(text) {
+        return escapeHtml(String(text || '')).replace(/aUEC/g, '<span class="market-detail__auec">aUEC</span>');
+    }
+
     function formatPrice(order) {
         if (order.tradeType === 'lottery') {
             var lot = order.lottery || {};
@@ -3519,7 +3523,7 @@
             '<div class="market-detail__main">' +
             '<p class="market-detail__cat">' + escapeHtml(categoryLabel(it0.categoryGroup)) + '</p>' +
             '<h3 class="market-detail__title">' + listingHeadlineHtml(order) + '</h3>' +
-            '<p class="market-detail__price' + priceClass + '" id="marketDetailPriceLine">' + escapeHtml(formatPrice(order)) + '</p>' +
+            '<p class="market-detail__price' + priceClass + '" id="marketDetailPriceLine">' + priceLineHtml(formatPrice(order)) + '</p>' +
             '<dl class="market-detail__dl">' +
             (isLottery
                 ? lotteryFacts
@@ -3691,7 +3695,7 @@
             if (qtyMinus) qtyMinus.disabled = qty <= 1;
             if (qtyPlus) qtyPlus.disabled = qty >= stockQty;
             if (priceLine && order.tradeType !== 'barter') {
-                priceLine.textContent = formatPriceTotal(order, qty);
+                priceLine.innerHTML = priceLineHtml(formatPriceTotal(order, qty));
             }
         }
 
@@ -3965,6 +3969,8 @@
     }
 
     function inferExpireDays(order) {
+        var stored = Number(order && order.expireDays);
+        if (stored === 0 || stored === 7 || stored === 30) return stored;
         if (!order || !order.expiresAt) return 0;
         var created = Date.parse(order.createdAt || '');
         var expires = Date.parse(order.expiresAt || '');
@@ -5920,7 +5926,8 @@
             if (!container) return;
             container.addEventListener('click', function (ev) {
                 var btn = ev.target.closest('button[data-' + attr + ']');
-                if (!btn || btn.disabled || state.editingOrderId) return;
+                if (!btn || btn.disabled) return;
+                if (state.editingOrderId && (key === 'tradeType' || key === 'orderType')) return;
                 var val = btn.getAttribute('data-' + attr);
                 state.create[key] = key === 'expireDays' ? Number(val) : val;
                 if (key === 'tradeType' && val === 'barter') {
