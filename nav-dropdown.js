@@ -259,6 +259,21 @@
         'cargo-grid',
     ];
 
+    /** 窄屏单列时服务器 IP 固定在工具列表最后 */
+    var TOOLS_MENU_ORDER_MOBILE = [
+        'sales-terminals',
+        'blueprint-crafting',
+        'executive-hangar',
+        'minerals',
+        'missions',
+        'cargo-grid',
+        'server-ip',
+    ];
+
+    function toolsMenuOrder() {
+        return window.matchMedia('(max-width: 900px)').matches ? TOOLS_MENU_ORDER_MOBILE : TOOLS_MENU_ORDER;
+    }
+
     function toolsMenuLinkKey(href) {
         var h = String(href || '').toLowerCase();
         for (var i = 0; i < TOOLS_MENU_ORDER.length; i += 1) {
@@ -280,7 +295,7 @@
         toolsList.querySelectorAll('.nav-mega-tools-row').forEach(function (row) {
             row.remove();
         });
-        TOOLS_MENU_ORDER.forEach(function (key) {
+        toolsMenuOrder().forEach(function (key) {
             if (map[key]) toolsList.appendChild(map[key]);
         });
     }
@@ -499,6 +514,7 @@
     function applyToolsMenuLayout(toolsList) {
         if (!toolsList) return;
         var narrow = window.matchMedia('(max-width: 900px)').matches;
+        normalizeToolsMenuOrder(toolsList);
         toolsList.style.gridTemplateColumns = narrow ? 'minmax(0, 1fr)' : 'repeat(4, minmax(6.75rem, 10.25rem))';
         toolsList.style.columnGap = narrow ? '0' : '2.5rem';
         toolsList.style.rowGap = narrow ? '0.75rem' : '1.05rem';

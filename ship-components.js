@@ -11,8 +11,7 @@
             (window.USS_SC_COMPONENTS_API_BASE || window.USS_AUTH_API_BASE || window.USS_REGISTER_API_BASE)) ||
         ''
     ).replace(/\/$/, '');
-    var PAGE_SIZE = 20;
-    var ARMOR_PAGE_SIZE = 1000;
+    var PAGE_SIZE = 40;
     var LOAD_MORE_ROOT_MARGIN = 240;
     var UI_LANG_LS_KEY = 'uss_sc_catalog_ui_lang';
     var GROUP_META = {
@@ -445,6 +444,7 @@
         suggestItems: [],
         listFetchController: null,
         loadMoreController: null,
+        hydrateController: null,
         sortKey: 'size',
         sortDir: 'asc',
         blueprintExpandedByItem: {},
@@ -2719,10 +2719,11 @@
     }
 
     function getPageSize() {
-        if (state.group === 'fps_armor' || state.group === 'fps_weapon' || state.group === 'fps_magazine') {
-            return ARMOR_PAGE_SIZE;
-        }
         return PAGE_SIZE;
+    }
+
+    function shouldHydrateCatalogRemainder() {
+        return state.group && state.group !== 'ship_catalog';
     }
 
     function apiDataVersionParam() {
@@ -2765,8 +2766,10 @@
     function abortPendingFetches() {
         if (state.listFetchController) state.listFetchController.abort();
         if (state.loadMoreController) state.loadMoreController.abort();
+        if (state.hydrateController) state.hydrateController.abort();
         state.listFetchController = null;
         state.loadMoreController = null;
+        state.hydrateController = null;
     }
 
     function removeLoadMoreRow() {
@@ -6163,21 +6166,8 @@
             state.items = mergeItems([], data.items || []);
             state.total = data.total || 0;
             state.hasMore = state.items.length < state.total;
-            var extraPages = 0;
-            while (isArmorVariantGroupingEnabled() && state.hasMore && extraPages < 20) {
-                extraPages += 1;
-                state.page += 1;
-                var moreFetched = await fetchJsonWithRetry(apiUrl('/api/sc/components?' + buildQuery(state.page)), { signal: signal }, {
-                    loadingMessage: '配件索引加载中，请稍候',
-                });
-                var moreItems = (moreFetched.data && moreFetched.data.items) || [];
-                if (!moreItems.length) {
-                    state.hasMore = false;
-                    break;
-                }
-                state.items = mergeItems(state.items, moreItems);
-                if (moreFetched.data && moreFetched.data.total) state.total = moreFetched.data.total;
-                state.hasMore = state.items.length < state.total;
+            if (pendingRestore && shouldHydrateCatalogRemainder() && state.hasMore) {
+                await hydrateCatalogRemainder(signal);
             }
             syncBodyMode();
             updateSortHeaders();
@@ -6208,11 +6198,60 @@
         } finally {
             state.loading = false;
             state.listFetchController = null;
-            scheduleCheckLoadMore();
+            if (!pendingRestore && shouldHydrateCatalogRemainder() && state.hasMore) {
+                startCatalogRemainderHydrate();
+            } else {
+                scheduleCheckLoadMore();
+            }
         }
     }
 
+    async function hydrateCatalogRemainder(signal) {
+        var extraPages = 0;
+        while (state.hasMore && extraPages < 40) {
+            if (signal && signal.aborted) return;
+            extraPages += 1;
+            var nextPage = state.page + 1;
+            var res = await fetch(apiUrl('/api/sc/components?' + buildQuery(nextPage)), { signal: signal });
+            var data = await res.json();
+            if (!res.ok || !data.ok) throw new Error((data && data.message) || '加载失败');
+            var incoming = data.items || [];
+            if (!incoming.length) {
+                state.hasMore = false;
+                break;
+            }
+            state.page = nextPage;
+            if (data.total != null) state.total = data.total;
+            var snap = snapshotExpandedState();
+            state.items = mergeItems(state.items, incoming);
+            state.hasMore = state.items.length < state.total;
+            if (isArmorVariantGroupingEnabled() || (state.pinnedIds || []).length) {
+                renderCatalog(snap);
+            } else {
+                appendTableRows(incoming);
+            }
+            updateMetaBar();
+        }
+    }
+
+    function startCatalogRemainderHydrate() {
+        if (state.hydrateController) state.hydrateController.abort();
+        state.hydrateController = new AbortController();
+        var signal = state.hydrateController.signal;
+        hydrateCatalogRemainder(signal)
+            .catch(function (e) {
+                if (e && e.name === 'AbortError') return;
+            })
+            .finally(function () {
+                if (state.hydrateController && state.hydrateController.signal === signal) {
+                    state.hydrateController = null;
+                }
+                scheduleCheckLoadMore();
+            });
+    }
+
     async function loadMore() {
+        if (state.hydrateController) return;
         if ((!els.body && !els.cardGrid) || state.loading || state.loadingMore || !state.hasMore) return;
         var expandedSnapshot = snapshotExpandedState();
         state.loadingMore = true;

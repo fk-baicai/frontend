@@ -624,6 +624,9 @@ body.home-page-body .community-post-card {
   grid-template-columns: minmax(0, 1fr) !important;
   width: 100%;
  }
+ #navMegaTools .nav-mega-link[href*="server-ip"] {
+  order: 100;
+ }
  #navMegaTools .nav-mega-link-title {
   white-space: nowrap !important;
   overflow: hidden !important;

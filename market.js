@@ -1119,7 +1119,7 @@
     function marketThumbUrl(url) {
         var u = String(url || '').trim();
         if (!u) return '';
-        if (/\/api\/sc\/components\/image\//.test(u)) {
+        if (/\/api\/sc\/components\/image\//.test(u) || /\/api\/market\/other-images\//i.test(u)) {
             if (/[?&]size=/.test(u)) return u;
             return u + (u.indexOf('?') >= 0 ? '&' : '?') + 'size=thumb';
         }
