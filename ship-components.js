@@ -1213,11 +1213,7 @@
         var hit = document.createElement('a');
         hit.className = 'sc-item-card__hit';
         if (id) {
-            hit.href = componentDetailUrl(id);
-            hit.addEventListener('click', function () {
-                rememberListReturnState(item.id_item);
-                rememberComponentDetailId(id);
-            });
+            bindComponentDetailAnchor(hit, item, id);
         } else {
             hit.removeAttribute('href');
         }
@@ -1652,6 +1648,19 @@
         return list.replace(/ship-components(\.html)?$/i, function (_m, ext) {
             return 'ship-component-detail' + (ext || '');
         });
+    }
+
+    function bindComponentDetailAnchor(el, item, componentId) {
+        if (!el || !componentId) return;
+        el.href = componentDetailUrl(componentId);
+        el.target = '_blank';
+        el.rel = 'noopener noreferrer';
+        var stashListReturn = function () {
+            rememberListReturnState(item && item.id_item);
+            rememberComponentDetailId(componentId);
+        };
+        el.addEventListener('mousedown', stashListReturn);
+        el.addEventListener('click', stashListReturn);
     }
 
     function componentDetailUrl(idItem) {
@@ -5487,13 +5496,7 @@
             var link = document.createElement('a');
             link.className = 'sc-name-link' + (catalogUs ? ' sc-name-link--us' : ' sc-name-link--cn');
             if (componentId) {
-                link.href = componentDetailUrl(componentId);
-                var stashListReturn = function () {
-                    rememberListReturnState(item.id_item);
-                    rememberComponentDetailId(componentId);
-                };
-                link.addEventListener('mousedown', stashListReturn);
-                link.addEventListener('click', stashListReturn);
+                bindComponentDetailAnchor(link, item, componentId);
             } else {
                 link.removeAttribute('href');
             }
