@@ -847,6 +847,27 @@
         if (/[\u4e00-\u9fff]/.test(needle)) return true;
         return needle.length >= 2;
     }
+    function normCompactSearch(s) {
+        return String(s || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\u4e00-\u9fff]+/g, ' ')
+            .trim()
+            .replace(/\s+/g, '');
+    }
+    function superSearchRank(haystack, needle) {
+        var n = normCompactSearch(needle);
+        if (!n) return -1;
+        var h = normCompactSearch(haystack);
+        if (h) {
+            if (h.indexOf(n) === 0) return 0;
+            if (h.indexOf(n) >= 0) return 1;
+        }
+        var rawHay = String(haystack || '').toLowerCase();
+        var rawNeedle = String(needle || '').toLowerCase().trim();
+        if (rawNeedle && rawHay.indexOf(rawNeedle) === 0) return 0;
+        if (rawNeedle && rawHay.indexOf(rawNeedle) >= 0) return 1;
+        return -1;
+    }
     var searchHitsController = null;
     var searchHitsToken = 0;
     function renderHitRows(found, pool, extra) {
@@ -880,12 +901,11 @@
         var found = [];
         catalog.forEach(function (row) {
             if ((row.side || 'buy') !== state.side) return;
-            var atName = (row.nameZh || '').toLowerCase().indexOf(needle);
-            var atEn = (row.name || '').toLowerCase().indexOf(needle);
-            var at = atName >= 0 ? atName : atEn;
-            if (at < 0) at = row.blob.indexOf(needle);
-            if (at < 0) return;
-            var rank = (atName === 0 || atEn === 0) ? 0 : (atName >= 0 || atEn >= 0 ? 1 : 2);
+            var rank = superSearchRank(row.nameZh, needle);
+            if (rank < 0) rank = superSearchRank(row.name, needle);
+            if (rank < 0) rank = superSearchRank(row.blob, needle);
+            if (rank < 0) return;
+            if (rank === 1 && superSearchRank(row.nameZh, needle) === 0) rank = 0;
             found.push({ row: row, rank: rank });
         });
         found.sort(function (a, b) {
@@ -898,7 +918,7 @@
         renderHitRows(found, pool, pool.length - Math.min(pool.length, 40));
     }
     function renderHits() {
-        var needle = els.superInput.value.trim().toLowerCase();
+        var needle = els.superInput.value.trim();
         if (!queryReady(needle)) {
             hideHits();
             return;
@@ -914,13 +934,31 @@
         els.results.innerHTML = '<p class="st-hit-empty">正在全站搜索' + (state.side === 'sell' ? '收购' : '在售') + '物品…</p>';
         els.results.hidden = false;
         els.superInput.setAttribute('aria-expanded', 'true');
+        function showSuperSearchUnavailable(statusHint) {
+            var hint = statusHint ? '（' + statusHint + '）' : '';
+            els.results.innerHTML =
+                '<p class="st-hit-empty">全站搜索接口不可用' +
+                hint +
+                '。需要家里 worker 已部署带 <code>/api/sc/sales-terminals/search</code> 的 backend；部署后刷新即可，不必先选终端。' +
+                '也可在上方选好星系/站点后进终端列表查找。</p>';
+            els.results.hidden = false;
+            els.superInput.setAttribute('aria-expanded', 'true');
+        }
         fetch(apiUrl('/api/sc/sales-terminals/search?' + params.toString()), { signal: searchHitsController.signal })
-            .then(function (res) { return res.json(); })
+            .then(function (res) {
+                if (!res.ok) {
+                    var err = new Error('search_http');
+                    err.status = res.status;
+                    throw err;
+                }
+                return res.json();
+            })
             .then(function (body) {
                 if (token !== searchHitsToken) return;
-                if (!els.superInput || els.superInput.value.trim().toLowerCase() !== needle) return;
+                if (!els.superInput || els.superInput.value.trim() !== needle) return;
                 if (!body || !body.ok || !Array.isArray(body.items)) {
-                    catalogHits(needle);
+                    if (catalog.length) catalogHits(needle);
+                    else showSuperSearchUnavailable('接口返回异常');
                     return;
                 }
                 var rows = body.items;
@@ -932,11 +970,11 @@
             .catch(function (err) {
                 if (err && err.name === 'AbortError') return;
                 if (token !== searchHitsToken) return;
-                if (!els.superInput || els.superInput.value.trim().toLowerCase() !== needle) return;
+                if (!els.superInput || els.superInput.value.trim() !== needle) return;
                 if (catalog.length) catalogHits(needle);
                 else {
-                    els.results.innerHTML = '<p class="st-hit-empty">全站搜索暂时不可用，请先选定终端浏览。</p>';
-                    els.results.hidden = false;
+                    var statusHint = err && err.status ? 'HTTP ' + err.status : '网络或接口未就绪';
+                    showSuperSearchUnavailable(statusHint);
                 }
             });
     }
