@@ -86,6 +86,7 @@
             if (action.sync === 'wiki') return runScSync('wiki');
             if (action.sync === 'localization') return runScLocalizationSync(false);
             if (action.sync === 'blueprints') return runScBlueprintSync();
+            if (action.sync === 'sales_terminals') return runScSalesTerminalsSync();
             if (action.sync === 'localization_then_components') {
                 return runScLocalizationSync(false).then(function () {
                     return runScSync('wiki').then(function () {
@@ -1247,6 +1248,40 @@
             }
         } catch (e) {
             hint.textContent = '无法读取 SC 配置状态';
+        }
+    }
+
+    async function runScSalesTerminalsSync() {
+        var s = loadSess();
+        var errEl = document.getElementById('scSyncErr');
+        var statusEl = document.getElementById('scSyncStatus');
+        if (errEl) errEl.hidden = true;
+        setBriefStatus(statusEl, '');
+        setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
+        try {
+            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-sales-terminals', {
+                method: 'POST',
+                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
+                body: '{}',
+            });
+            var data = await r.json();
+            if (!r.ok || !data.ok) throw new Error((data && data.message) || '终端同步失败');
+            var res = data.result || {};
+            setBriefStatus(
+                statusEl,
+                '终端在售已更新 · 游戏版本 ' + (res.game_version || '—') + ' · ' + (res.listings || 0) + ' 条在售'
+            );
+            loadScSyncLog();
+            loadScAdminStatus();
+            loadScUpdateChecklist();
+        } catch (e) {
+            if (errEl) {
+                errEl.textContent = (e && e.message) || '终端同步失败';
+                errEl.hidden = false;
+            }
+            setBriefStatus(statusEl, (e && e.message) || '失败', true);
+        } finally {
+            setButtonsDisabled(SC_SYNC_BUTTON_IDS, false);
         }
     }
 

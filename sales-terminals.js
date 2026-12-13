@@ -8,6 +8,7 @@
     var hits = [];
     var hitIndex = -1;
     var hitSystem = '';
+    var pendingSuperQuery = '';
     var state = { side: 'buy', group: '', system: '', planet: '', moon: '', place: '', shop: '', cat: '' };
     var openSections = {};
     var els = {
@@ -37,6 +38,28 @@
     }
     function scuCat(id) {
         return id >= 9101 && id <= 9105;
+    }
+    function foodDrinkCat(id) {
+        return id === 62 || id === 63;
+    }
+    function wikiMediaFull(url) {
+        var s = String(url || '').trim();
+        if (!s || s.indexOf('http') !== 0) return '';
+        return s.split('?')[0];
+    }
+    function wikiMediaThumb(url, width) {
+        var s = String(url || '').trim();
+        if (!s || s.indexOf('media.starcitizen.tools') < 0) return s;
+        var clean = wikiMediaFull(s);
+        if (clean.indexOf('/thumb/') >= 0) return s;
+        var prefix = 'https://media.starcitizen.tools/';
+        var low = clean.toLowerCase();
+        if (low.indexOf(prefix) !== 0) return s;
+        var path = clean.slice(prefix.length);
+        var file = path.split('/').pop();
+        if (!path || !file) return s;
+        var px = width > 0 ? width : 320;
+        return prefix + 'thumb/' + path + '/' + px + 'px-' + file;
     }
     function money(n, item) {
         var unit = item && scuCat(item[2]) ? ' / SCU' : '';
@@ -305,6 +328,7 @@
         state.place = q.get('place') || '';
         state.shop = q.get('shop') || '';
         state.cat = q.get('cat') || '';
+        pendingSuperQuery = String(q.get('q') || '').trim();
         var linked = shopByCode(state.shop);
         if (linked) {
             state.system = linked.system;
@@ -580,16 +604,18 @@
         } else {
         var wikiPhoto = item[6] && String(item[6]).indexOf('http') === 0 ? String(item[6]) : '';
         var imageId = item[4] ? String(item[4]).trim() : '';
-        var localId = imageId && imageId.indexOf('term-') !== 0 && item[2] !== 102 && item[2] !== 9001 && !scuCat(item[2]) ? imageId : '';
-        if (localId) {
+        var localId = imageId && imageId.indexOf('term-') !== 0 && item[2] !== 102 && item[2] !== 9001 && !scuCat(item[2]) && !foodDrinkCat(item[2]) ? imageId : '';
+        var wikiFull = wikiPhoto ? wikiMediaFull(wikiPhoto) : '';
+        var wikiThumb = wikiPhoto ? wikiMediaThumb(wikiPhoto, 320) : '';
+        if (wikiPhoto) {
+            photo = '<button type="button" class="st-detail-photo-btn" data-full="' + escapeHtml(wikiFull || wikiPhoto) + '">' +
+                '<img class="st-detail-photo" src="' + escapeHtml(wikiThumb || wikiPhoto) + '" alt="" decoding="async" onerror="if(this.dataset.fallback){this.src=this.dataset.fallback;this.removeAttribute(\'data-fallback\')}else if(this.parentElement)this.parentElement.remove()" data-fallback="' + escapeHtml(wikiFull && wikiThumb !== wikiFull ? wikiFull : '') + '">' +
+                '</button>';
+        } else if (localId) {
             var localFull = apiUrl('/api/sc/components/image/' + encodeURIComponent(localId) + '?local=1');
             var localThumb = localFull + '&size=thumb';
-            photo = '<button type="button" class="st-detail-photo-btn" data-full="' + escapeHtml(localFull) + '" data-wiki="' + escapeHtml(wikiPhoto) + '">' +
-                '<img class="st-detail-photo" src="' + escapeHtml(localThumb) + '" alt="" data-wiki="' + escapeHtml(wikiPhoto) + '" onerror="this.onerror=null;if(this.dataset.wiki){this.src=this.dataset.wiki;var b=this.parentElement;if(b)b.setAttribute(\'data-full\',this.dataset.wiki)}else if(this.parentElement)this.parentElement.remove()">' +
-                '</button>';
-        } else if (wikiPhoto) {
-            photo = '<button type="button" class="st-detail-photo-btn" data-full="' + escapeHtml(wikiPhoto) + '">' +
-                '<img class="st-detail-photo" src="' + escapeHtml(wikiPhoto) + '" alt="" onerror="this.parentElement.remove()">' +
+            photo = '<button type="button" class="st-detail-photo-btn" data-full="' + escapeHtml(localFull) + '">' +
+                '<img class="st-detail-photo" src="' + escapeHtml(localThumb) + '" alt="" decoding="async" onerror="this.parentElement&&this.parentElement.remove()">' +
                 '</button>';
         }
         }
@@ -613,12 +639,12 @@
             els.shopPath.hidden = true;
             els.shopCount.textContent = '…';
             els.cats.innerHTML = '';
-            els.list.innerHTML = '<p class="st-empty">正在读取这个星系的' + (state.side === 'sell' ? '收购' : '在售') + '物品。</p>';
+            els.list.innerHTML = '<p class="st-empty">正在读取这台终端的' + (state.side === 'sell' ? '收购' : '在售') + '物品。</p>';
             renderDetail(null, null);
-            ensureSystem(shop.system).then(function () {
+            ensureShop(shop).then(function () {
                 if (shopByCode(state.shop) === shop) renderKiosk();
             }).catch(function () {
-                els.list.innerHTML = '<p class="st-empty">这个星系的在售物品没有读到。</p>';
+                els.list.innerHTML = '<p class="st-empty">这台终端的在售物品没有读到。</p>';
             });
             return;
         }
@@ -740,6 +766,7 @@
         if (els.title) els.title.textContent = state.group ? groupLabel(state.group) : '终端';
         syncSideButtons();
         renderLocate();
+        prefetchPlaceShops();
         renderKiosk();
         writeQuery();
     }
@@ -809,7 +836,7 @@
         var regionIcon = row.planetKey === '__stations__' ? ICO.station : ICO.planet;
         return [
             locBit(ICO.system, biHtml(row.systemZh, row.system)),
-            locBit(regionIcon, escapeHtml(row.planet)),
+            locBit(regionIcon, escapeHtml(row.planetKey ? planetLabel(row.planetKey) : row.planet)),
             row.moon && row.moon !== '__surface__' ? locBit(ICO.planet, row.moon === '__lagrange__' ? '拉格朗日点' : biHtml(row.moonZh, row.moon)) : '',
             locBit(ICO.station, biHtml(row.placeZh, row.place)),
             locBit(ICO.shop, biHtml(row.shopZh, row.shop)),
@@ -820,52 +847,14 @@
         if (/[\u4e00-\u9fff]/.test(needle)) return true;
         return needle.length >= 2;
     }
-    function renderHits() {
-        var needle = els.superInput.value.trim().toLowerCase();
-        if (!queryReady(needle)) {
-            hideHits();
-            return;
-        }
-        var pendingSystems = systemsNeeded();
-        if (pendingSystems.length && !searchLoad) {
-            var nextSystem = state.system && pendingSystems.indexOf(state.system) >= 0 ? state.system : pendingSystems[0];
-            searchLoad = ensureSystem(nextSystem).then(function () {
-                searchLoad = null;
-                if (els.superInput && els.superInput.value.trim().toLowerCase() === needle) renderHits();
-            }).catch(function () {
-                searchLoad = null;
-                if (els.superInput && els.superInput.value.trim().toLowerCase() === needle) renderHits();
-            });
-        }
-        if (!catalog.length) {
-            els.results.innerHTML = '<p class="st-hit-empty">' + (pendingSystems.length ? ('正在读取已打开星系的' + (state.side === 'sell' ? '收购' : '在售') + '物品。') : '搜索索引还在准备，稍等一下。') + '</p>';
-            els.results.hidden = false;
-            els.superInput.setAttribute('aria-expanded', 'true');
-            return;
-        }
-        var found = [];
-            catalog.forEach(function (row) {
-            if ((row.side || 'buy') !== state.side) return;
-            var atName = (row.nameZh || '').toLowerCase().indexOf(needle);
-            var atEn = (row.name || '').toLowerCase().indexOf(needle);
-            var at = atName >= 0 ? atName : atEn;
-            if (at < 0) at = row.blob.indexOf(needle);
-            if (at < 0) return;
-            var rank = (atName === 0 || atEn === 0) ? 0 : (atName >= 0 || atEn >= 0 ? 1 : 2);
-            found.push({ row: row, rank: rank });
-        });
-        found.sort(function (a, b) {
-            if (a.rank !== b.rank) return a.rank - b.rank;
-            var byName = a.row.name.localeCompare(b.row.name, 'en');
-            if (byName) return byName;
-            return a.row.shop.localeCompare(b.row.shop, 'en');
-        });
+    var searchHitsController = null;
+    var searchHitsToken = 0;
+    function renderHitRows(found, pool, extra) {
         var systems = sortSystems(found.map(function (entry) { return entry.row.system; }));
         if (hitSystem && systems.indexOf(hitSystem) < 0) hitSystem = '';
-        var pool = hitSystem ? found.filter(function (entry) { return entry.row.system === hitSystem; }) : found;
-        var extra = 0;
-        hits = pool.slice(0, 40).map(function (entry) { return entry.row; });
-        extra = pool.length - hits.length;
+        var list = pool.slice(0, 40).map(function (entry) { return entry.row; });
+        extra = typeof extra === 'number' ? extra : pool.length - list.length;
+        hits = list;
         hitIndex = hits.length ? 0 : -1;
         var filters = '<div class="st-hit-systems" role="group" aria-label="按星系筛选">' +
             '<button type="button" class="st-hit-sys' + (hitSystem ? '' : ' is-on') + '" data-hit-system="">全部<span class="st-hit-sys-n">' + found.length + '</span></button>' +
@@ -882,10 +871,74 @@
         } else {
             els.results.innerHTML = filters + hits.map(function (row, index) {
                 return '<button type="button" class="st-hit' + (index === hitIndex ? ' is-active' : '') + '" role="option" data-hit="' + index + '"><span class="st-hit-top"><span class="st-hit-name">' + biHtml(row.nameZh, row.name) + '</span><span class="st-hit-price">' + money(row.price, row.unit === 'scu' ? [0, 0, 9101] : null) + '</span></span><span class="st-hit-loc">' + locLine(row) + '</span></button>';
-            }).join('') + (extra ? '<p class="st-hit-empty">还有 ' + extra + ' 条，继续输入可以缩小范围。</p>' : '') + (pendingSystems.length || indexQueue.length ? '<p class="st-hit-empty">其余星系还在读取，结果会继续补上。</p>' : '');
+            }).join('') + (extra > 0 ? '<p class="st-hit-empty">还有 ' + extra + ' 条，继续输入可以缩小范围。</p>' : '');
         }
         els.results.hidden = false;
         els.superInput.setAttribute('aria-expanded', 'true');
+    }
+    function catalogHits(needle) {
+        var found = [];
+        catalog.forEach(function (row) {
+            if ((row.side || 'buy') !== state.side) return;
+            var atName = (row.nameZh || '').toLowerCase().indexOf(needle);
+            var atEn = (row.name || '').toLowerCase().indexOf(needle);
+            var at = atName >= 0 ? atName : atEn;
+            if (at < 0) at = row.blob.indexOf(needle);
+            if (at < 0) return;
+            var rank = (atName === 0 || atEn === 0) ? 0 : (atName >= 0 || atEn >= 0 ? 1 : 2);
+            found.push({ row: row, rank: rank });
+        });
+        found.sort(function (a, b) {
+            if (a.rank !== b.rank) return a.rank - b.rank;
+            var byName = a.row.name.localeCompare(b.row.name, 'en');
+            if (byName) return byName;
+            return a.row.shop.localeCompare(b.row.shop, 'en');
+        });
+        var pool = hitSystem ? found.filter(function (entry) { return entry.row.system === hitSystem; }) : found;
+        renderHitRows(found, pool, pool.length - Math.min(pool.length, 40));
+    }
+    function renderHits() {
+        var needle = els.superInput.value.trim().toLowerCase();
+        if (!queryReady(needle)) {
+            hideHits();
+            return;
+        }
+        var token = ++searchHitsToken;
+        if (searchHitsController) searchHitsController.abort();
+        searchHitsController = new AbortController();
+        var params = new URLSearchParams();
+        params.set('q', needle);
+        if (state.side === 'sell') params.set('side', 'sell');
+        if (hitSystem) params.set('system', hitSystem);
+        params.set('limit', '80');
+        els.results.innerHTML = '<p class="st-hit-empty">正在全站搜索' + (state.side === 'sell' ? '收购' : '在售') + '物品…</p>';
+        els.results.hidden = false;
+        els.superInput.setAttribute('aria-expanded', 'true');
+        fetch(apiUrl('/api/sc/sales-terminals/search?' + params.toString()), { signal: searchHitsController.signal })
+            .then(function (res) { return res.json(); })
+            .then(function (body) {
+                if (token !== searchHitsToken) return;
+                if (!els.superInput || els.superInput.value.trim().toLowerCase() !== needle) return;
+                if (!body || !body.ok || !Array.isArray(body.items)) {
+                    catalogHits(needle);
+                    return;
+                }
+                var rows = body.items;
+                var found = rows.map(function (row) { return { row: row, rank: 0 }; });
+                var pool = hitSystem ? found.filter(function (entry) { return entry.row.system === hitSystem; }) : found;
+                var extra = Math.max(0, (body.total || pool.length) - Math.min(pool.length, 40));
+                renderHitRows(found, pool, extra);
+            })
+            .catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                if (token !== searchHitsToken) return;
+                if (!els.superInput || els.superInput.value.trim().toLowerCase() !== needle) return;
+                if (catalog.length) catalogHits(needle);
+                else {
+                    els.results.innerHTML = '<p class="st-hit-empty">全站搜索暂时不可用，请先选定终端浏览。</p>';
+                    els.results.hidden = false;
+                }
+            });
     }
     function openHit(row) {
         if (!row) return;
@@ -1035,8 +1088,9 @@
     var indexedShop = {};
     var indexQueue = [];
     var indexTimer = 0;
-    var systemLoads = {};
-    var searchLoad = null;
+    var shopLoads = {};
+    var placePrefetchKey = '';
+    var placePrefetchLoad = null;
     function pushCatalogItem(shop, item, side) {
         catalog.push({
             name: item[0],
@@ -1089,66 +1143,67 @@
         indexQueue.push(shop);
         if (!indexTimer) indexTimer = setTimeout(drainIndex, 0);
     }
-    function systemsNeeded() {
-        var names = [];
-        (data && data.shops || []).forEach(function (shop) {
-            if (!shop.system || Array.isArray(shop.items) || names.indexOf(shop.system) >= 0) return;
-            names.push(shop.system);
-        });
-        return names;
+    function applyShopPayload(shop, row) {
+        if (!shop || !row) return;
+        shop.items = Array.isArray(row.items) ? row.items : [];
+        shop.sells = Array.isArray(row.sells) ? row.sells : [];
+        queueIndex(shop);
     }
-    function catalogSearchReady() {
-        return !systemsNeeded().length && !indexQueue.length && !indexTimer;
+    function shopNeedsPayload(shop) {
+        return listings(shop) === null;
     }
-    function ensureSystem(name) {
-        if (!name) return Promise.resolve();
-        if (!systemsNeeded().length || systemsNeeded().indexOf(name) < 0) return Promise.resolve();
-        if (systemLoads[name]) return systemLoads[name];
-        function mergeSystemRows(rows) {
-            var byId = {};
-            rows.forEach(function (row) {
-                if (!row) return;
-                byId[row.id] = row;
-                byId[String(row.id)] = row;
-            });
-            (data.shops || []).forEach(function (shop) {
-                if (shop.system !== name) return;
-                if (Array.isArray(shop.items) && shop.items.length) return;
-                var row = byId[shop.id] || byId[String(shop.id)] || {};
-                shop.items = Array.isArray(row.items) ? row.items : [];
-                shop.sells = Array.isArray(row.sells) ? row.sells : [];
-                queueIndex(shop);
-            });
-        }
-        var systemPath = apiUrl('/api/sc/sales-terminals/system/' + encodeURIComponent(name));
-        systemLoads[name] = fetchJson(systemPath, 'sales-terminals-data.json?v=31').then(function (json) {
-            var rows = [];
-            if (json && json.system === name && Array.isArray(json.shops)) {
-                rows = json.shops;
-            } else if (json && Array.isArray(json.shops)) {
-                rows = json.shops.filter(function (shop) { return shop.system === name; });
-            }
-            mergeSystemRows(rows);
-            var pending = (data.shops || []).filter(function (shop) {
-                if (shop.system !== name) return false;
-                var n = state.side === 'sell' ? shop.sellCount : shop.itemCount;
-                var arr = state.side === 'sell' ? shop.sells : shop.items;
-                return Number(n) > 0 && (!Array.isArray(arr) || !arr.length);
-            });
-            if (pending.length) {
-                return fetch('sales-terminals-data.json?v=31').then(function (res) {
-                    if (!res.ok) return;
+    function ensureShop(shop) {
+        if (!shop || !shopNeedsPayload(shop)) return Promise.resolve();
+        var id = shop.id;
+        if (shopLoads[id]) return shopLoads[id];
+        var shopPath = apiUrl('/api/sc/sales-terminals/shop/' + encodeURIComponent(id));
+        shopLoads[id] = fetch(shopPath)
+            .then(function (res) {
+                if (!res.ok) throw new Error('status');
+                return res.json();
+            })
+            .then(function (json) {
+                if (!json || !json.ok) throw new Error('bad');
+                applyShopPayload(shop, json);
+            })
+            .catch(function () {
+                return fetch('sales-terminals-data.json?v=32').then(function (res) {
+                    if (!res.ok) throw new Error('fallback');
                     return res.json();
                 }).then(function (full) {
-                    if (!full || !Array.isArray(full.shops)) return;
-                    mergeSystemRows(full.shops.filter(function (shop) { return shop.system === name; }));
-                }).catch(function () {});
-            }
-        }).catch(function (err) {
-            delete systemLoads[name];
-            throw err;
+                    if (!full || !Array.isArray(full.shops)) throw new Error('fallback');
+                    var row = full.shops.filter(function (entry) { return entry.id === shop.id; })[0];
+                    if (!row) throw new Error('missing');
+                    applyShopPayload(shop, row);
+                });
+            })
+            .catch(function (err) {
+                delete shopLoads[id];
+                throw err;
+            });
+        return shopLoads[id];
+    }
+    function ensureShops(shops) {
+        var pending = (shops || []).filter(shopNeedsPayload);
+        if (!pending.length) return Promise.resolve();
+        return Promise.all(pending.map(ensureShop));
+    }
+    function prefetchPlaceShops() {
+        if (!state.place) {
+            placePrefetchKey = '';
+            return;
+        }
+        var key = [state.system, state.planet, state.moon, state.place].join('|');
+        if (key === placePrefetchKey && placePrefetchLoad) return;
+        placePrefetchKey = key;
+        var here = scoped('place');
+        if (!here.some(shopNeedsPayload)) return;
+        placePrefetchLoad = ensureShops(here).then(function () {
+            if (placePrefetchKey !== key) return;
+            renderKiosk();
+        }).catch(function () {
+            if (placePrefetchKey === key) placePrefetchLoad = null;
         });
-        return systemLoads[name];
     }
     fetchJson(apiUrl('/api/sc/ship-card-map'), 'ship-cards.json?v=2')
         .then(function (json) {
@@ -1159,7 +1214,7 @@
         .catch(function () {});
     var catalogReady = false;
     Promise.all([
-        fetchJson(apiUrl('/api/sc/sales-terminals'), 'sales-terminals-data.json?v=31'),
+        fetchJson(apiUrl('/api/sc/sales-terminals'), 'sales-terminals-data.json?v=32'),
         fetchJson('sales-place-parents.json?v=3').catch(function () { return { zh: {}, places: {} }; }),
     ])
         .then(function (pair) {
@@ -1172,11 +1227,12 @@
             (data.categories || []).forEach(function (cat) { catById[cat.id] = cat; });
             els.status.hidden = true;
             readQuery();
-            (data.shops || []).forEach(function (shop) {
-                if (Array.isArray(shop.items)) queueIndex(shop);
-            });
             render();
-            if (state.system) ensureSystem(state.system).then(render);
+            if (pendingSuperQuery && els.superInput) {
+                els.superInput.value = pendingSuperQuery;
+                pendingSuperQuery = '';
+                setTimeout(renderHits, 0);
+            }
         })
         .catch(function () {
             els.status.textContent = '终端数据加载失败。';

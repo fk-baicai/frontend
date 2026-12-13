@@ -207,12 +207,25 @@
             justify-content: center;
             overflow: hidden;
         }
+        button.mkt-other-img-card__media {
+            border: 0;
+            padding: 0;
+            cursor: zoom-in;
+        }
+        button.mkt-other-img-card__media:focus-visible {
+            outline: 2px solid rgba(142, 224, 255, 0.85);
+            outline-offset: 2px;
+        }
         .mkt-other-img-card__media img {
             width: 56px;
             height: 56px;
             max-width: 56px;
             max-height: 56px;
             object-fit: contain;
+        }
+        .mkt-other-img-card__media--empty {
+            border: 1px dashed rgba(142, 224, 255, 0.22);
+            background: rgba(0, 0, 0, 0.12);
         }
         .mkt-other-img-card__body {
             flex: 1 1 auto;
@@ -255,13 +268,20 @@
             color: #8ee0ff;
             font-size: 0.8rem;
             white-space: nowrap;
+            background: transparent;
+            font-family: inherit;
+            line-height: 1.25;
         }
-        .mkt-other-img-card__upload input {
-            position: absolute;
-            width: 1px;
-            height: 1px;
-            overflow: hidden;
-            clip: rect(0, 0, 0, 0);
+        .mkt-other-img-card__upload:hover {
+            border-color: rgba(142, 224, 255, 0.55);
+            color: #b8ecff;
+        }
+        .mkt-other-img-card__upload:focus-visible {
+            outline: 2px solid rgba(142, 224, 255, 0.85);
+            outline-offset: 2px;
+        }
+        .mkt-other-img-card__file {
+            display: none;
         }
         .mkt-other-img-card .btn-secondary {
             margin: 0;
@@ -2688,7 +2708,7 @@
             </section>
             <section id="secMarketOtherImages" style="display: none;">
                 <h2>商城其他 / 积分图片</h2>
-                <p class="hint">给「其他」预设物品和签到积分换默认图。挂单时用户没自己传图就用这里的图。中文来自汉化库，英文是物品英文名。</p>
+                <p class="hint">给「其他」预设物品和签到积分换默认图。挂单时用户没自己传图就用这里的图。中文来自汉化库，英文是物品英文名。点击左侧缩略图可查看源图。</p>
                 <p id="marketOtherImgErr" class="err" hidden></p>
                 <div id="marketOtherImgGrid" class="mkt-other-img-grid"></div>
             </section>
@@ -3355,7 +3375,7 @@
     <script src="auth-api.js?v=19"></script>
     <script src="admin-step-up.js?v=4"></script>
     <script src="admin-sc-image-review.js?v=12"></script>
-    <script src="admin-market-other-images.js?v=3"></script>
+    <script src="admin-market-other-images.js?v=6"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script>
         (function () {
