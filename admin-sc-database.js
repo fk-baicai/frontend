@@ -490,7 +490,31 @@
         listEl.querySelectorAll('[data-update-action]').forEach(function (btn) {
             btn.onclick = function () {
                 var i = parseInt(btn.getAttribute('data-update-action'), 10);
-                if (!isNaN(i) && data.items[i]) triggerUpdateAction(data.items[i].action);
+                if (isNaN(i) || !data.items[i]) return;
+                var action = data.items[i].action;
+                var label = (action && action.label) || '处理中…';
+                var summaryEl = document.getElementById('scUpdateSummary');
+                var errEl = document.getElementById('scUpdateErr');
+                if (errEl) errEl.hidden = true;
+                btn.disabled = true;
+                var prevLabel = btn.textContent;
+                btn.textContent = '处理中…';
+                if (summaryEl) summaryEl.textContent = '正在执行：' + label + '（可能需数分钟）…';
+                Promise.resolve(triggerUpdateAction(action))
+                    .then(function () {
+                        loadScUpdateChecklist();
+                    })
+                    .catch(function (e) {
+                        if (errEl) {
+                            errEl.textContent = (e && e.message) || '操作失败';
+                            errEl.hidden = false;
+                        }
+                        if (summaryEl) summaryEl.textContent = (e && e.message) || '操作失败';
+                    })
+                    .finally(function () {
+                        btn.disabled = false;
+                        btn.textContent = prevLabel;
+                    });
             };
         });
     }
@@ -1253,34 +1277,56 @@
 
     async function runScSalesTerminalsSync() {
         var s = loadSess();
-        var errEl = document.getElementById('scSyncErr');
+        var errEl = document.getElementById('scUpdateErr') || document.getElementById('scSyncErr');
+        var summaryEl = document.getElementById('scUpdateSummary');
         var statusEl = document.getElementById('scSyncStatus');
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
+        if (summaryEl) summaryEl.textContent = '正在拉取 UEX 终端在售（约数分钟，请勿关闭页面）…';
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var abortTimer = controller
+            ? setTimeout(function () {
+                  controller.abort();
+              }, 50 * 60 * 1000)
+            : null;
         try {
             var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-sales-terminals', {
                 method: 'POST',
                 headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
                 body: '{}',
+                signal: controller ? controller.signal : undefined,
             });
             var data = await r.json();
             if (!r.ok || !data.ok) throw new Error((data && data.message) || '终端同步失败');
             var res = data.result || {};
-            setBriefStatus(
-                statusEl,
-                '终端在售已更新 · 游戏版本 ' + (res.game_version || '—') + ' · ' + (res.listings || 0) + ' 条在售'
-            );
+            var warn =
+                res.warnings && res.warnings.length ? ' · ' + res.warnings.join('；') : '';
+            var line =
+                '终端在售已更新 · 游戏版本 ' +
+                (res.game_version || '—') +
+                ' · ' +
+                (res.listings || 0) +
+                ' 条在售' +
+                warn;
+            setBriefStatus(statusEl, line);
+            if (summaryEl) summaryEl.textContent = line;
             loadScSyncLog();
             loadScAdminStatus();
             loadScUpdateChecklist();
         } catch (e) {
+            var msg =
+                e && e.name === 'AbortError'
+                    ? '终端同步超过 50 分钟已中止，请稍后重试或到服务器日志查看进度'
+                    : (e && e.message) || '终端同步失败';
             if (errEl) {
-                errEl.textContent = (e && e.message) || '终端同步失败';
+                errEl.textContent = msg;
                 errEl.hidden = false;
             }
-            setBriefStatus(statusEl, (e && e.message) || '失败', true);
+            if (summaryEl) summaryEl.textContent = msg;
+            setBriefStatus(statusEl, msg, true);
         } finally {
+            if (abortTimer) clearTimeout(abortTimer);
             setButtonsDisabled(SC_SYNC_BUTTON_IDS, false);
         }
     }
