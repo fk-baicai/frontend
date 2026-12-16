@@ -461,6 +461,7 @@
     }
 
     function paintPseudo(node, copy, pseudo, scale) {
+        if (node && node.classList && node.classList.contains('sc-sort-btn')) return;
         var pcs;
         try { pcs = getComputedStyle(node, pseudo); } catch (e) { return; }
         if (!pcs) return;
@@ -787,8 +788,12 @@
                 layer.appendChild(copy);
                 return;
             }
-            paintPseudo(node, copy, '::before', scale);
-            paintPseudo(node, copy, '::after', scale);
+            if (node.classList && node.classList.contains('sc-sort-btn')) {
+                appendShareSortIcon(node, copy);
+            } else {
+                paintPseudo(node, copy, '::before', scale);
+                paintPseudo(node, copy, '::after', scale);
+            }
             layer.appendChild(copy);
             if (!isSvg && tag !== 'canvas' && tag !== 'img' && tag !== 'select') Array.prototype.forEach.call(node.children, add);
         }
@@ -1600,77 +1605,71 @@
         return color || 'rgba(158,200,224,' + a + ')';
     }
 
-    function sortIconData(kind, color, cssW, cssH, opacity) {
-        var w = Math.max(8, Math.round((cssW || 8.8) * 4));
-        var h = Math.max(8, Math.round((cssH || 11.5) * 4));
-        var canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        var ctx = canvas.getContext('2d');
-        ctx.fillStyle = rgbaFromCss(color, opacity == null ? 0.38 : opacity);
-        ctx.beginPath();
-        if (kind === 'asc') {
-            ctx.moveTo(w * 0.5, 0);
-            ctx.lineTo(w, h);
-            ctx.lineTo(0, h);
-        } else if (kind === 'desc') {
-            ctx.moveTo(0, 0);
-            ctx.lineTo(w, 0);
-            ctx.lineTo(w * 0.5, h);
-        } else {
-            var mid = h * 0.5;
-            var gap = Math.max(1, h * 0.08);
-            ctx.moveTo(w * 0.5, 0);
-            ctx.lineTo(w, mid - gap);
-            ctx.lineTo(0, mid - gap);
-            ctx.closePath();
-            ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(w * 0.5, h);
-            ctx.lineTo(0, mid + gap);
-            ctx.lineTo(w, mid + gap);
+    function sortBtnKind(btn) {
+        var th = btn && btn.closest ? btn.closest('.sc-sortable') : (btn && btn.parentElement);
+        if (th && th.classList) {
+            if (th.classList.contains('is-sorted-asc')) return 'asc';
+            if (th.classList.contains('is-sorted-desc')) return 'desc';
         }
-        ctx.closePath();
-        ctx.fill();
-        try { return canvas.toDataURL('image/png'); } catch (e) { return ''; }
+        return '';
     }
 
-    function paintSortIcons(live, cloned, scale) {
+    function shareSortIconSvg(kind, color, opacity) {
+        var fill = rgbaFromCss(color, opacity == null ? 0.38 : opacity);
+        if (kind === 'asc') {
+            return '<svg class="uss-share-sort" viewBox="0 0 10 7" width="9" height="7" aria-hidden="true"><path fill="' + fill + '" d="M5 0 10 7H0z"/></svg>';
+        }
+        if (kind === 'desc') {
+            return '<svg class="uss-share-sort" viewBox="0 0 10 7" width="9" height="7" aria-hidden="true"><path fill="' + fill + '" d="M0 0h10L5 7z"/></svg>';
+        }
+        return '<svg class="uss-share-sort" viewBox="0 0 10 14" width="9" height="11" aria-hidden="true"><path fill="' + fill + '" d="M5 1 9 6H1z"/><path fill="' + fill + '" d="M5 13 1 8h8z"/></svg>';
+    }
+
+    function appendShareSortIcon(src, copy) {
+        if (!src || !copy) return;
+        var kind = sortBtnKind(src);
+        var after;
+        try { after = getComputedStyle(src, '::after'); } catch (eAfter) { after = null; }
+        var color = getComputedStyle(src).color;
+        var opacity = after && after.opacity !== '' ? parseFloat(after.opacity) : (kind ? 1 : 0.38);
+        if (!isFinite(opacity)) opacity = kind ? 1 : 0.38;
+        var wrap = copy.ownerDocument || document;
+        var box = wrap.createElement('span');
+        box.className = 'uss-share-sort-wrap';
+        box.setAttribute('aria-hidden', 'true');
+        box.style.cssText = 'flex:0 0 auto;display:inline-flex;align-items:center;margin-left:0.28rem;line-height:0;';
+        box.innerHTML = shareSortIconSvg(kind, color, opacity);
+        Array.prototype.slice.call(copy.querySelectorAll('.uss-share-sort-wrap, .uss-share-sort, img')).forEach(function (el) {
+            if (el.parentNode === copy) copy.removeChild(el);
+        });
+        copy.appendChild(box);
+    }
+
+    function hideCloneSortPseudos(cloned) {
+        if (!cloned || !cloned.ownerDocument || !cloned.ownerDocument.head) return;
+        var hide = cloned.ownerDocument.createElement('style');
+        hide.setAttribute('data-uss-share-sort', '1');
+        hide.textContent =
+            '.sc-sort-btn::after,.sc-sort-btn::before{content:none!important;display:none!important;background:none!important;background-color:transparent!important;mask:none!important;-webkit-mask:none!important;-webkit-mask-image:none!important;mask-image:none!important;width:0!important;height:0!important;opacity:0!important;}' +
+            'html2canvaspseudoelement,.sc-sort-btn html2canvaspseudoelement{display:none!important;}';
+        cloned.ownerDocument.head.appendChild(hide);
+        Array.prototype.forEach.call(cloned.querySelectorAll('.sc-sort-btn'), function (btn) {
+            Array.prototype.slice.call(btn.children).forEach(function (ch) {
+                if (ch.tagName && ch.tagName.toLowerCase() === 'html2canvaspseudoelement') {
+                    btn.removeChild(ch);
+                }
+            });
+        });
+    }
+
+    function paintSortIcons(live, cloned) {
         var liveBtns = live.querySelectorAll('.sc-sort-btn');
         var cloneBtns = cloned.querySelectorAll('.sc-sort-btn');
         var n = Math.min(liveBtns.length, cloneBtns.length);
         if (!n) return;
-        if (cloned.ownerDocument && cloned.ownerDocument.head) {
-            var hide = cloned.ownerDocument.createElement('style');
-            hide.textContent = '.sc-sort-btn::after,.sc-sort-btn::before{content:none!important;display:none!important;background:none!important;mask:none!important;-webkit-mask:none!important;width:0!important;height:0!important;}';
-            cloned.ownerDocument.head.appendChild(hide);
-        }
+        hideCloneSortPseudos(cloned);
         for (var i = 0; i < n; i++) {
-            var src = liveBtns[i];
-            var copy = cloneBtns[i];
-            var th = src.closest ? src.closest('.sc-sortable') : src.parentElement;
-            var kind = '';
-            if (th && th.classList) {
-                if (th.classList.contains('is-sorted-asc')) kind = 'asc';
-                else if (th.classList.contains('is-sorted-desc')) kind = 'desc';
-            }
-            var after;
-            try { after = getComputedStyle(src, '::after'); } catch (eAfter) { after = null; }
-            var cssW = after ? parseFloat(after.width) : 0;
-            var cssH = after ? parseFloat(after.height) : 0;
-            if (!(cssW > 0)) cssW = 8.8;
-            if (!(cssH > 0)) cssH = kind ? 7.2 : 11.5;
-            var color = getComputedStyle(src).color;
-            var opacity = after && after.opacity !== '' ? parseFloat(after.opacity) : (kind ? 1 : 0.38);
-            var url = sortIconData(kind, color, cssW, cssH, isFinite(opacity) ? opacity : 0.38);
-            if (!url) continue;
-            var img = (cloned.ownerDocument || document).createElement('img');
-            img.src = url;
-            img.alt = '';
-            img.width = Math.max(1, Math.round(cssW));
-            img.height = Math.max(1, Math.round(cssH));
-            img.style.cssText = 'flex-shrink:0;width:' + cssW + 'px;height:' + cssH + 'px;display:block;object-fit:fill;pointer-events:none;';
-            copy.appendChild(img);
+            appendShareSortIcon(liveBtns[i], cloneBtns[i]);
         }
     }
 
@@ -1775,7 +1774,7 @@
             hide.textContent = '.bp-meter__ring::before{content:none!important;display:none!important;background:none!important;}';
             if (cloned.ownerDocument.head) cloned.ownerDocument.head.appendChild(hide);
         }
-        paintSortIcons(live, cloned, pixel);
+        paintSortIcons(live, cloned);
         paintBlueprintListItems(live, cloned);
         for (var r = 0; r < rings; r++) {
             var ring = liveRings[r];
