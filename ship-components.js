@@ -6580,6 +6580,7 @@
     }
 
     function wireCategoryPointer() {
+        if (window.matchMedia('(max-width: 720px)').matches) return;
         var deck = document.querySelector('.sc-filter-deck');
         var follow = deck && deck.querySelector('.sc-nav-follow');
         if (!deck || !follow) return;

@@ -4883,10 +4883,17 @@ body.sc-mode-search #scTable th.sc-col-volume {
     }
 
     .sc-workspace.sc-panel {
-        overflow: hidden;
+        overflow: visible;
         border-radius: 0;
         border-left: none;
         border-right: none;
+    }
+
+    .sc-nav-follow,
+    .sc-filter-deck.is-tracking .sc-nav-follow {
+        display: none !important;
+        opacity: 0 !important;
+        pointer-events: none !important;
     }
 
     .sc-workspace-body {
@@ -4912,7 +4919,7 @@ body.sc-mode-search #scTable th.sc-col-volume {
         overflow-y: hidden;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-x: contain;
-        touch-action: pan-x;
+        touch-action: pan-x pan-y;
         scrollbar-width: none;
     }
 
