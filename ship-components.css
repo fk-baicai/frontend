@@ -4844,10 +4844,31 @@ body.sc-mode-search #scTable th.sc-col-volume {
 }
 
 @media (max-width: 720px) {
+    html:has(.ship-components-body),
+    html:has(.personal-equipment-body) {
+        overflow-x: hidden;
+        max-width: 100%;
+    }
+
     .ship-components-body,
     .personal-equipment-body {
+        overflow-x: hidden;
         overscroll-behavior-x: none;
         scrollbar-gutter: auto;
+        width: 100%;
+        max-width: 100%;
+    }
+
+    .sc-main,
+    .sc-workspace-wrap,
+    .sc-workspace,
+    .sc-filter-deck,
+    .sc-filter-deck__nav,
+    .sc-catalog-tools,
+    .sc-table-shell {
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
     }
 
     .sc-main {
@@ -4882,12 +4903,22 @@ body.sc-mode-search #scTable th.sc-col-volume {
 
     .sc-nav-row--major.sc-tabs,
     .sc-nav-row--minor.sc-tabs {
+        display: flex;
         flex-wrap: nowrap;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         overflow-x: auto;
+        overflow-y: hidden;
         -webkit-overflow-scrolling: touch;
         overscroll-behavior-x: contain;
+        touch-action: pan-x;
         scrollbar-width: none;
-        max-width: 100%;
+    }
+
+    .sc-nav-row--major .sc-tab,
+    .sc-nav-row--minor .sc-tab {
+        flex: 0 0 auto;
     }
 
     .sc-nav-row--major.sc-tabs::-webkit-scrollbar,

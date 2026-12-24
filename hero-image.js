@@ -35,6 +35,7 @@
     var preferMp4 = mobileHero || isIos;
     var playlist = [];
     var videoEl = null;
+    var videoAdvanceLock = 0;
     var webmOk = (function () {
         var probe = document.createElement('video');
         if (!probe.canPlayType) return false;
@@ -171,6 +172,8 @@
         video.defaultMuted = true;
         video.setAttribute('autoplay', '');
         video.autoplay = true;
+        video.setAttribute('loop', '');
+        video.loop = true;
         video.setAttribute('playsinline', 'true');
         video.setAttribute('webkit-playsinline', 'true');
         video.setAttribute('x5-playsinline', 'true');
@@ -179,13 +182,24 @@
         video.setAttribute('fetchpriority', 'high');
         video.setAttribute('disablepictureinpicture', '');
         video.playsInline = true;
-        video.addEventListener('ended', function () {
+        function restartOrNext() {
             if (!videoMode) return;
-            if (playlist.length < 2) {
-                playSlide(video, true);
-                return;
+            var now = Date.now();
+            if (now - videoAdvanceLock < 400) return;
+            videoAdvanceLock = now;
+            try {
+                video.currentTime = 0;
+            } catch (e) {
+                /* ignore */
             }
-            playIndex((slideIndex + 1) % playlist.length, true);
+            playSlide(video, true);
+        }
+        video.addEventListener('ended', restartOrNext);
+        video.addEventListener('pause', function () {
+            if (!videoMode || document.hidden) return;
+            if (video.ended || (video.duration && video.currentTime >= video.duration - 0.08)) {
+                restartOrNext();
+            }
         });
         layer.appendChild(video);
         videoEl = video;
@@ -201,9 +215,21 @@
         var video = ensureVideo();
         slideIndex = next;
         videoMode = true;
-        if (video.getAttribute('src') !== src) video.src = src;
+        video.loop = true;
+        video.setAttribute('loop', '');
+        var srcChanged = video.getAttribute('src') !== src;
+        if (srcChanged) {
+            video.src = src;
+            video.addEventListener(
+                'canplay',
+                function () {
+                    playSlide(video, true);
+                },
+                { once: true }
+            );
+        }
         onFirstSlideReady();
-        playSlide(video, restart);
+        playSlide(video, restart && !srcChanged);
     }
 
     function mountVideos(list) {
