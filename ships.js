@@ -132,6 +132,7 @@
     var catalogRows = [];
     var cardBySlug = {};
     var cardByName = {};
+    var wikiThumbBySlug = {};
     var types = {};
     var loc = {};
     var locLc = {};
@@ -1564,6 +1565,7 @@
         var wiki = String((ship && ship.image) || '').trim();
         if (wiki) return wiki;
         var slug = String((ship && ship.slug) || '').toLowerCase();
+        if (slug && wikiThumbBySlug[slug]) return wikiThumbBySlug[slug];
         var slugs = [];
         function pushSlug(next) {
             next = String(next || '').toLowerCase();
@@ -7978,6 +7980,13 @@
                 .catch(function () {
                     return null;
                 }),
+            fetch('ship-wiki-thumbs.json?v=1')
+                .then(function (res) {
+                    return res.ok ? res.json() : null;
+                })
+                .catch(function () {
+                    return null;
+                }),
         ])
             .then(function (parts) {
                 var index = parts[0];
@@ -7995,6 +8004,7 @@
                 types = (parts[2] && parts[2].types) || parts[2] || {};
                 nameZhMap = parts[4] && parts[4].byName ? parts[4] : nameZhMap;
                 ingestCardMap(parts[5]);
+                if (parts[6] && parts[6].bySlug) wikiThumbBySlug = parts[6].bySlug;
                 catalogRows.forEach(function (row) {
                     var card = String((row && row.card) || '').trim();
                     if (!card) return;
