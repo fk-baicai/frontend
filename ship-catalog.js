@@ -966,7 +966,7 @@
 
     Promise.all([
         fetch('/api/ships/name-zh').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; }),
-        fetch('ship-name-zh.json?v=4').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; }),
+        fetch('ship-name-zh.json?v=5').then(function (res) { return res.ok ? res.json() : null; }).catch(function () { return null; }),
     ]).then(function (parts) {
         nameZhMap = parts[0] || parts[1];
         return setView(readInitialView());

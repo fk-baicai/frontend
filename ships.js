@@ -130,8 +130,12 @@
     var catalogByMaker = {};
     var catalogByCode = {};
     var catalogRows = [];
+    var cardBySlug = {};
+    var cardByName = {};
     var types = {};
     var loc = {};
+    var locLc = {};
+    var nameZhMap = null;
     var titleDup = {};
     var makerPrefixByKey = {};
     var makerPrefixGlobal = {};
@@ -1000,6 +1004,13 @@
             addCand(out, seed.replace(/_Constellation_Mk5_Centaurus$/i, '_Constellation_Mk5_Andromeda'));
             addCand(out, seed.replace(/_Scorpius_Stealth$/i, '_Scorpius_Collector_Stealth'));
             addCand(out, seed.replace(/_Military$/i, '_Collector_Military'));
+            addCand(out, seed.replace(/_Starlancer_Max\b/i, '_Starlancer_MAX'));
+            addCand(out, seed.replace(/^MISC_Fury/i, 'Misc_Fury'));
+            addCand(out, seed.replace(/^MISC_/, 'Misc_'));
+            addCand(out, seed.replace(/^BANU_/, 'Banu_'));
+            addCand(out, seed.replace(/_m80$/i, '_M80'));
+            addCand(out, seed.replace(/_MOLE$/, '_Mole'));
+            addCand(out, seed.replace(/_SanTokYai$/i, '_SantokYai'));
         });
         out.slice().forEach(function (seed) {
             addCand(out, seed.replace(/_BTALA$/i, '_Battaglia'));
@@ -1009,11 +1020,20 @@
         return out;
     }
 
+    function locGet(key) {
+        if (loc[key]) return loc[key];
+        return locLc[String(key || '').toLowerCase()] || '';
+    }
+
     function locVehicle(prefix, ship) {
-        var keys = vehicleClassCandidates(ship && ship.className);
+        var keys = vehicleClassCandidates(ship && ship.className).slice().sort(function (a, b) {
+            return b.length - a.length;
+        });
         var i;
+        var hit;
         for (i = 0; i < keys.length; i += 1) {
-            if (loc[prefix + keys[i]]) return loc[prefix + keys[i]];
+            hit = locGet(prefix + keys[i]);
+            if (hit) return hit;
         }
         return '';
     }
@@ -1047,40 +1067,16 @@
     }
 
     function uniqueShipList(rows) {
-        var bySlug = {};
-        var kept;
-        var byName = {};
-        var keepSlug = {};
-        (rows || []).forEach(function (ship) {
-            bySlug[String((ship && ship.slug) || '').toLowerCase()] = ship;
-        });
-        kept = (rows || []).filter(function (ship) {
+        var seen = {};
+        return (rows || []).filter(function (ship) {
             var slug = String((ship && ship.slug) || '').toLowerCase();
             var name = String((ship && ship.name) || '');
-            var baseSlug = shipListBaseSlug(slug);
-            var base = baseSlug !== slug ? bySlug[baseSlug] : null;
-            if (/wikelo/i.test(name)) return false;
+            if (!slug) return false;
+            if (seen[slug]) return false;
             if (slug === 'drak-command-module' || /^command module$/i.test(name)) return false;
-            if (!base) return true;
-            if (/pyam exec/i.test(name)) return true;
-            if (/collector/i.test(slug) || slug === 'crus-spirit-c1-civilian' || slug === 'rsi-scorpius-stealth' || slug === 'mrai-guardian-military') {
-                return false;
-            }
-            if (/-(?:gs)(?:-|$)|-(?:plat|ballistic)$|-temp-(?:medical|cargo)$|-boarded(?:-|$)|-(?:fw-25|tsg)$/i.test(slug)) {
-                return false;
-            }
+            if (/-temp-(?:medical|cargo)$/i.test(slug) || /-boarded(?:-|$)/i.test(slug)) return false;
+            seen[slug] = true;
             return true;
-        });
-        kept.forEach(function (ship) {
-            var name = String((ship && ship.name) || '').toLowerCase();
-            var prev = byName[name];
-            if (!prev || String(ship.slug || '').length < String(prev.slug || '').length) byName[name] = ship;
-        });
-        Object.keys(byName).forEach(function (name) {
-            keepSlug[byName[name].slug] = true;
-        });
-        return kept.filter(function (ship) {
-            return keepSlug[ship.slug];
         });
     }
 
@@ -1119,6 +1115,7 @@
             if (!sameCatalogMaker(ship, row)) return;
             var rt = nameTokens(row.name);
             if (!rt.length) return;
+            if (st.length > rt.length) return;
             var shortTok = st.length <= rt.length ? st : rt;
             var longTok = st.length <= rt.length ? rt : st;
             if (!tokensContained(shortTok, longTok)) return;
@@ -1143,11 +1140,111 @@
         return catalogFuzzy(ship);
     }
 
+    function nameZhTokens(value) {
+        return String(value || '')
+            .toLowerCase()
+            .split(/[^a-z0-9]+/)
+            .filter(Boolean);
+    }
+
+    function hasTokenSequence(hay, needle) {
+        if (!needle.length || hay.length < needle.length) return false;
+        var i;
+        var j;
+        var ok;
+        for (i = 0; i <= hay.length - needle.length; i += 1) {
+            ok = true;
+            for (j = 0; j < needle.length; j += 1) {
+                if (hay[i + j] !== needle[j]) {
+                    ok = false;
+                    break;
+                }
+            }
+            if (ok) return true;
+        }
+        return false;
+    }
+
+    function tokenModelsMatch(got, model) {
+        if (!model.length || !got.length) return false;
+        if (hasTokenSequence(got, model)) return true;
+        if (model.length > got.length && hasTokenSequence(model, got)) return true;
+        return false;
+    }
+
+    function nameZhLookupCandidates(name) {
+        var raw = String(name || '').trim();
+        var list = [];
+        function push(part) {
+            if (part && list.indexOf(part) < 0) list.push(part);
+        }
+        push(raw);
+        push(raw.replace(/\s+Executive Edition$/i, ' Executive').trim());
+        push(raw.replace(/\s+Edition$/i, '').trim());
+        push(raw.replace(/\s+Starlifter$/i, '').trim());
+        push(raw.replace(/\s+Rescue$/i, '').trim());
+        push(raw.replace(/\s+Medivac$/i, '').trim());
+        return list;
+    }
+
+    function lookupNameZhDict(ship) {
+        if (!ship || !nameZhMap) return '';
+        var byName = nameZhMap.byName || {};
+        var byMaker = nameZhMap.byMakerName || {};
+        var code = String(makerIdOf(ship) || '').toUpperCase();
+        var candidates = nameZhLookupCandidates(ship.name);
+        var i;
+        for (i = 0; i < candidates.length; i += 1) {
+            var raw = candidates[i];
+            if (code && byMaker[code + '|' + raw]) return byMaker[code + '|' + raw];
+            if (byName[raw]) return byName[raw];
+            var lower = raw.toLowerCase();
+            var hitKey = '';
+            Object.keys(byName).forEach(function (key) {
+                if (hitKey) return;
+                if (key.toLowerCase() === lower) hitKey = key;
+            });
+            if (hitKey) return byName[hitKey];
+            var model = nameZhTokens(raw);
+            if (!model.length) continue;
+            var best = '';
+            var bestExtra = Infinity;
+            Object.keys(byName).forEach(function (key) {
+                var got = nameZhTokens(key);
+                if (!tokenModelsMatch(got, model)) return;
+                var extra = Math.abs(got.length - model.length);
+                if (code && byMaker[code + '|' + key]) {
+                    if (extra < bestExtra) {
+                        best = byMaker[code + '|' + key];
+                        bestExtra = extra;
+                    }
+                    return;
+                }
+                if (extra < bestExtra) {
+                    best = byName[key];
+                    bestExtra = extra;
+                }
+            });
+            if (best) return best;
+        }
+        return '';
+    }
+
+    function shipDictZh(ship) {
+        if (!ship) return '';
+        if (ship._dictZh !== undefined) return ship._dictZh;
+        ship._dictZh = lookupNameZhDict(ship);
+        return ship._dictZh;
+    }
+
     function shipTitle(ship) {
         var cat;
         var zh;
         if (lang === 'cn') {
+            if (/^600i explorer$/i.test(shipNameEn(ship))) return '600i探索';
             zh = locVehicle('vehicle_Name', ship);
+            if (zh) return zh;
+            zh = shipDictZh(ship);
             if (zh) return zh;
             cat = catalogOf(ship);
             if (cat && hasCjk(cat.nameZh)) return cat.nameZh;
@@ -1156,12 +1253,96 @@
     }
 
     function shipNameEn(ship) {
-        return (ship && ship.name) || '';
+        var raw = String((ship && ship.name) || '').trim();
+        if (!raw) return '';
+        var cat = catalogOf(ship);
+        var catEn = String((cat && (cat.nameEn || cat.name)) || '').trim();
+        if (catEn && catEn.toLowerCase().indexOf(raw.toLowerCase()) === 0 && catEn.length >= raw.length) {
+            return catEn;
+        }
+        var taken = {};
+        (ships || []).forEach(function (row) {
+            var n = String((row && row.name) || '').trim().toLowerCase();
+            if (n) taken[n] = true;
+        });
+        var hits = [];
+        (catalogRows || []).forEach(function (row) {
+            var n = String((row && row.name) || '').trim();
+            if (!n) return;
+            if (n.toLowerCase() === raw.toLowerCase()) {
+                hits = [n];
+                return;
+            }
+            if (hits.length === 1 && hits[0].toLowerCase() === raw.toLowerCase()) return;
+            if (n.toLowerCase().indexOf(raw.toLowerCase() + ' ') !== 0) return;
+            if (taken[n.toLowerCase()]) return;
+            hits.push(n);
+        });
+        if (hits.length === 1) return hits[0];
+        return raw;
     }
 
-    function shipDupNote(ship) {
+    function escapeRe(text) {
+        return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    function shipEnRest(ship) {
         if (!ship || !titleDup[ship.slug]) return '';
-        return ship.slug || '';
+        var title = shipListTitle(ship);
+        var mine = String(ship.name || '').trim();
+        if (!mine) return '';
+        var shortest = mine;
+        ships.forEach(function (row) {
+            if (shipListTitle(row) !== title) return;
+            var en = String(row.name || '').trim();
+            if (en && en.length < shortest.length) shortest = en;
+        });
+        if (mine.toLowerCase() === shortest.toLowerCase()) return '';
+        var rest = mine.replace(new RegExp('^' + escapeRe(shortest) + '\\s*', 'i'), '').trim();
+        return rest || mine;
+    }
+
+    function shipClassRest(ship) {
+        var cn = String((ship && ship.className) || '');
+        var m = cn.match(/_Exec_(StealthIndustrial|Military|Stealth)$/i);
+        if (m) return m[1];
+        m = cn.match(/_Collector_(Military|Stealth|Indust|Industrial|Medic|Competition|Milt)$/i);
+        if (m) return m[1];
+        return '';
+    }
+
+    function shipNameEnShown(ship) {
+        var en = shipNameEn(ship);
+        var tag = titleDup[ship && ship.slug] ? shipClassRest(ship) : '';
+        if (!en) return tag || '';
+        if (tag && !new RegExp('\\b' + escapeRe(tag) + '$', 'i').test(en)) return en + ' ' + tag;
+        return en;
+    }
+
+    function pyamExecZhTag(ship) {
+        var slug = String((ship && ship.slug) || '').toLowerCase();
+        if (/-exec-stealthindustrial$/i.test(slug)) return '隐身工业';
+        if (/-exec-military$/i.test(slug)) return '军事';
+        if (/-exec-stealth$/i.test(slug)) return '隐身';
+        return '';
+    }
+
+    function shipListLabel(ship) {
+        var title = shipListTitle(ship);
+        if (lang === 'cn') {
+            var slug = String((ship && ship.slug) || '').toLowerCase();
+            if (slug === 'anvl-lightning-f8c-collector-stealth') {
+                return title.replace(/鬼祟/g, '隐身');
+            }
+            if (slug === 'anvl-lightning-f8c-collector-military') {
+                return title.indexOf('战争') >= 0 ? title : title + ' 战争';
+            }
+            var zhTag = pyamExecZhTag(ship);
+            return zhTag ? title + ' ' + zhTag : title;
+        }
+        var tag = titleDup[ship && ship.slug] ? shipClassRest(ship) : '';
+        if (tag && title && !new RegExp('\\b' + escapeRe(tag) + '$', 'i').test(title)) return title + ' ' + tag;
+        return title;
     }
 
     function makerKey(ship) {
@@ -1233,8 +1414,6 @@
             title = stripMakerPrefix(title, String(code).toUpperCase());
             title = stripMakerPrefix(title, String(code).toLowerCase());
         }
-        var first = title.split(/[\s·]+/)[0];
-        if (first && makerPrefixGlobal[first]) title = stripMakerPrefix(title, first);
         return title;
     }
 
@@ -1325,11 +1504,90 @@
         return String((ship && ship.description) || '—').replace(/\\n/g, '\n');
     }
 
+    function ingestCardMap(map) {
+        if (!map) return;
+        Object.keys(map).forEach(function (name) {
+            var path = String(map[name] || '').trim();
+            if (!path) return;
+            cardByName[normName(name)] = path;
+            var stem = path
+                .split('/')
+                .pop()
+                .replace(/\.[a-z0-9]+$/i, '');
+            if (stem) cardBySlug[stem.toLowerCase()] = path;
+        });
+    }
+
+    function cardByLooseName(name) {
+        var n = normName(name);
+        if (!n) return '';
+        if (cardByName[n]) return cardByName[n];
+        var hit = '';
+        var bestExtra = Infinity;
+        var model = n.split(/\s+/).filter(Boolean);
+        Object.keys(cardByName).forEach(function (key) {
+            if (key === n || key.slice(-(n.length + 1)) === ' ' + n) {
+                hit = cardByName[key];
+                bestExtra = 0;
+                return;
+            }
+            if (bestExtra === 0) return;
+            var got = key.split(/\s+/).filter(Boolean);
+            if (!tokenModelsMatch(got, model)) return;
+            var extra = Math.abs(got.length - model.length);
+            if (extra < bestExtra) {
+                hit = cardByName[key];
+                bestExtra = extra;
+            }
+        });
+        return hit;
+    }
+
+    function shipImageNameKeys(ship) {
+        var raw = String((ship && ship.name) || '').trim();
+        var list = [];
+        function push(part) {
+            if (part && list.indexOf(part) < 0) list.push(part);
+        }
+        push(raw);
+        push(raw.replace(/\s+PYAM Exec$/i, '').trim());
+        push(raw.replace(/\s+Wikelo(?:\s+\w+)*\s+Special$/i, '').trim());
+        push(raw.replace(/\s+Executive Edition$/i, '').trim());
+        push(raw.replace(/\s+Star Fighter\s+/i, ' ').trim());
+        push(raw.replace(/^Hornet (F7A Mk II)/i, 'F7A Hornet Mk II').trim());
+        push(raw.replace(/^F7 Hornet Mk.*/i, 'F7C Hornet Mk II').trim());
+        push(shipNameEn(ship));
+        return list;
+    }
+
     function shipImage(ship) {
-        var cat = catalogOf(ship);
-        if (cat && cat.card) return cat.card;
-        if (cat && cat.image) return cat.image;
-        return (ship && ship.image) || '';
+        var wiki = String((ship && ship.image) || '').trim();
+        if (wiki) return wiki;
+        var slug = String((ship && ship.slug) || '').toLowerCase();
+        var slugs = [];
+        function pushSlug(next) {
+            next = String(next || '').toLowerCase();
+            if (next && slugs.indexOf(next) < 0) slugs.push(next);
+        }
+        pushSlug(slug);
+        pushSlug(shipListBaseSlug(slug));
+        var i;
+        var path;
+        var cat;
+        for (i = 0; i < slugs.length; i += 1) {
+            path = cardBySlug[slugs[i]];
+            if (path) return path;
+            cat = catalogBySlug[slugs[i]];
+            if (cat && cat.card) return cat.card;
+        }
+        cat = catalogOf(ship);
+        if (cat && (cat.card || cat.image)) return cat.card || cat.image;
+        var names = shipImageNameKeys(ship);
+        for (i = 0; i < names.length; i += 1) {
+            path = cardByLooseName(names[i]);
+            if (path) return path;
+        }
+        return '';
     }
 
     function locClassToken(tok) {
@@ -3732,16 +3990,17 @@
         var cat = catalogOf(ship) || {};
         return [
             ship.name,
+            shipNameEn(ship),
             ship.slug,
             ship.className,
             shipTitle(ship),
+            shipListLabel(ship),
             cat.nameZh,
             ship.manufacturer,
             cat.makerZh,
             cat.makerEn,
             roleTitle(ship),
             ship.role,
-            shipDupNote(ship),
         ]
             .join(' ')
             .toLowerCase();
@@ -3763,8 +4022,7 @@
             .map(function (ship) {
                 var img = shipImage(ship);
                 var meta = [];
-                if (lang === 'cn' && ship.name && shipListTitle(ship) !== ship.name) meta.push(esc(ship.name));
-                if (shipDupNote(ship)) meta.push(esc(shipDupNote(ship)));
+                if (lang === 'cn' && shipNameEnShown(ship)) meta.push(esc(shipNameEnShown(ship)));
                 return (
                     '<button type="button" class="shp-ship' +
                     (current && current.slug === ship.slug ? ' is-on' : '') +
@@ -3775,7 +4033,7 @@
                     '>' +
                     (img ? '<img src="' + esc(img) + '" alt="">' : '<span></span>') +
                     '<span><span class="shp-ship-name">' +
-                    esc(shipListTitle(ship)) +
+                    esc(shipListLabel(ship)) +
                     '</span><span class="shp-ship-meta">' +
                     meta.join(' · ') +
                     '</span></span></button>'
@@ -4546,15 +4804,11 @@
             '<section class="shp-card shp-ident"><div class="shp-ident-top">' +
             (img ? '<img class="shp-ident-img" src="' + esc(img) + '" alt="">' : '<div class="shp-ident-img"></div>') +
             '<div class="shp-ident-copy"><div class="shp-ident-titles"><h2>' +
-            esc(shipListTitle(current)) +
+            esc(shipListLabel(current)) +
             '</h2>' +
-            (lang === 'cn' && shipNameEn(current) && shipListTitle(current) !== shipNameEn(current)
-                ? '<p class="shp-ident-en">' +
-                  esc(shipNameEn(current) + (shipDupNote(current) ? ' · ' + shipDupNote(current) : '')) +
-                  '</p>'
-                : shipDupNote(current)
-                  ? '<p class="shp-ident-en">' + esc(shipDupNote(current)) + '</p>'
-                  : '') +
+            (lang === 'cn' && shipNameEnShown(current)
+                ? '<p class="shp-ident-en">' + esc(shipNameEnShown(current)) + '</p>'
+                : '') +
             '</div><p class="shp-maker">' +
             makerLogoImg(makerLogoOf(current)) +
             '<span>' +
@@ -6478,7 +6732,7 @@
                           .map(function (row) {
                               return (
                                   '<div class="shp-sim-row"><div><strong>' +
-                                  esc(shipListTitle(row.ship)) +
+                                  esc(shipListLabel(row.ship)) +
                                   '</strong><span>' +
                                   esc(lang === 'cn' ? row.ship.name : makerTitle(row.ship)) +
                                   (sizeTitle(row.ship) ? ' · ' + sizeTitle(row.ship) : '') +
@@ -6702,6 +6956,8 @@
     function renderAll() {
         document.body.classList.toggle('is-en', lang !== 'cn');
         document.documentElement.lang = lang === 'cn' ? 'zh-CN' : 'en';
+        var pageTitleZh = document.querySelector('.shp-title-zh');
+        if (pageTitleZh) pageTitleZh.textContent = lang === 'cn' ? '舰船' : 'Ships';
         renderCartChrome();
         if (!current) return;
         rebuildTitleDup();
@@ -6903,8 +7159,9 @@
     function lookupShipNames() {
         var keys = [];
         (shipIndex.length ? shipIndex : ships).forEach(function (ship) {
-            var className = String(ship.className || '').trim();
-            if (className) keys.push('vehicle_Name' + className);
+            vehicleClassCandidates(ship.className).forEach(function (className) {
+                keys.push('vehicle_Name' + className);
+            });
         });
         return lookupLoc(keys);
     }
@@ -6913,14 +7170,20 @@
         ((body && body.hits) || []).forEach(function (hit) {
             var query = hit.query || hit.key;
             var val = hit.value || hit.text_zh;
-            if (query && val) loc[query] = val;
-            if (hit.key && val) loc[hit.key] = val;
+            if (query && val) {
+                loc[query] = val;
+                locLc[String(query).toLowerCase()] = val;
+            }
+            if (hit.key && val) {
+                loc[hit.key] = val;
+                locLc[String(hit.key).toLowerCase()] = val;
+            }
         });
     }
 
     function lookupLoc(keys) {
         var need = keys.filter(function (key, index) {
-            return key && keys.indexOf(key) === index && !loc[key];
+            return key && keys.indexOf(key) === index && !locGet(key);
         });
         if (!need.length) return Promise.resolve();
         var listed = [];
@@ -7683,6 +7946,21 @@
                 return data;
             });
         }
+        function loadNameZhMap() {
+            return fetchJson('/api/ships/name-zh')
+                .then(function (data) {
+                    if (data && data.byName && Object.keys(data.byName).length) return data;
+                    throw new Error('empty');
+                })
+                .catch(function () {
+                    return fetch('ship-name-zh.json?v=5').then(function (res) {
+                        return res.ok ? res.json() : null;
+                    });
+                })
+                .catch(function () {
+                    return null;
+                });
+        }
         Promise.all([
             loadIndex(),
             fetchJson('/api/ships/catalog').catch(function () {
@@ -7692,6 +7970,14 @@
                 return {};
             }),
             lookupLoc(LOC_KEYS),
+            loadNameZhMap(),
+            fetch('ship-cards.json?v=5')
+                .then(function (res) {
+                    return res.ok ? res.json() : null;
+                })
+                .catch(function () {
+                    return null;
+                }),
         ])
             .then(function (parts) {
                 var index = parts[0];
@@ -7707,6 +7993,17 @@
                     if (card) catalogBySlug[card] = ship;
                 });
                 types = (parts[2] && parts[2].types) || parts[2] || {};
+                nameZhMap = parts[4] && parts[4].byName ? parts[4] : nameZhMap;
+                ingestCardMap(parts[5]);
+                catalogRows.forEach(function (row) {
+                    var card = String((row && row.card) || '').trim();
+                    if (!card) return;
+                    var stem = card
+                        .split('/')
+                        .pop()
+                        .replace(/\.[a-z0-9]+$/i, '');
+                    if (stem && !cardBySlug[stem.toLowerCase()]) cardBySlug[stem.toLowerCase()] = card;
+                });
                 shipIndex = index.ships || [];
                 ships = uniqueShipList(shipIndex);
                 if (index.version) {

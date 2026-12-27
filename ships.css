@@ -112,27 +112,53 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
 .shp-pagehead {
     display: flex;
     justify-content: space-between;
-    align-items: flex-end;
+    align-items: center;
     gap: 0.8rem;
     margin-bottom: 1rem;
 }
 
-.shp-kicker {
-    margin: 0 0 0.15rem;
-    font-family: 'Raleway', 'Segoe UI', sans-serif;
-    font-size: 0.72rem;
-    font-weight: 600;
-    letter-spacing: 0.28em;
-    color: var(--shp-gold);
+.shp-title {
+    display: flex;
+    align-items: center;
+    margin: 0;
+    font-family: 'Raleway', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    line-height: 1;
 }
 
-.shp-title {
-    margin: 0;
-    font-family: 'Raleway', 'Segoe UI', sans-serif;
-    font-size: clamp(1.7rem, 3vw, 2.35rem);
+.shp-title-en {
+    flex: 0 0 auto;
+    color: var(--shp-gold);
+    font-size: 0.78rem;
     font-weight: 600;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.34em;
     line-height: 1;
+}
+
+.shp-title-vrule {
+    flex: 0 0 auto;
+    width: 2px;
+    height: 1.35em;
+    margin: 0 0.78rem 0 0.62rem;
+    background: var(--shp-gold);
+    opacity: 0.9;
+}
+
+.shp-title-zh {
+    color: #f4fbff;
+    font-size: clamp(1.55rem, 2.5vw, 2.05rem);
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    line-height: 1;
+}
+
+body.is-en .shp-title-en,
+body.is-en .shp-title-vrule {
+    display: none;
+}
+
+body.is-en .shp-title-zh {
+    color: var(--shp-gold);
+    letter-spacing: 0.28em;
 }
 
 .shp-pagehead-side {
@@ -3653,15 +3679,6 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     margin-bottom: 0.75rem;
 }
 
-.shp-kicker {
-    letter-spacing: 0.18em;
-    font-size: 0.68rem;
-}
-
-.shp-title {
-    font-size: clamp(1.35rem, 2.2vw, 1.7rem);
-}
-
 .shp-search-wrap {
     flex: 1 1 100%;
     max-width: none;
@@ -5118,6 +5135,21 @@ body.ships-body:not(.is-en) .shp-dmg-head {
         align-items: flex-start;
         gap: 0.55rem;
         margin-bottom: 0.85rem;
+    }
+
+    .shp-title-en {
+        letter-spacing: 0.22em;
+        font-size: 0.68rem;
+    }
+
+    .shp-title-vrule {
+        height: 1.2em;
+        margin: 0 0.52rem 0 0.42rem;
+    }
+
+    .shp-title-zh {
+        font-size: 1.42rem;
+        letter-spacing: 0.1em;
     }
 
     .shp-dash,

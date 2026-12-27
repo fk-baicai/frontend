@@ -159,12 +159,39 @@
         if (!item) return '';
         var mp4 = mobileHero ? item.mp4Mobile || item.mp4 : item.mp4;
         var webm = mobileHero ? item.webmMobile || item.webm : item.webm;
-        if (preferMp4 || !webmOk) return mp4 || webm || '';
-        return webm || mp4 || '';
+        return mp4 || webm || '';
+    }
+
+    function pickAltSrc(item, current) {
+        if (!item) return '';
+        var mp4 = mobileHero ? item.mp4Mobile || item.mp4 : item.mp4;
+        var webm = mobileHero ? item.webmMobile || item.webm : item.webm;
+        if (current && webm && current !== webm) return webm;
+        if (current && mp4 && current !== mp4) return mp4;
+        return '';
     }
 
     function ensureVideo() {
         if (videoEl) return videoEl;
+        var existing =
+            document.getElementById('heroBootVideo') ||
+            (layer && layer.querySelector('video.hero-media__img'));
+        if (existing) {
+            videoEl = existing;
+            slides = [existing];
+            existing.addEventListener(
+                'error',
+                function () {
+                    var alt = pickAltSrc(playlist[slideIndex] || playlist[0], existing.getAttribute('src'));
+                    if (!alt) return;
+                    existing.src = alt;
+                    existing.load();
+                    playSlide(existing, true);
+                },
+                { once: true }
+            );
+            return existing;
+        }
         var video = document.createElement('video');
         video.className = 'hero-media__img is-active';
         video.setAttribute('muted', '');
@@ -217,8 +244,9 @@
         videoMode = true;
         video.loop = true;
         video.setAttribute('loop', '');
-        var srcChanged = video.getAttribute('src') !== src;
-        if (srcChanged) {
+        var currentSrc = video.getAttribute('src') || video.currentSrc || '';
+        var srcChanged = currentSrc !== src;
+        if (srcChanged && !currentSrc) {
             video.src = src;
             video.addEventListener(
                 'canplay',
@@ -227,8 +255,24 @@
                 },
                 { once: true }
             );
+            video.addEventListener(
+                'error',
+                function () {
+                    var alt = pickAltSrc(playlist[next], video.getAttribute('src'));
+                    if (!alt) return;
+                    video.src = alt;
+                    video.load();
+                    playSlide(video, true);
+                },
+                { once: true }
+            );
         }
-        onFirstSlideReady();
+        if (video.readyState >= 2) onFirstSlideReady();
+        else {
+            video.addEventListener('playing', onFirstSlideReady, { once: true });
+            video.addEventListener('loadeddata', onFirstSlideReady, { once: true });
+            setTimeout(onFirstSlideReady, 6000);
+        }
         playSlide(video, restart && !srcChanged);
     }
 
@@ -291,6 +335,17 @@
     function applyList(list, fetchedAt) {
         var next = sanitizeList(list);
         if (!next.length) return;
+        var playing = videoEl && (videoEl.readyState >= 1 || videoEl.getAttribute('src'));
+        if (playing) {
+            playlist = next;
+            if (fetchedAt) persistList(next, fetchedAt);
+            if (!videoMode) {
+                videoMode = true;
+                slides = [videoEl];
+                onFirstSlideReady();
+            }
+            return;
+        }
         if (playlistKey(next) === playlistKey(playlist) && videoEl && videoEl.getAttribute('src')) {
             playlist = next;
             if (fetchedAt) persistList(next, fetchedAt);

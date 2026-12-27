@@ -59,12 +59,7 @@
                 var probe = document.createElement('video');
                 webmOk = !!(probe.canPlayType && probe.canPlayType('video/webm'));
             } catch (e2) {}
-            var src;
-            if (preferMp4 || !webmOk) {
-                src = (mobile ? item.mp4Mobile || item.mp4 : item.mp4) || item.webm;
-            } else {
-                src = (mobile ? item.webmMobile || item.webm : item.webm) || item.mp4;
-            }
+            var src = (mobile ? item.mp4Mobile || item.mp4 : item.mp4) || item.webm;
             if (!src || !MEDIA.test(src)) return;
             var link = document.createElement('link');
             link.rel = 'preload';
@@ -365,6 +360,58 @@
         <div class="hero-media" id="heroMedia" aria-hidden="true">
             <div class="hero-media__layer" id="heroMediaLayer"></div>
         </div>
+        <script>
+        (function () {
+            var layer = document.getElementById('heroMediaLayer');
+            var item = (window.USS_HERO_VIDEOS || [])[0];
+            if (!layer || !item || layer.querySelector('video')) return;
+            var mobile =
+                typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 600px)').matches;
+            var src = (mobile ? item.mp4Mobile || item.mp4 : item.mp4) || item.webm || '';
+            if (!/^https:\/\/(?:media|cdn)\.robertsspaceindustries\.com\//i.test(src)) return;
+            var video = document.createElement('video');
+            video.id = 'heroBootVideo';
+            video.className = 'hero-media__img is-active';
+            video.muted = true;
+            video.defaultMuted = true;
+            video.autoplay = true;
+            video.loop = true;
+            video.playsInline = true;
+            video.setAttribute('muted', '');
+            video.setAttribute('autoplay', '');
+            video.setAttribute('loop', '');
+            video.setAttribute('playsinline', 'true');
+            video.setAttribute('webkit-playsinline', 'true');
+            video.setAttribute('preload', 'auto');
+            video.setAttribute('fetchpriority', 'high');
+            video.src = src;
+            layer.appendChild(video);
+            var shown = false;
+            function live() {
+                if (shown) return;
+                shown = true;
+                document.documentElement.classList.remove('hero-video-pending');
+                document.documentElement.classList.add('hero-video-live');
+            }
+            video.addEventListener('playing', live, { once: true });
+            video.addEventListener('loadeddata', live, { once: true });
+            video.addEventListener('error', function () {
+                var alt = item.webm || item.mp4 || '';
+                if (alt && alt !== src && video.getAttribute('src') !== alt) {
+                    video.src = alt;
+                    video.load();
+                    var p = video.play();
+                    if (p && p.catch) p.catch(function () {});
+                    return;
+                }
+                live();
+            });
+            var play = video.play();
+            if (play && typeof play.catch === 'function') play.catch(function () {});
+            setTimeout(live, 6000);
+            window.__USS_HERO_BOOT_VIDEO = video;
+        })();
+        </script>
         </div>
 
         <div class="hero-bottom-bar">
@@ -1234,7 +1281,7 @@
     <script src="home-boot.js"></script>
     <script defer src="material-icons-svg.js"></script>
     <script defer src="pw-toggle-icons.js"></script>
-    <script defer src="hero-image.js?v=20261224a"></script>
+    <script defer src="hero-image.js?v=20261227a"></script>
     <script defer src="hero-tools.js?v=20261117b"></script>
     <script defer src="home-rsi-news.js?v=20261207c"></script>
     <script defer src="rsi-funding-stats.js?v=20261203a"></script>
