@@ -184,10 +184,36 @@
     window.addEventListener('resize', syncMegaContentLeft);
     window.addEventListener('load', syncMegaContentLeft);
 
+    function ensureShipsNavLink() {
+        var links = document.querySelector('.nav-links');
+        if (!links || links.querySelector('.nav-ships-link')) return;
+        var wrap = document.createElement('div');
+        wrap.className = 'nav-dropdown';
+        var link = document.createElement('a');
+        link.className = 'nav-dropdown-toggle nav-ships-link';
+        link.href = '/ships';
+        link.style.textDecoration = 'none';
+        link.textContent = '舰船';
+        wrap.appendChild(link);
+        var catalog = document.querySelector('.nav-catalog-link');
+        var catalogWrap = catalog && catalog.closest('.nav-dropdown');
+        if (catalogWrap && catalogWrap.parentNode) {
+            catalogWrap.parentNode.insertBefore(wrap, catalogWrap.nextSibling);
+            return;
+        }
+        var tools = document.getElementById('navToolsWrap');
+        if (tools && tools.parentNode) {
+            tools.parentNode.insertBefore(wrap, tools);
+            return;
+        }
+        links.appendChild(wrap);
+    }
+
     function mergeCatalogNav() {
         var shipBtn = document.querySelector('[data-mega-target="navMegaShip"]');
         var equipBtn = document.querySelector('[data-mega-target="navMegaEquipment"]');
         if (!shipBtn) {
+            ensureShipsNavLink();
             placeToolsAfterCatalog();
             var toolsOnly = document.querySelector('#navMegaTools .nav-mega-list');
             if (toolsOnly) decorateToolIcons(toolsOnly);
@@ -195,6 +221,7 @@
         }
         var wrap = shipBtn.closest('.nav-dropdown');
         if (!wrap || wrap.querySelector('.nav-catalog-link')) {
+            ensureShipsNavLink();
             placeToolsAfterCatalog();
             var toolsReady = document.querySelector('#navMegaTools .nav-mega-list');
             if (toolsReady) decorateToolIcons(toolsReady);
@@ -246,6 +273,7 @@
             toolsList.insertBefore(row, toolsList.firstChild);
         }
         decorateToolIcons(toolsList);
+        ensureShipsNavLink();
         placeToolsAfterCatalog();
     }
 
@@ -521,7 +549,7 @@
     }
 
     function placeToolsAfterCatalog() {
-        var catalog = document.querySelector('.nav-catalog-link');
+        var catalog = document.querySelector('.nav-ships-link') || document.querySelector('.nav-catalog-link');
         var tools = document.getElementById('navToolsWrap');
         if (!catalog || !tools) return;
         var catalogWrap = catalog.closest('.nav-dropdown');

@@ -270,7 +270,7 @@
     function catalogClassDisplay(item) {
         if (!item) return '—';
         if (isCatalogEnglish()) return item.class_en || '—';
-        return item.class_zh || item.class_short_zh || item.class_en || '—';
+        return item.class_short_zh || item.class_zh || item.class_en || '—';
     }
 
     function shipCatalogTabLabel() {
@@ -1085,6 +1085,7 @@
         if (kind === 'size') return 'size';
         if (kind === 'grade') return 'grade';
         if (/军|戰鬥|战斗|军用|Military/i.test(t)) return 'mil';
+        if (/竞|竞赛|Competition|Racing/i.test(t)) return 'race';
         if (/工|工业|Industrial/i.test(t)) return 'ind';
         if (/隐|匿|Stealth/i.test(t)) return 'stealth';
         return 'civ';
@@ -1243,7 +1244,7 @@
         var chips = document.createElement('div');
         chips.className = 'sc-item-card__chips';
         var sizeLabel = item.size_label || (item.size != null ? 'S' + item.size : '');
-        var grade = item.grade || item.grade_letter || '';
+        var grade = showGradeFacet() ? item.grade || item.grade_letter || '' : '';
         var klass = catalogClassDisplay(item);
         if (klass === '—') klass = '';
         [
@@ -2675,6 +2676,14 @@
     var NAME_COL_MIN_US = 112;
     var NAME_COL_MAX_US = 180;
     var NAME_COL_MIN_CN = 168;
+    var NAME_COL_MIN_US_MOBILE = 96;
+    var NAME_COL_MAX_US_MOBILE = 112;
+    var NAME_COL_MIN_CN_MOBILE = 104;
+    var NAME_COL_MAX_CN_MOBILE = 120;
+    var MOBILE_NAME_COMPACT_ON_SCROLL = 24;
+    var MOBILE_NAME_EXPAND_ON_SCROLL = 8;
+    var mobileNameColRestWidth = 0;
+    var mobileNameColCompactWidth = 0;
 
     function nameColumnFloorWidth() {
         return isCatalogEnglish() ? NAME_COL_MIN_US : NAME_COL_MIN_CN;
@@ -2682,6 +2691,72 @@
 
     function nameColumnMaxWidth() {
         return isCatalogEnglish() ? NAME_COL_MAX_US : Infinity;
+    }
+
+    function mobileNameCompactTarget() {
+        return isCatalogEnglish() ? NAME_COL_MAX_US_MOBILE : NAME_COL_MAX_CN_MOBILE;
+    }
+
+    function shouldCompactMobileNameColumn() {
+        if (!isMobileTableLayout() || !els.tableShell) return false;
+        if (mobileNameColRestWidth && mobileNameColRestWidth <= mobileNameColCompactWidth + 8) return false;
+        var x = els.tableShell.scrollLeft || 0;
+        if (els.tableShell.classList.contains('is-name-compact')) return x > MOBILE_NAME_EXPAND_ON_SCROLL;
+        return x > MOBILE_NAME_COMPACT_ON_SCROLL;
+    }
+
+    function applyMobileNameCompactToWidths(widths) {
+        if (!els.tableShell) return;
+        if (!isMobileTableLayout() || !widths || !widths.name) {
+            mobileNameColRestWidth = 0;
+            mobileNameColCompactWidth = 0;
+            els.tableShell.classList.remove('is-name-compact');
+            return;
+        }
+        mobileNameColRestWidth = widths.name;
+        mobileNameColCompactWidth = Math.max(
+            isCatalogEnglish() ? NAME_COL_MIN_US_MOBILE : NAME_COL_MIN_CN_MOBILE,
+            Math.min(widths.name, mobileNameCompactTarget())
+        );
+        if (shouldCompactMobileNameColumn()) {
+            els.tableShell.classList.add('is-name-compact');
+            widths.name = mobileNameColCompactWidth;
+        } else {
+            els.tableShell.classList.remove('is-name-compact');
+        }
+    }
+
+    function syncMobileNameColumnCompactState() {
+        if (!els.tableShell) return;
+        if (!isMobileTableLayout()) {
+            els.tableShell.classList.remove('is-name-compact');
+            return;
+        }
+        var compact = shouldCompactMobileNameColumn();
+        var was = els.tableShell.classList.contains('is-name-compact');
+        if (compact === was) return;
+        var table = document.getElementById('scTable');
+        var col = table && table.querySelector('colgroup col.sc-col-name');
+        var next = compact ? mobileNameColCompactWidth : mobileNameColRestWidth;
+        if (!col || !next) {
+            els.tableShell.classList.toggle('is-name-compact', compact);
+            return;
+        }
+        var prev = parseFloat(col.style.width) || 0;
+        col.style.width = next + 'px';
+        col.style.minWidth = next + 'px';
+        col.style.maxWidth = next + 'px';
+        var total = parseFloat(table.style.width) || 0;
+        if (total) {
+            var nextTotal = Math.max(0, total + (next - prev));
+            table.style.width = nextTotal + 'px';
+            table.style.minWidth = nextTotal + 'px';
+            table.style.maxWidth = nextTotal + 'px';
+        }
+        els.tableShell.classList.toggle('is-name-compact', compact);
+        requestAnimationFrame(function () {
+            fixExpandedDetailRowLayout();
+        });
     }
 
     function protectNameColumnWidth(widths) {
@@ -3581,7 +3656,7 @@
     }
 
     function columnFitMinWidth(key) {
-        if (key === 'name') return isCatalogEnglish() ? NAME_COL_MIN_US : NAME_COL_MIN_CN;
+        if (key === 'name') return nameColumnFloorWidth();
         if (key === 'type') return 88;
         if (key === 'size') return 44;
         if (key === 'mfg') return 72;
@@ -3899,6 +3974,7 @@
     }
 
     function applyMeasuredColumnWidths(table, visible, widths, gap) {
+        applyMobileNameCompactToWidths(widths);
         document.querySelectorAll('#scTable col').forEach(function (col) {
             if (col.classList.contains('sc-col-gap')) {
                 col.style.width = gap + 'px';
@@ -6009,10 +6085,13 @@
             if (state.meta && state.meta.synced_at) {
                 parts.push('更新 ' + formatSynced(state.meta.synced_at));
             }
+            var source = formatSourceFootnote();
+            if (source) parts.push(source);
             els.metaBar.textContent = parts.join(' · ');
         }
         if (els.footnote) {
-            els.footnote.textContent = formatSourceFootnote();
+            els.footnote.textContent = '';
+            els.footnote.hidden = true;
         }
     }
 
@@ -6370,6 +6449,8 @@
                 hint.hidden = !showHint;
                 hint.setAttribute('aria-hidden', showHint ? 'false' : 'true');
             }
+            if (!scrollable) shell.classList.remove('is-name-compact');
+            else syncMobileNameColumnCompactState();
         }
 
         function endDrag(e) {
@@ -6414,6 +6495,20 @@
                 e.preventDefault();
             },
             { passive: false }
+        );
+
+        var nameCompactRaf = 0;
+        shell.addEventListener(
+            'scroll',
+            function () {
+                if (!isMobileLayout()) return;
+                if (nameCompactRaf) return;
+                nameCompactRaf = requestAnimationFrame(function () {
+                    nameCompactRaf = 0;
+                    syncMobileNameColumnCompactState();
+                });
+            },
+            { passive: true }
         );
 
         shell.addEventListener('pointerup', endDrag);

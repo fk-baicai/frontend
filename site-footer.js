@@ -1,6 +1,99 @@
 (function () {
     'use strict';
-    if (typeof document === 'undefined' || document.getElementById('ussSiteFooter')) return;
+    if (typeof document === 'undefined') return;
+
+    /* Netlify 免费站会在页面上注入「Powered by Netlify」勋章和建站弹窗，官方隐藏要付费。
+       这段只删他们的推广节点，不碰本站 header/nav/main/footer。 */
+    var NF_TEXT = /powered\s+by\s+netlify|build\s+your\s+own\s+site\s+with\s+netlify/i;
+    var NF_SRC = /(?:app|cdn|widgets|www)\.netlify\.com\/(?:nf-|badge|banner|plus|widgets|agent)/i;
+    var NF_HOST = /nf-badge|nf-banner|nf-branding|netlify-badge|ntls-badge|nf-agent/i;
+
+    function nodeLooksNetlifyPromo(el) {
+        if (!el || el.nodeType !== 1) return false;
+        var tag = el.tagName;
+        if (tag === 'HTML' || tag === 'BODY' || tag === 'HEAD') return false;
+        if (el.id === 'ussSiteFooter') return false;
+        if (el.closest && el.closest('#ussSiteFooter, header, nav, main')) return false;
+        var id = String(el.id || '');
+        var cls = typeof el.className === 'string' ? el.className : String(el.className || '');
+        if (NF_HOST.test(id) || NF_HOST.test(cls)) return true;
+        var src = '';
+        try {
+            src = el.src || el.href || el.getAttribute('src') || el.getAttribute('href') || '';
+        } catch (e) {}
+        if (src && NF_SRC.test(src)) return true;
+        if (tag === 'IFRAME' && /netlify/i.test(src)) return true;
+        try {
+            if (el.shadowRoot && NF_TEXT.test(el.shadowRoot.textContent || '')) return true;
+        } catch (e2) {}
+        var text = '';
+        try { text = (el.textContent || '').replace(/\s+/g, ' ').trim(); } catch (e3) {}
+        if (text && text.length < 1200 && NF_TEXT.test(text)) return true;
+        return false;
+    }
+
+    function promoRoot(el) {
+        var cur = el;
+        var best = el;
+        for (var i = 0; i < 12 && cur && cur !== document.body && cur !== document.documentElement; i++) {
+            if (cur.id === 'ussSiteFooter') break;
+            var st = null;
+            try { st = window.getComputedStyle(cur); } catch (e) {}
+            if (st && (st.position === 'fixed' || st.position === 'sticky')) best = cur;
+            var t = '';
+            try { t = (cur.textContent || '').replace(/\s+/g, ' '); } catch (e2) {}
+            if (t && /build\s+your\s+own\s+site\s+with\s+netlify/i.test(t) && t.length < 2500) best = cur;
+            cur = cur.parentElement;
+        }
+        return best;
+    }
+
+    function stripNode(el) {
+        if (!nodeLooksNetlifyPromo(el)) return;
+        var root = promoRoot(el);
+        if (!root || !root.parentNode) return;
+        if (root === document.body || root.id === 'ussSiteFooter') return;
+        try { root.parentNode.removeChild(root); } catch (e) {
+            try { root.style.setProperty('display', 'none', 'important'); } catch (e2) {}
+        }
+    }
+
+    function sweepAdded(node) {
+        if (!node || node.nodeType !== 1) return;
+        stripNode(node);
+        if (!node.querySelectorAll) return;
+        var list = node.querySelectorAll('iframe, a, button, div, aside, section, dialog');
+        for (var i = 0; i < list.length && i < 80; i++) stripNode(list[i]);
+    }
+
+    function sweepBody() {
+        if (!document.body) return;
+        var kids = document.body.children;
+        for (var i = kids.length - 1; i >= 0; i--) stripNode(kids[i]);
+        try {
+            var all = document.querySelectorAll('iframe[src*="netlify"], a[href*="netlify.com"], [id*="nf-badge"], [id*="nf-banner"]');
+            for (var j = 0; j < all.length; j++) stripNode(all[j]);
+        } catch (e) {}
+    }
+
+    function startNetlifyChromeStrip() {
+        sweepBody();
+        var obs = new MutationObserver(function (recs) {
+            for (var i = 0; i < recs.length; i++) {
+                var added = recs[i].addedNodes;
+                for (var j = 0; j < added.length; j++) sweepAdded(added[j]);
+            }
+        });
+        obs.observe(document.documentElement, { childList: true, subtree: true });
+        setTimeout(sweepBody, 0);
+        setTimeout(sweepBody, 500);
+        setTimeout(sweepBody, 2000);
+    }
+
+    if (document.body) startNetlifyChromeStrip();
+    else document.addEventListener('DOMContentLoaded', startNetlifyChromeStrip);
+
+    if (document.getElementById('ussSiteFooter')) return;
 
     var RSI_LOGO_SVG =
         '<svg class="uss-footer-rsi-logo" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 80 34" aria-hidden="true">' +

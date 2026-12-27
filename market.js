@@ -4047,6 +4047,7 @@
             ? (focusEl.closest('.market-inline-field')
                 || focusEl.closest('.market-field')
                 || focusEl.closest('.market-gift-links')
+                || focusEl.closest('.market-product-media')
                 || focusEl.closest('.market-listing-terms'))
             : null;
         if (wrap) wrap.classList.add('is-required-miss');
@@ -4632,15 +4633,22 @@
             }
         }
         if (!src) {
+            state.create.autoImageBroken = !hasUser && !hasExisting;
             el.imagePreviewImg.hidden = true;
             el.imagePreviewImg.removeAttribute('src');
             return;
         }
         el.imagePreviewImg.hidden = false;
+        el.imagePreviewImg.onload = function () {
+            if (!state.create.userImage) state.create.autoImageBroken = false;
+        };
         el.imagePreviewImg.onerror = function () {
             el.imagePreviewImg.onerror = null;
             el.imagePreviewImg.hidden = true;
             el.imagePreviewImg.removeAttribute('src');
+            if (!state.create.userImage && !state.create.existingImage) {
+                state.create.autoImageBroken = true;
+            }
             if (el.imagePlaceholder) el.imagePlaceholder.hidden = false;
         };
         el.imagePreviewImg.src = src;
@@ -4713,9 +4721,15 @@
             (mineralComponentSlug(componentId) ? mineralCatalogImageUrl(componentId) : '') || '';
     }
 
+    function listingOfferHasImage() {
+        if (state.create.userImage || state.create.existingImage) return true;
+        if (state.create.autoImageBroken) return false;
+        return !!displayImageSrc();
+    }
+
     function submitImages() {
         var offer = state.create.userImage || state.create.existingImage || '';
-        if (!offer) {
+        if (!offer && !state.create.autoImageBroken) {
             var offerIt = currentItem();
             offer = submitCatalogFallback(
                 state.create.autoImageComponentId || (offerIt && offerIt.componentId),
@@ -5506,6 +5520,9 @@
             items = buildPayloadItems();
             if (!items.length || !items[0].name) {
                 return failRequired('请搜索选择我方物品', el.itemInput);
+            }
+            if (!listingOfferHasImage()) {
+                return failRequired('没有默认商品图，请上传一张图片', el.imageInput);
             }
             if (c.tradeType === 'barter') {
                 var offerPts = isHqPointsItem(items[0]);

@@ -562,8 +562,7 @@ body.home-page-body .community-chat-guest-lock {
 }
 
 body.home-page-body .primary-btn,
-body.home-page-body .community-chat-send,
-body.home-page-body .community-post-btn {
+body.home-page-body .community-chat-send {
     background: linear-gradient(135deg, rgba(84, 173, 247, 0.9), rgba(94, 233, 255, 0.75));
     border: 1px solid rgba(142, 224, 255, 0.3);
     border-radius: 10px;
@@ -574,14 +573,12 @@ body.home-page-body .community-post-btn {
 }
 
 body.home-page-body .primary-btn:hover:not(:disabled),
-body.home-page-body .community-chat-send:hover:not(:disabled),
-body.home-page-body .community-post-btn:hover:not(:disabled) {
+body.home-page-body .community-chat-send:hover:not(:disabled) {
     filter: brightness(1.08);
     transform: translateY(-1px);
 }
 
-body.home-page-body .community-chat-input,
-body.home-page-body .community-post-textarea {
+body.home-page-body .community-chat-input {
     background: rgba(0, 0, 0, 0.2);
     border: 1px solid var(--glass-border);
     border-radius: 10px;

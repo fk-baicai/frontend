@@ -1,0 +1,229 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>舰船 · USSXC</title>
+    <meta name="description" content="星际公民舰船配置：原厂挂点、武器与组件更换，以及伤害、防御、飞行和电源汇总。">
+    <link rel="stylesheet" href="styles.css?v=20261227a">
+    <link rel="stylesheet" href="ships.css?v=101o">
+    <link rel="icon" href="/favicon.ico" sizes="48x48">
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48x48.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+    <link rel="manifest" href="/site.webmanifest">
+    <script src="auth-config.js"></script>
+</head>
+<body class="ships-body">
+    <header class="site-header">
+    <div class="navbar-top" role="banner" aria-label="舰队标识">
+        <span class="navbar-top-brand">UMBRELLA FLEET</span>
+    </div>
+    <nav class="navbar">
+        <div class="navbar-start">
+        <div class="logo">
+            <a aria-label="首页" href="/"><img src="fleet-logo.webp" alt="舰队 LOGO" decoding="async"></a>
+        </div>
+        <div class="nav-links" role="navigation" aria-label="站点导航">
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-market-link" href="/market.html" style="text-decoration:none">商城</a>
+            </div>
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-catalog-link" href="/ship-components" style="text-decoration:none">组件</a>
+            </div>
+            <div class="nav-dropdown">
+                <a class="nav-dropdown-toggle nav-ships-link" href="/ships" style="text-decoration:none">舰船</a>
+            </div>
+            <div class="nav-dropdown nav-tools-gated" id="navToolsWrap">
+                <button type="button" class="nav-dropdown-toggle" aria-expanded="false" aria-haspopup="true" data-mega-target="navMegaTools" aria-controls="navMegaTools">
+                    工具
+                    <span class="nav-dropdown-caret" aria-hidden="true"></span>
+                </button>
+            </div>
+        </div>
+        </div>
+    </nav>
+    <div id="navMegaMarket" class="nav-mega-panel" role="region" aria-label="商城" hidden>
+        <div class="nav-mega-inner">
+            <div class="nav-mega-col">
+                <ul class="nav-mega-list">
+                    <li><a href="market.html" class="nav-mega-link" data-nav-market-page><span class="nav-mega-link-title">星巢贸易</span><span class="nav-mega-link-desc">出售 · 求购 · 以物易物</span></a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div id="navMegaSales" class="nav-mega-panel" role="region" aria-label="终端" hidden>
+        <div class="nav-mega-inner">
+            <div class="nav-mega-col">
+                <ul class="nav-mega-list">
+                    <li><a href="/sales-terminals" class="nav-mega-link"><span class="nav-mega-link-title">终端</span><span class="nav-mega-link-desc">星系 · 区域 · 站点 · 在售物品</span></a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div id="navMegaShip" class="nav-mega-panel" role="region" aria-label="舰船" hidden>
+        <div class="nav-mega-inner">
+            <div class="nav-mega-col">
+                <ul class="nav-mega-list">
+                    <li class="nav-mega-link-row"><a href="ship-components?group=component" class="nav-mega-link"><span class="nav-mega-link-title">载具部件</span><span class="nav-mega-link-desc">冷却器 · 发电机 · 护盾 · 量子驱动器 · 跳跃模块 · 雷达</span></a><a href="ship-components?group=weapon" class="nav-mega-link"><span class="nav-mega-link-title">武器</span><span class="nav-mega-link-desc">武器 · 导弹 · 导弹架 · 炮塔</span></a></li>
+                    <li><a href="ship-catalog" class="nav-mega-link"><span class="nav-mega-link-title">舰船表</span><span class="nav-mega-link-desc">价格 · 借船 · 租船</span></a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div id="navMegaEquipment" class="nav-mega-panel" role="region" aria-label="装备" hidden></div>
+    <div id="navMegaTools" class="nav-mega-panel" role="region" aria-label="工具" hidden>
+        <div class="nav-mega-inner">
+            <div class="nav-mega-col">
+                <ul class="nav-mega-list">
+                    <li class="nav-mega-tools-row"><a class="nav-mega-link" data-nav-sales-in-tools href="/sales-terminals"><span class="nav-mega-link-title">终端</span><span class="nav-mega-link-desc">星系 · 星球 · 卫星 · 站点 · 在售物品</span></a></li>
+                    <li class="nav-mega-tools-row">
+                        <a class="nav-mega-link" data-nav-blueprint-page href="/blueprint-crafting"><span class="nav-mega-link-title">蓝图制造</span><span class="nav-mega-link-desc">选择蓝图 · 配置材料品质 · 模拟成品属性</span></a>
+                        <a class="nav-mega-link" href="/executive-hangar"><span class="nav-mega-link-title">行政机库</span><span class="nav-mega-link-desc">Pyro 行政机库周期与插卡窗口</span></a>
+                    </li>
+                    <li class="nav-mega-tools-row">
+                        <a class="nav-mega-link" href="/missions"><span class="nav-mega-link-title">任务合约</span><span class="nav-mega-link-desc">全部合约 · 委托方 · 报酬 · 合法性</span></a>
+                    </li>
+                    <li class="nav-mega-tools-row">
+                        <a class="nav-mega-link" href="/server-ip"><span class="nav-mega-link-title">服务器 IP</span><span class="nav-mega-link-desc">服务器运行状态/IP地址</span></a>
+                        <a class="nav-mega-link" href="/minerals"><span class="nav-mega-link-title">矿物扫描</span><span class="nav-mega-link-desc">矿种 · 扫描信号 · 可挖位置</span></a>
+                        <a class="nav-mega-link" href="/cargo-grid"><span class="nav-mega-link-title">货物网格</span><span class="nav-mega-link-desc">货舱格子 · 按 SCU 查看摆放</span></a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    </header>
+
+    <main class="shp-main">
+        <div class="shp-pagehead">
+            <div>
+                <p class="shp-kicker">SHIPS</p>
+                <h1 class="shp-title" id="shpPageTitle">舰船</h1>
+            </div>
+            <div class="shp-pagehead-side">
+                <span class="shp-version" id="shpVersion" hidden></span>
+                <button type="button" class="shp-cart-launch" id="shpCartLaunch" aria-label="购物车" aria-haspopup="dialog" aria-controls="shpCart">
+                    <svg class="shp-cart-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path fill="currentColor" d="M423.253333 852.309333m-74.922666 0a74.922667 74.922667 0 1 0 149.845333 0 74.922667 74.922667 0 1 0-149.845333 0Z"/><path fill="currentColor" d="M732.16 852.309333m-74.922667 0a74.922667 74.922667 0 1 0 149.845334 0 74.922667 74.922667 0 1 0-149.845334 0Z"/><path fill="currentColor" d="M803.84 708.266667H370.858667c-45.738667 0-85.504-30.890667-96.597334-75.093334l-103.082666-448.853333c-3.413333-13.141333-15.872-22.869333-30.378667-22.869333H87.04c-18.773333 0-34.133333-15.36-34.133333-34.133334s15.36-34.133333 34.133333-34.133333h53.930667c45.738667 0 85.504 30.890667 96.597333 75.264l102.912 448.682667c3.413333 13.141333 15.872 22.869333 30.378667 22.869333H803.84c13.482667 0 25.6-8.533333 29.866667-21.504l86.698666-301.056c3.754667-11.093333 2.218667-21.504-3.754666-29.866667s-15.36-13.141333-25.6-13.141333H393.898667c-18.773333 0-34.133333-15.36-34.133334-34.133333s15.36-34.133333 34.133334-34.133334H890.88c32.426667 0 61.952 15.189333 81.066667 41.472 18.944 26.453333 23.893333 59.221333 13.482666 89.941334l-86.698666 301.056c-13.994667 42.325333-52.053333 69.632-94.890667 69.632z"/></svg>
+                    <span class="shp-cart-badge" id="shpCartBadge" hidden>0</span>
+                </button>
+                <div class="shp-lang" role="group" aria-label="对照语言">
+                    <button type="button" class="shp-lang-btn is-active" id="shpLangCn" aria-pressed="true">CN</button>
+                    <button type="button" class="shp-lang-btn" id="shpLangUs" aria-pressed="false">US</button>
+                </div>
+            </div>
+        </div>
+
+        <p class="shp-status" id="shpStatus" role="status">正在读取舰船数据…</p>
+
+        <div class="shp-calc" id="shpCalc" hidden>
+            <div class="shp-picker" id="shpPicker">
+                <label class="shp-sr" for="shpSearch">搜索舰船</label>
+                <div class="shp-search-wrap">
+                    <svg class="shp-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.2 16.2 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <input type="search" id="shpSearch" class="shp-search" placeholder="搜索舰船、船厂" autocomplete="off" aria-autocomplete="list" aria-controls="shpShipList" aria-expanded="false">
+                    <div class="shp-maker-filter" id="shpMakerFilter">
+                        <button type="button" class="shp-maker-btn is-all" id="shpMakerBtn" aria-label="全部船厂" aria-haspopup="listbox" aria-expanded="false" aria-controls="shpMakerMenu">
+                            <svg class="shp-maker-filter-ico" viewBox="0 0 1024 1024" aria-hidden="true"><path d="M900 154H124c-33.137 0-60 26.863-60 60s26.863 60 60 60h776c33.137 0 60-26.863 60-60s-26.863-60-60-60zM720 452H124c-33.137 0-60 26.863-60 60s26.863 60 60 60h596c33.137 0 60-26.863 60-60s-26.863-60-60-60zM540 750H124c-33.137 0-60 26.863-60 60s26.863 60 60 60h416c33.137 0 60-26.863 60-60s-26.863-60-60-60z" fill="currentColor"/></svg>
+                            <img class="shp-maker-btn-logo" id="shpMakerBtnLogo" alt="" hidden>
+                            <span class="shp-maker-btn-label" id="shpMakerBtnLabel" hidden></span>
+                            <svg class="shp-maker-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        </button>
+                        <div class="shp-maker-menu" id="shpMakerMenu" role="listbox" hidden></div>
+                    </div>
+                </div>
+                <div class="shp-ship-list" id="shpShipList" role="listbox" aria-label="舰船列表" hidden></div>
+            </div>
+
+            <div class="shp-dash" id="shpDash"></div>
+            <section class="shp-card shp-desc" id="shpDesc" hidden></section>
+            <div class="shp-loadout" id="shpLoadout"></div>
+        </div>
+    </main>
+
+    <div class="shp-modal" id="shpSimModal" hidden>
+        <div class="shp-modal-card shp-sim-card" role="dialog" aria-modal="true" aria-labelledby="shpSimTitle">
+            <div class="shp-modal-head">
+                <h2 id="shpSimTitle">模拟</h2>
+                <button type="button" class="shp-modal-close" id="shpSimClose" aria-label="关闭">×</button>
+            </div>
+            <p class="shp-sim-lead" id="shpSimLead"></p>
+            <div class="shp-sim-body" id="shpSimBody"></div>
+        </div>
+    </div>
+
+    <div class="shp-modal" id="shpBuyModal" hidden>
+        <div class="shp-modal-card shp-buy-card" role="dialog" aria-modal="true" aria-labelledby="shpBuyTitle">
+            <div class="shp-modal-head">
+                <h2 id="shpBuyTitle">选择购买地点</h2>
+                <button type="button" class="shp-modal-close" id="shpBuyClose" aria-label="关闭">×</button>
+            </div>
+            <p class="shp-buy-lead" id="shpBuyLead"></p>
+            <p class="shp-buy-hint" id="shpBuyHint">点选一处商店后再加入购物车</p>
+            <div class="shp-buy-body" id="shpBuyBody"></div>
+            <div class="shp-buy-foot">
+                <button type="button" class="shp-cart-done" id="shpBuyAdd" disabled>加入购物车</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="shp-cart" id="shpCart" hidden>
+        <div class="shp-cart-panel" role="dialog" aria-modal="true" aria-labelledby="shpCartTitle">
+            <div class="shp-cart-head">
+                <div>
+                    <p class="shp-cart-kicker">CART</p>
+                    <h2 id="shpCartTitle">购物车</h2>
+                    <p class="shp-cart-count" id="shpCartCount"></p>
+                </div>
+                <button type="button" class="shp-modal-close" id="shpCartClose" aria-label="关闭">×</button>
+            </div>
+            <div class="shp-cart-body" id="shpCartBody"></div>
+            <div class="shp-cart-foot">
+                <div class="shp-cart-sum">
+                    <span id="shpCartSumLabel">合计</span>
+                    <strong id="shpCartTotal"></strong>
+                </div>
+                <div class="shp-cart-foot-actions">
+                    <button type="button" class="shp-cart-ghost" id="shpCartClear">清空</button>
+                    <button type="button" class="shp-cart-done" id="shpCartDone">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="shp-modal" id="shpModal" hidden>
+        <div class="shp-modal-card" role="dialog" aria-modal="true" aria-labelledby="shpModalTitle">
+            <div class="shp-modal-head">
+                <h2 id="shpModalTitle">更换配件</h2>
+                <button type="button" class="shp-modal-close" id="shpModalClose" aria-label="关闭">×</button>
+            </div>
+            <div class="shp-modal-tools">
+                <div class="shp-search-wrap">
+                    <svg class="shp-search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16.2 16.2 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                    <input type="search" id="shpModalSearch" class="shp-search" placeholder="搜索配件" autocomplete="off">
+                </div>
+                <div class="shp-filters" id="shpModalFilters" hidden></div>
+            </div>
+            <div class="shp-modal-table-wrap">
+                <table class="shp-modal-table" id="shpModalTable">
+                    <thead id="shpModalHead"></thead>
+                    <tbody id="shpModalList"></tbody>
+                </table>
+            </div>
+            <div class="shp-modal-foot">
+                <span id="shpModalCount"></span>
+                <div class="shp-modal-actions">
+                    <button type="button" class="shp-btn shp-btn-danger" id="shpModalRemove">卸下</button>
+                    <button type="button" class="shp-btn" id="shpModalCancel">取消</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="nav-dropdown.js?v=35" defer></script>
+    <script src="nav-auth-tools.js?v=5" defer></script>
+    <script src="api-error.js"></script>
+    <script src="ships.js?v=102j" defer></script>
+    <script src="site-footer.js?v=45" defer></script>
+</body>
+</html>

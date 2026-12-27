@@ -146,7 +146,7 @@
     <link rel="canonical" href="https://ussxc.org/">
     <link rel="stylesheet" href="ship-components.css?v=173">
     <link rel="stylesheet" href="missions.css?v=68">
-    <link rel="stylesheet" href="styles.css?v=20261209a">
+    <link rel="stylesheet" href="styles.css?v=20261227a">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&display=swap"></noscript>
@@ -194,7 +194,7 @@
     <link rel="preload" href="/api/rsi-funding-stats" as="fetch" crossorigin>
     <link rel="preload" href="/api/rsi/hero-videos" as="fetch" crossorigin>
     <script src="home-status-loader.js?v=20261128a" defer></script>
-    <script src="nav-dropdown.js?v=34" defer></script>
+    <script src="nav-dropdown.js?v=35" defer></script>
     <script src="nav-auth-tools.js?v=5" defer></script>
     <script>
         (function () {
@@ -788,65 +788,6 @@
                         </div>
                     </div>
                 </div>
-
-                <div class="community-panel community-panel-forum">
-                    <div class="community-panel-head">
-                        <span class="community-panel-title">贴子</span>
-                    </div>
-                    <div class="community-forum-body">
-                    <div class="community-feed community-scroller community-scroller-feed" id="communityFeed">
-                        <div class="community-feed-loading" id="communityFeedLoading" hidden>正在加载帖子…</div>
-                    </div>
-                    <div class="community-composer community-composer-inline community-dropzone">
-                        <div id="communityAuthHint" class="community-auth-hint" hidden>请先登录后再发帖与回复（右上角登录/注册）。</div>
-                        <div class="community-post-compose-row">
-                            <div class="community-post-input-wrap">
-                                <textarea
-                                    id="communityText"
-                                    class="community-post-textarea"
-                                    rows="1"
-                                    maxlength="4000"
-                                    aria-label="舰队帖子正文"
-                                    disabled
-                                ></textarea>
-                            </div>
-                            <div class="community-send-split community-send-split--forum">
-                                <button type="button" class="primary-btn community-post-btn community-post-btn--main" id="communitySubmitBtn" disabled>
-                                    发送帖子
-                                </button>
-                                <button
-                                    type="button"
-                                    class="community-send-split__more"
-                                    id="communityPostMenuBtn"
-                                    disabled
-                                    aria-label="更多操作"
-                                    aria-expanded="false"
-                                    aria-haspopup="menu"
-                                    aria-controls="communityPostSendMenu"
-                                >
-                                    <span class="community-send-split__caret" aria-hidden="true"></span>
-                                </button>
-                                <div id="communityPostSendMenu" class="community-send-menu" role="menu" hidden>
-                                    <button type="button" class="community-send-menu__item" id="communityPostAddImageBtn" role="menuitem">
-                                        <span class="material-icons-outlined" aria-hidden="true">add_photo_alternate</span>
-                                        添加图片
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <input type="file" id="communityFileInput" accept="image/*" multiple hidden disabled />
-                        <div id="communityPreviewRow" class="community-preview-row" aria-live="polite"></div>
-                        <p id="communityFormHint" class="community-form-hint" role="status"></p>
-                    </div>
-                    <div id="communityForumGuestLock" class="community-chat-guest-lock" hidden>
-                        <div class="community-chat-guest-lock-inner">
-                            <div class="community-chat-guest-lock-icon" aria-hidden="true">!</div>
-                            <p class="community-chat-guest-lock-title">未经授权的访问区域</p>
-                            <p class="community-chat-guest-lock-desc">LOGIN REQUIRED // ACCESS LOCKED</p>
-                        </div>
-                    </div>
-                    </div>
-                </div>
             </div>
         </div>
     </section>
@@ -1314,6 +1255,6 @@
     <script defer src="home-missions.js?v=37"></script>
     <script defer src="home-exec-hangar.js?v=20261126d"></script>
     <script defer src="oopz-bridge.js"></script>
-    <script defer src="site-footer.js?v=44"></script>
+    <script defer src="site-footer.js?v=45"></script>
 </body>
 </html> 

@@ -1642,7 +1642,6 @@
             '🔥', '🎉', '🎊', '🍻', '🚀', '🛸', '⚔️', '🎯', '✅', '❌', '❗', '❓', '💤', '🫡', '🤡',
         ];
         let communityChatEmojiOpen = false;
-        let communityPendingImages = [];
         let communityChatPendingImages = [];
         let communityChatMaxSeq = 0;
         let communityChatPollTimer = null;
@@ -1961,23 +1960,6 @@
         function sessionIsCommunityStaff() {
             const s = loadAuthSession();
             return !!(s && s.token && (s.isSuperAdmin || s.isAdmin));
-        }
-
-        function communityPostIsMine(p) {
-            const s = loadAuthSession();
-            if (!s || !s.token || !s.bindingId || !p) return false;
-            return (
-                String(s.bindingId)
-                    .trim()
-                    .toLowerCase() ===
-                String(p.bindingId || '')
-                    .trim()
-                    .toLowerCase()
-            );
-        }
-
-        function communityReplyIsMine(r) {
-            return communityPostIsMine(r);
         }
 
         function clearCommunityChatHint() {
@@ -2506,51 +2488,6 @@
             if (el) el.textContent = msg || '';
         }
 
-        function clearCommunityFormHint() {
-            const el = document.getElementById('communityFormHint');
-            if (el) el.textContent = '';
-        }
-
-        function setCommunityFormHint(msg) {
-            const el = document.getElementById('communityFormHint');
-            if (el) el.textContent = msg || '';
-        }
-
-        function renderCommunityPreviews() {
-            const row = document.getElementById('communityPreviewRow');
-            if (!row) return;
-            row.innerHTML = '';
-            communityPendingImages.forEach(function (item, idx) {
-                const wrap = document.createElement('div');
-                wrap.className = 'community-preview-tile';
-                const img = document.createElement('img');
-                img.src = item.previewUrl;
-                img.alt = item.name || '预览';
-                img.style.cursor = 'pointer';
-                img.addEventListener('click', function (e) {
-                    e.stopPropagation();
-                    openCommunityImageLightbox(img.src);
-                });
-                const rm = document.createElement('button');
-                rm.type = 'button';
-                rm.className = 'community-preview-remove';
-                rm.setAttribute('aria-label', '移除图片');
-                rm.textContent = '×';
-                rm.addEventListener('click', function () {
-                    try {
-                        URL.revokeObjectURL(item.previewUrl);
-                    } catch (e) {
-                        /* ignore */
-                    }
-                    communityPendingImages.splice(idx, 1);
-                    renderCommunityPreviews();
-                });
-                wrap.appendChild(img);
-                wrap.appendChild(rm);
-                row.appendChild(wrap);
-            });
-        }
-
         function clearCommunityChatPendingImages() {
             communityChatPendingImages.forEach(function (x) {
                 try {
@@ -2661,50 +2598,6 @@
                 };
                 fr.readAsDataURL(file);
             });
-        }
-
-        async function ingestCommunityPostFiles(files) {
-            if (!isLoggedIn()) {
-                setCommunityFormHint('请先登录后再添加图片。');
-                return;
-            }
-            const list = files && files.length ? Array.from(files) : [];
-            if (!list.length) return;
-            clearCommunityFormHint();
-            for (let i = 0; i < list.length; i += 1) {
-                if (communityPendingImages.length >= COMMUNITY_MAX_IMAGES) {
-                    setCommunityFormHint('已达到 6 张上限。');
-                    break;
-                }
-                const f = list[i];
-                if (!f.type || f.type.indexOf('image/') !== 0) {
-                    setCommunityFormHint('仅支持图片文件。');
-                    continue;
-                }
-                if (f.size > COMMUNITY_MAX_IMAGE_BYTES) {
-                    setCommunityFormHint('单张图片须 ≤5MB，请压缩后重试。');
-                    continue;
-                }
-                try {
-                    const dataUrl = await readFileAsDataURL(f);
-                    const previewUrl = URL.createObjectURL(f);
-                    communityPendingImages.push({
-                        name: f.name,
-                        dataUrl: dataUrl,
-                        previewUrl: previewUrl,
-                    });
-                } catch (e) {
-                    setCommunityFormHint(safeUserFacingMessage(e));
-                }
-            }
-            renderCommunityPreviews();
-        }
-
-        async function onCommunityFilesSelected(ev) {
-            const input = ev.target;
-            const files = input && input.files ? Array.from(input.files) : [];
-            await ingestCommunityPostFiles(files);
-            if (input) input.value = '';
         }
 
         function formatCommunityTime(iso) {
@@ -3569,36 +3462,6 @@
             if (communityChatNearBottom) armCommunityChatBottomPinObserver();
         }
 
-        function syncCommunityFeedLayout(hasPosts) {
-            const feed = document.getElementById('communityFeed');
-            if (!feed) return;
-            feed.classList.toggle('community-feed--has-posts', !!hasPosts);
-            feed.classList.toggle('community-feed--empty', !hasPosts);
-        }
-
-        function communityPostStableId(p) {
-            if (!p || typeof p !== 'object') return '';
-            const raw = p.id != null ? p.id : p.postId != null ? p.postId : '';
-            return String(raw != null ? raw : '')
-                .trim();
-        }
-
-        function communityPostDetailHref(postId) {
-            const id = String(postId != null ? postId : '').trim();
-            if (!id) return '/community-post.html';
-            const enc = encodeURIComponent(id);
-            return '/community-post.html?id=' + enc + '#id=' + enc;
-        }
-
-        function truncateCommunityPostExcerpt(text, maxLen) {
-            const s = String(text || '')
-                .trim()
-                .replace(/\s+/g, ' ');
-            if (!s) return '';
-            if (s.length <= maxLen) return s;
-            return s.slice(0, maxLen) + '…';
-        }
-
         function resolveCommunityAssetUrl(rel) {
             if (window.UssAuthApi && typeof window.UssAuthApi.resolveAssetUrl === 'function') {
                 return window.UssAuthApi.resolveAssetUrl(rel);
@@ -3611,186 +3474,6 @@
                 return window.UssAuthApi.communityImageThumbUrl(rel);
             }
             return resolveCommunityAssetUrl(rel);
-        }
-
-        function renderCommunityPosts(posts) {
-            const feed = document.getElementById('communityFeed');
-            const loading = document.getElementById('communityFeedLoading');
-            if (!feed) return;
-            if (loading) loading.remove();
-            feed.innerHTML = '';
-            const hasPosts = !!(posts && posts.length);
-            syncCommunityFeedLayout(hasPosts);
-            if (!hasPosts) {
-                const empty = document.createElement('div');
-                empty.className = 'community-empty';
-                empty.textContent = '还没有帖子，来做第一条吧。';
-                feed.appendChild(empty);
-                return;
-            }
-            posts.forEach(function (p) {
-                const pid = communityPostStableId(p);
-                if (!pid) return;
-                const isPending = String(pid).indexOf('pending-') === 0;
-
-                const card = document.createElement('a');
-                card.className = 'community-post-card community-post-card--compact';
-                const postHref = communityPostDetailHref(pid);
-                card.href = isPending ? '#community-section' : postHref;
-                card.setAttribute('data-post-id', pid);
-                if (isPending) card.classList.add('community-post-card--pending');
-
-                card.addEventListener('click', function (ev) {
-                    if (ev.defaultPrevented) return;
-                    if (ev.button != null && ev.button !== 0) return;
-                    if (ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey) return;
-                    const t = ev.target;
-                    if (t && t.closest && t.closest('a.community-author-avatar-link')) return;
-                    if (t && t.closest && t.closest('button')) return;
-                    ev.preventDefault();
-                    if (isPending) return;
-                    window.location.assign(postHref);
-                });
-
-                const inner = document.createElement('div');
-                inner.className = 'community-post-compact-inner';
-
-                const content = String(p.content || '').trim();
-                const imgs = Array.isArray(p.images) ? p.images : [];
-                const replies = Array.isArray(p.replies) ? p.replies : [];
-
-                let delBtn = null;
-                if (!isPending && (sessionIsCommunityStaff() || communityPostIsMine(p))) {
-                    delBtn = document.createElement('button');
-                    delBtn.type = 'button';
-                    delBtn.className = 'community-post-compact-delete';
-                    delBtn.textContent = '删除';
-                    delBtn.setAttribute('aria-label', '删除该帖子');
-                    delBtn.addEventListener('click', async function (ev) {
-                        ev.preventDefault();
-                        ev.stopPropagation();
-                        const sure = await showCommunityConfirm('确定删除该帖子？', { danger: true });
-                        if (!sure) return;
-                        const sess = loadAuthSession();
-                        if (!sess || !sess.token) return;
-                        delBtn.disabled = true;
-                        try {
-                            await window.UssAuthApi.communityDeletePost(sess.token, pid);
-                            await loadCommunityPosts();
-                        } catch (err) {
-                            alert((err && err.message) || '删除失败');
-                            delBtn.disabled = false;
-                        }
-                    });
-                }
-
-                inner.appendChild(
-                    buildCommunityAuthorRow(
-                        p.bindingId,
-                        p.avatarUrl,
-                        p.createdAt,
-                        delBtn,
-                        null,
-                        p.authorLabel,
-                        true,
-                        p.rsiAvatarUrl
-                    )
-                );
-
-                if (content) {
-                    const excerpt = document.createElement('p');
-                    excerpt.className = 'community-post-compact-excerpt';
-                    excerpt.textContent = truncateCommunityPostExcerpt(content, 120);
-                    inner.appendChild(excerpt);
-                } else if (imgs.length) {
-                    const excerpt = document.createElement('p');
-                    excerpt.className = 'community-post-compact-excerpt community-post-compact-excerpt--media';
-                    excerpt.textContent = '[图片帖子]';
-                    inner.appendChild(excerpt);
-                }
-
-                const footer = document.createElement('div');
-                footer.className = 'community-post-compact-footer';
-
-                const replyBadge = document.createElement('span');
-                replyBadge.className = 'community-post-compact-replies';
-                replyBadge.textContent = replies.length + ' 条回复';
-                footer.appendChild(replyBadge);
-
-                if (imgs.length) {
-                    const rel = imgs[0];
-                    if (typeof rel === 'string' && rel.indexOf('/community-uploads/') === 0) {
-                        const thumb = document.createElement('img');
-                        thumb.className = 'community-post-compact-thumb';
-                        thumb.loading = 'lazy';
-                        thumb.decoding = 'async';
-                        thumb.alt = '帖子配图';
-                        const thumbUrl = resolveCommunityThumbUrl(rel);
-                        if (window.UssLazyMedia) {
-                            thumb.src =
-                                'data:image/svg+xml,' +
-                                encodeURIComponent(
-                                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><rect width="4" height="3" fill="#1a2834"/></svg>'
-                                );
-                            thumb.dataset.src = thumbUrl;
-                        } else {
-                            thumb.src = thumbUrl;
-                        }
-                        footer.appendChild(thumb);
-                    }
-                }
-
-                const enter = document.createElement('span');
-                enter.className = 'community-post-compact-enter';
-                enter.textContent = '查看帖子 →';
-                footer.appendChild(enter);
-
-                inner.appendChild(footer);
-                card.appendChild(inner);
-                feed.appendChild(card);
-            });
-            bindCommunityAuthorAvatars(feed, { eager: true });
-            if (window.UssLazyMedia) {
-                window.UssLazyMedia.observeAll('.community-post-compact-thumb[data-src]', {
-                    rootMargin: '200px 0px',
-                }, feed);
-            }
-        }
-
-        async function loadCommunityPosts() {
-            const feed = document.getElementById('communityFeed');
-            if (!feed || !window.UssAuthApi) return;
-            if (!canAccessFleetMemberAreas()) {
-                feed.innerHTML = '';
-                syncCommunityFeedLayout(false);
-                return;
-            }
-            const sess = loadAuthSession();
-            if (!sess || !sess.token) return;
-            const loading = document.getElementById('communityFeedLoading');
-            const cached = readCommunityUiCache('posts');
-            const hadCache = !!(cached && Array.isArray(cached.posts) && cached.posts.length);
-            if (hadCache) {
-                renderCommunityPosts(cached.posts);
-            } else if (loading) {
-                loading.hidden = false;
-            }
-            try {
-                const data = await window.UssAuthApi.communityListPosts(sess.token, 50);
-                const posts = data.posts || [];
-                renderCommunityPosts(posts);
-                writeCommunityUiCache('posts', { posts: posts });
-            } catch (e) {
-                if (!hadCache) {
-                    if (loading) loading.hidden = true;
-                    feed.innerHTML = '';
-                    syncCommunityFeedLayout(false);
-                    const err = document.createElement('div');
-                    err.className = 'community-feed-error';
-                    err.textContent = safeUserFacingMessage(e);
-                    feed.appendChild(err);
-                }
-            }
         }
 
         function getCommunityChatScrollEl() {
@@ -4510,66 +4193,6 @@
                 });
         }
 
-        async function refreshCommunityAll() {
-            await loadCommunityPosts();
-            await loadCommunityRoster();
-            if (communityChatKind === 'dm' && communityChatDmPeer) {
-                await loadCommunityDmFull();
-            } else {
-                await loadCommunityChatFull();
-            }
-        }
-
-        async function submitCommunityPost() {
-            if (!window.UssAuthApi) return;
-            const sess = loadAuthSession();
-            if (!sess || !sess.token) {
-                setCommunityFormHint('请先登录。');
-                return;
-            }
-            const ta = document.getElementById('communityText');
-            const content = ta ? String(ta.value || '').trim() : '';
-            const imgs = communityPendingImages.map(function (x) {
-                return x.dataUrl;
-            });
-            if (!content && !imgs.length) {
-                setCommunityFormHint('请填写正文或添加图片。');
-                return;
-            }
-            clearCommunityFormHint();
-            if (ta) ta.value = '';
-            communityPendingImages.forEach(function (x) {
-                try {
-                    URL.revokeObjectURL(x.previewUrl);
-                } catch (e) {
-                    /* ignore */
-                }
-            });
-            communityPendingImages = [];
-            renderCommunityPreviews();
-            const pending = {
-                id: 'pending-' + Date.now(),
-                content: content,
-                images: imgs,
-                bindingId: sess.bindingId,
-                avatarUrl: sess.avatarUrl,
-                createdAt: new Date().toISOString(),
-                replies: [],
-            };
-            const cached = readCommunityUiCache('posts');
-            const posts = cached && Array.isArray(cached.posts) ? cached.posts.slice() : [];
-            renderCommunityPosts([pending].concat(posts));
-            refreshCommunitySessionUi();
-            window.UssAuthApi.communityCreatePost(sess.token, { content: content, images: imgs })
-                .then(function () {
-                    return loadCommunityPosts();
-                })
-                .catch(function (e) {
-                    setCommunityFormHint(safeUserFacingMessage(e));
-                    loadCommunityPosts();
-                });
-        }
-
         function updateCommunityChatInputPlaceholder() {
             const chatInput = document.getElementById('communityChatInput');
             if (chatInput) chatInput.placeholder = '';
@@ -4670,22 +4293,15 @@
             opts = opts || {};
             const deferNetwork = !!opts.deferNetwork || !window.__ussPageReady;
             const logged = canAccessFleetMemberAreas();
-            const hint = document.getElementById('communityAuthHint');
-            const ta = document.getElementById('communityText');
-            const fileInput = document.getElementById('communityFileInput');
-            const postBtn = document.getElementById('communitySubmitBtn');
-            const postMenuBtn = document.getElementById('communityPostMenuBtn');
             const chatInput = document.getElementById('communityChatInput');
             const chatBtn = document.getElementById('communityChatSendBtn');
             const chatMenuBtn = document.getElementById('communityChatSendMenuBtn');
             const chatEmojiBtn = document.getElementById('communityChatEmojiBtn');
             const chatFileInput = document.getElementById('communityChatFileInput');
             const guestLock = document.getElementById('communityChatGuestLock');
-            const forumGuestLock = document.getElementById('communityForumGuestLock');
             const chatLog = document.getElementById('communityChatLog');
 
             if (guestLock) guestLock.hidden = !!logged;
-            if (forumGuestLock) forumGuestLock.hidden = !!logged;
             if (!logged) {
                 closeCommunitySendMenus();
                 closeCommunityChatEmojiPicker();
@@ -4709,14 +4325,6 @@
                 }
             }
 
-            if (hint) hint.hidden = true;
-            if (ta) {
-                ta.disabled = !logged;
-                ta.placeholder = '';
-            }
-            if (fileInput) fileInput.disabled = !logged;
-            if (postMenuBtn) postMenuBtn.disabled = !logged;
-            if (postBtn) postBtn.disabled = !logged;
             if (chatInput) {
                 chatInput.disabled = !logged;
                 updateCommunityChatInputPlaceholder();
@@ -4729,13 +4337,9 @@
 
         function closeCommunitySendMenus() {
             var chatMenu = document.getElementById('communityChatSendMenu');
-            var postMenu = document.getElementById('communityPostSendMenu');
             var cmb = document.getElementById('communityChatSendMenuBtn');
-            var pmb = document.getElementById('communityPostMenuBtn');
             if (chatMenu) chatMenu.hidden = true;
-            if (postMenu) postMenu.hidden = true;
             if (cmb) cmb.setAttribute('aria-expanded', 'false');
-            if (pmb) pmb.setAttribute('aria-expanded', 'false');
             closeCommunityChatEmojiPicker();
         }
 
@@ -4744,10 +4348,6 @@
             var chatMenu = document.getElementById('communityChatSendMenu');
             var chatAdd = document.getElementById('communityChatAddImageBtn');
             var chatFile = document.getElementById('communityChatFileInput');
-            var postMenuBtn = document.getElementById('communityPostMenuBtn');
-            var postMenu = document.getElementById('communityPostSendMenu');
-            var postAdd = document.getElementById('communityPostAddImageBtn');
-            var postFile = document.getElementById('communityFileInput');
             if (chatMenuBtn && chatMenu) {
                 chatMenuBtn.addEventListener('click', function (e) {
                     e.preventDefault();
@@ -4766,26 +4366,6 @@
                     e.stopPropagation();
                     closeCommunitySendMenus();
                     if (chatFile && !chatFile.disabled) chatFile.click();
-                });
-            }
-            if (postMenuBtn && postMenu) {
-                postMenuBtn.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    var opening = postMenu.hidden;
-                    closeCommunitySendMenus();
-                    if (opening) {
-                        postMenu.hidden = false;
-                        postMenuBtn.setAttribute('aria-expanded', 'true');
-                    }
-                });
-            }
-            if (postAdd && postFile) {
-                postAdd.addEventListener('click', function (e) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    closeCommunitySendMenus();
-                    if (postFile && !postFile.disabled) postFile.click();
                 });
             }
             document.addEventListener('click', function (e) {
@@ -4837,23 +4417,14 @@
                 ingestCommunityChatFiles,
                 setCommunityChatHint
             );
-            bindDropzone(
-                document.querySelector('.community-panel-forum .community-composer'),
-                ingestCommunityPostFiles,
-                setCommunityFormHint
-            );
         }
 
         function initCommunityBoard() {
-            const fileInput = document.getElementById('communityFileInput');
-            const submitBtn = document.getElementById('communitySubmitBtn');
             const chatSendBtn = document.getElementById('communityChatSendBtn');
             const chatInput = document.getElementById('communityChatInput');
             const chatFileInput = document.getElementById('communityChatFileInput');
 
-            if (fileInput) fileInput.addEventListener('change', onCommunityFilesSelected);
             if (chatFileInput) chatFileInput.addEventListener('change', onCommunityChatFilesSelected);
-            if (submitBtn) submitBtn.addEventListener('click', submitCommunityPost);
             if (chatSendBtn) chatSendBtn.addEventListener('click', sendCommunityChat);
             if (chatInput) {
                 chatInput.addEventListener('keydown', function (ev) {
@@ -5050,17 +4621,6 @@
                     refreshNavLoginState();
                     refreshLoginDrawerView();
                 });
-            var scheduleIdle =
-                window.UssHomeBoot && typeof window.UssHomeBoot.scheduleIdle === 'function'
-                    ? window.UssHomeBoot.scheduleIdle.bind(window.UssHomeBoot)
-                    : window.UssLazyMedia && typeof window.UssLazyMedia.runWhenIdle === 'function'
-                      ? window.UssLazyMedia.runWhenIdle.bind(window.UssLazyMedia)
-                      : function (fn, ms) {
-                            setTimeout(fn, ms == null ? 500 : ms);
-                        };
-            scheduleIdle(function () {
-                loadCommunityPosts();
-            }, 300);
         }
 
         var ORG_RANK_ICON_SVG =
@@ -5732,7 +5292,6 @@
                 );
                 refreshNavLoginState();
                 loadCommunityChatFull({ scrollToBottom: true });
-                loadCommunityPosts();
                 ensureUserProfileWithRetry({ reason: 'boot' }).then(function () {
                     refreshLoginDrawerView();
                 });

@@ -571,10 +571,11 @@ button.sc-lead-item.is-active {
     color: rgba(160, 195, 220, 0.75);
     margin-top: 0.55rem;
     margin-bottom: 0;
-    padding: 0 0.15rem;
+    padding: 0 0.15rem 0.35rem;
     flex-shrink: 0;
     text-align: center;
     line-height: 1.45;
+    max-width: 100%;
 }
 
 .sc-mobile-scroll-hint {
@@ -5043,6 +5044,57 @@ body.sc-mode-search #scTable th.sc-col-volume {
         text-overflow: clip;
     }
 
+    .sc-table thead th.sc-col-name,
+    .sc-table tbody tr:not(.sc-detail-row) td.sc-col-name {
+        position: sticky;
+        left: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        box-shadow:
+            inset 0 -1px 0 rgba(142, 224, 255, 0.08),
+            8px 0 12px -8px rgba(0, 0, 0, 0.55);
+    }
+
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-with-note,
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-link,
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-wrap,
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-link-wrap {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-zh,
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-en,
+    .sc-table-shell.is-name-compact tbody tr:not(.sc-detail-row) td.sc-col-name .sc-name-primary--en {
+        display: block;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        overflow-wrap: normal;
+        word-break: normal;
+    }
+
+    .sc-table thead th.sc-col-name {
+        z-index: 6;
+        background: var(--navbar-bg, rgb(14, 41, 67));
+    }
+
+    .sc-table tbody tr:not(.sc-detail-row) td.sc-col-name {
+        z-index: 3;
+        background: var(--home-page-bg, #122d48);
+    }
+
+    .sc-table tbody tr:not(.sc-detail-row).sc-row--striped td.sc-col-name {
+        background-color: var(--home-page-bg, #122d48);
+        background-image: linear-gradient(rgba(142, 224, 255, 0.04), rgba(142, 224, 255, 0.04));
+    }
+
+    .sc-table tbody tr:not(.sc-detail-row):hover td.sc-col-name {
+        background-color: var(--home-page-bg, #122d48);
+        background-image: linear-gradient(rgba(142, 224, 255, 0.07), rgba(142, 224, 255, 0.07));
+    }
+
     .sc-col-loc,
     .sc-loc-summary {
         white-space: normal;
@@ -5080,6 +5132,14 @@ body.sc-mode-search #scTable th.sc-col-volume {
     body.sc-catalog-lang-us .sc-table td.sc-col-name .sc-name-primary--en {
         white-space: normal;
         overflow-wrap: break-word;
+        word-break: normal;
+    }
+
+    body.sc-catalog-lang-us .sc-table-shell.is-name-compact td.sc-col-name .sc-name-primary--en {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        overflow-wrap: normal;
         word-break: normal;
     }
 
@@ -5988,6 +6048,11 @@ button.sc-facet-tag:focus-visible {
 .sc-meta-tag--stealth {
     color: #c4b5fd;
     border-color: rgba(196, 181, 253, 0.5);
+}
+
+.sc-meta-tag--race {
+    color: #ffb45c;
+    border-color: rgba(255, 180, 92, 0.55);
 }
 
 .sc-toolbar-toggles {

@@ -2759,7 +2759,8 @@ html:has(body.market-body) {
 .market-inline-field.is-required-miss textarea,
 .market-gift-links.is-required-miss input,
 .market-listing-terms.is-required-miss,
-.market-listing-terms.is-error {
+.market-listing-terms.is-error,
+.market-product-media.is-required-miss .market-product-media__frame {
     border-color: #ff4466;
     box-shadow: 0 0 0 1px rgba(255, 68, 102, 0.45);
 }
