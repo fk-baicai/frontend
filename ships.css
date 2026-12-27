@@ -899,15 +899,17 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     white-space: nowrap;
 }
 
-.shp-hero-dps {
+.shp-hero-price {
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
+    align-items: flex-end;
     text-align: right;
     min-width: 8.5rem;
+    max-width: min(28rem, 48vw);
 }
 
-.shp-hero-dps span {
+.shp-hero-price-k {
     display: block;
     color: var(--shp-muted);
     font-size: 0.74rem;
@@ -915,8 +917,11 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     letter-spacing: 0.12em;
 }
 
-.shp-hero-dps strong {
-    display: block;
+.shp-hero-price strong {
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.12em;
     margin-top: 0.12rem;
     font-family: 'Segoe UI', system-ui, sans-serif;
     font-size: clamp(1.9rem, 3.2vw, 2.45rem);
@@ -925,6 +930,69 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     letter-spacing: -0.02em;
     line-height: 1;
     color: var(--shp-gold);
+}
+
+.shp-hero-usd {
+    font-size: 0.52em;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1;
+    opacity: 0.88;
+}
+
+.shp-hero-price-sub {
+    display: block;
+    margin-top: 0.34rem;
+    font-style: normal;
+    font-size: 0.95rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--shp-muted);
+}
+
+.shp-hero-places {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.22rem;
+    width: 100%;
+    margin: 0.28rem 0 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    font-size: 0.6rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--shp-text);
+}
+
+.shp-hero-place {
+    flex: 0 0 auto;
+    display: inline-block;
+    padding: 0.06rem 0.3rem;
+    border-radius: 3px;
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.05);
+    color: rgba(220, 232, 242, 0.88);
+    font-size: inherit;
+    font-weight: 500;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+
+.shp-hero-place--1 {
+    color: rgba(235, 242, 248, 0.82);
+    background: rgba(255, 255, 255, 0.04);
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+.shp-hero-place--2,
+.shp-hero-place--3,
+.shp-hero-place--4 {
+    color: rgba(210, 222, 234, 0.78);
+    background: rgba(255, 255, 255, 0.03);
+    border-color: rgba(255, 255, 255, 0.1);
 }
 
 .shp-card h3,
@@ -1548,6 +1616,12 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     background: rgba(247, 143, 30, 0.28);
 }
 
+.shp-pip.is-boot {
+    height: calc(16px * var(--shp-boot, 2) + 3px * (var(--shp-boot, 2) - 1));
+    line-height: calc(16px * var(--shp-boot, 2) + 3px * (var(--shp-boot, 2) - 1));
+    border-radius: 5px;
+}
+
 .shp-pip.is-on,
 .shp-pip.is-low {
     background: linear-gradient(180deg, #ffb14a, var(--shp-gold));
@@ -1731,21 +1805,88 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     justify-content: space-between;
     align-items: center;
     gap: 0.5rem;
-    min-height: 1.25rem;
-    margin-bottom: 0.12rem;
+    min-height: 1.7rem;
+    margin-bottom: 0.72rem;
+    padding-bottom: 0.42rem;
 }
 
 .shp-panel:has(.shp-arm-head) .shp-panel-head {
-    margin-bottom: 1.05rem;
+    margin-bottom: 0.85rem;
 }
 
 .shp-panel:has(.shp-arm-head) .shp-arm-head {
-    padding-top: 0.12rem;
+    padding-top: 0.28rem;
 }
 
 .shp-panel-head h3 {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.42rem;
     margin: 0;
+    line-height: 1;
     white-space: nowrap;
+}
+
+.shp-panel-title {
+    display: block;
+    line-height: 1.15;
+}
+
+.shp-panel-ico {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    width: 1.22em;
+    height: 1.22em;
+    color: inherit;
+    line-height: 0;
+}
+
+.shp-panel-ico .shp-ico {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.22;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.shp-ico--solid {
+    fill: currentColor;
+    stroke: none;
+}
+
+.shp-pcol-icon .shp-ico--solid {
+    width: 1.62rem;
+    height: 1.62rem;
+    stroke: none;
+}
+
+.shp-ico--weapons-art {
+    fill: none;
+    stroke: none;
+}
+
+.shp-panel-ico .shp-ico--weapons-art {
+    width: 100%;
+    height: 100%;
+    fill: currentColor;
+    stroke: none;
+}
+
+.shp-panel-ico .shp-ico--weapons-art path {
+    fill: currentColor;
+}
+
+.shp-pcol-icon .shp-ico--weapons-art {
+    width: 1.32rem;
+    height: 1.32rem;
+    stroke: none;
 }
 
 .shp-arm-label {
@@ -1879,7 +2020,14 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
 
 .shp-arm-cell.is-cat .shp-arm-stats {
     justify-content: flex-start;
+    align-items: center;
+    overflow: visible;
     padding-left: calc(var(--shp-tag-s) + 0.38rem);
+}
+
+.shp-arm-cell.is-cat .shp-arm-stats .shp-arm-remove {
+    margin: 0;
+    flex: 0 0 auto;
 }
 
 .shp-arm-cell.is-cat.has-count .shp-arm-stats {
@@ -3281,9 +3429,15 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
         grid-template-columns: 12rem minmax(0, 1fr);
     }
 
-    .shp-hero-dps {
+    .shp-hero-price {
         grid-column: 1 / -1;
+        align-items: flex-start;
         text-align: left;
+        max-width: 100%;
+    }
+
+    .shp-hero-places {
+        justify-content: flex-start;
     }
 }
 
@@ -3557,6 +3711,16 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     border-left: 2px solid var(--shp-blue);
 }
 
+.shp-panel-head h3 {
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    align-items: center;
+}
+
+.shp-panel-head h3 .shp-panel-title {
+    padding-top: 0.02em;
+}
+
 .shp-ident {
     align-self: stretch;
 }
@@ -3571,7 +3735,7 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     box-shadow: none;
 }
 
-.shp-hero-dps strong {
+.shp-hero-price strong {
     font-size: clamp(1.55rem, 2.4vw, 1.9rem);
     color: var(--shp-gold-hover);
 }
@@ -3707,8 +3871,14 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
         grid-template-columns: 1fr;
     }
 
-    .shp-hero-dps {
+    .shp-hero-price {
+        align-items: flex-start;
         text-align: left;
+        max-width: 100%;
+    }
+
+    .shp-hero-places {
+        justify-content: flex-start;
     }
 
     .shp-arm-head {
@@ -3811,7 +3981,8 @@ html:has(.ships-body)::-webkit-scrollbar-corner,
     align-items: flex-end;
 }
 
-body.ships-body:not(.is-en) .shp-hero-dps span,
+body.ships-body:not(.is-en) .shp-hero-price-k,
+body.ships-body:not(.is-en) .shp-hero-price-sub,
 body.ships-body:not(.is-en) .shp-arm-dps i,
 body.ships-body:not(.is-en) .shp-arm-head span:last-child,
 body.ships-body:not(.is-en) .shp-arm-stat i,
@@ -3950,11 +4121,19 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     font-size: 0.88rem;
 }
 
-.shp-hero-dps span {
+.shp-hero-price-k {
     font-size: 0.86rem;
 }
 
-.shp-hero-dps strong {
+.shp-hero-price-sub {
+    font-size: 1.02rem;
+}
+
+.shp-hero-places {
+    font-size: 0.64rem;
+}
+
+.shp-hero-price strong {
     font-size: clamp(2.05rem, 3.3vw, 2.55rem);
 }
 
@@ -4065,8 +4244,7 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     align-content: center;
 }
 
-.shp-name-line,
-.shp-name-en-line {
+.shp-name-line {
     display: contents;
 }
 
@@ -4085,24 +4263,32 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     align-self: center;
 }
 
-.shp-name-en-line > .shp-arm-en,
-.shp-name-en-line > .shp-item-sub {
-    grid-column: 1;
+.shp-name-en-line {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.12rem;
+    grid-column: 1 / -1;
     grid-row: 2;
     min-width: 0;
     max-width: 100%;
 }
 
+.shp-name-en-line > .shp-arm-en,
+.shp-name-en-line > .shp-item-sub {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .shp-name-lock {
-    grid-column: 2;
-    grid-row: 2;
-    justify-self: center;
-    align-self: center;
+    flex: 0 0 auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 1.05rem;
     height: 1.05rem;
+    margin: 0;
     color: var(--shp-lock);
 }
 
@@ -4198,6 +4384,7 @@ body.ships-body:not(.is-en) .shp-dmg-head {
 
 .shp-arm-cell.is-gimbal .shp-icon-btn,
 .shp-arm-cell.is-gun .shp-icon-btn,
+.shp-arm-cell.is-cat .shp-icon-btn,
 .shp-arm-cell.is-act .shp-icon-btn,
 .shp-item-tools .shp-icon-btn {
     width: 1.25rem;
@@ -4209,6 +4396,7 @@ body.ships-body:not(.is-en) .shp-dmg-head {
 
 .shp-arm-cell.is-gimbal .shp-icon-btn .shp-ico,
 .shp-arm-cell.is-gun .shp-icon-btn .shp-ico,
+.shp-arm-cell.is-cat .shp-icon-btn .shp-ico,
 .shp-arm-cell.is-act .shp-icon-btn .shp-ico,
 .shp-item-tools .shp-icon-btn .shp-ico {
     width: 0.9rem;

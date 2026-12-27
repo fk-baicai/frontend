@@ -272,6 +272,91 @@
         return v.toLocaleString(lang === 'cn' ? 'zh-CN' : 'en-US', { maximumFractionDigits: 0 }) + ' aUEC';
     }
 
+    function formatAuecNumber(n) {
+        var v = Number(n);
+        if (!isFinite(v) || v <= 0) return '';
+        return v.toLocaleString(lang === 'cn' ? 'zh-CN' : 'en-US', { maximumFractionDigits: 0 });
+    }
+
+    function formatUsdHeroHtml(n) {
+        var v = Number(n);
+        if (!isFinite(v) || v <= 0) return esc('—');
+        var amount = v % 1 === 0 ? String(Math.round(v)) : v.toFixed(2);
+        return esc('$ ' + amount) + '<span class="shp-hero-usd">USD</span>';
+    }
+
+    function shipBuyInfo(ship) {
+        var cat = catalogOf(ship) || {};
+        var seen = {};
+        var places = (cat.places || [])
+            .map(function (place) {
+                return String(place || '').trim();
+            })
+            .filter(function (place) {
+                if (!place || seen[place]) return false;
+                seen[place] = true;
+                return true;
+            });
+        var usd = Number(cat.usd);
+        var auec = Number(cat.auec);
+        return {
+            usd: isFinite(usd) && usd > 0 ? usd : 0,
+            auec: isFinite(auec) && auec > 0 ? auec : 0,
+            places: places,
+        };
+    }
+
+    function renderHeroPrice() {
+        var buy = shipBuyInfo(current);
+        var segs = [];
+        var seen = {};
+        buy.places.forEach(function (place) {
+            String(place || '')
+                .split(/\s*[·•/|]\s*/)
+                .forEach(function (part) {
+                    part = String(part || '').trim();
+                    if (!part || seen[part]) return;
+                    seen[part] = true;
+                    segs.push(part);
+                });
+        });
+        var auecText = formatAuecNumber(buy.auec);
+        var sub = auecText
+            ? '<em class="shp-hero-price-sub">' + esc(auecText + ' aUEC') + '</em>'
+            : '';
+        var places = segs.length
+            ? '<p class="shp-hero-places" title="' +
+              esc(segs.join(' ')) +
+              '">' +
+              segs
+                  .map(function (place, i) {
+                      return (
+                          '<span class="shp-hero-place shp-hero-place--' +
+                          Math.min(i, 4) +
+                          '">' +
+                          esc(place) +
+                          '</span>'
+                      );
+                  })
+                  .join('') +
+              '</p>'
+            : '';
+        return {
+            price:
+                '<div class="shp-hero-price">' +
+                '<span class="shp-hero-price-k">' +
+                esc(t('售价', 'Price')) +
+                '</span>' +
+                '<strong>' +
+                formatUsdHeroHtml(buy.usd) +
+                '</strong>' +
+                sub +
+                places +
+                '</div>',
+            places: '',
+        };
+    }
+
     function shopPlaceLine(loc) {
         if (!loc) return '';
         var parts =
@@ -998,9 +1083,63 @@
         });
     }
 
+    function nameTokens(name) {
+        return normName(name).split(/\s+/).filter(Boolean);
+    }
+
+    function sameCatalogMaker(ship, row) {
+        var code = String((ship && ship.slug) || '')
+            .split('-')[0]
+            .toLowerCase();
+        var rowCode = String((row && row.makerCode) || '').toLowerCase();
+        if (code && rowCode && code === rowCode) return true;
+        var a = normName(ship && ship.manufacturer);
+        var b = normName(row && row.makerEn);
+        if (!a || !b) return true;
+        return a.indexOf(b) >= 0 || b.indexOf(a) >= 0;
+    }
+
+    function tokensContained(shortTok, longTok) {
+        var set = {};
+        longTok.forEach(function (tok) {
+            set[tok] = true;
+        });
+        return shortTok.every(function (tok) {
+            return set[tok];
+        });
+    }
+
+    function catalogFuzzy(ship) {
+        var st = nameTokens(ship && ship.name);
+        if (!st.length || !catalogRows.length) return null;
+        var bestScore = Infinity;
+        var best = [];
+        catalogRows.forEach(function (row) {
+            if (!sameCatalogMaker(ship, row)) return;
+            var rt = nameTokens(row.name);
+            if (!rt.length) return;
+            var shortTok = st.length <= rt.length ? st : rt;
+            var longTok = st.length <= rt.length ? rt : st;
+            if (!tokensContained(shortTok, longTok)) return;
+            var score = Math.abs(st.length - rt.length) * 10;
+            if (score < bestScore) {
+                bestScore = score;
+                best = [row];
+            } else if (score === bestScore) {
+                best.push(row);
+            }
+        });
+        if (best.length === 1) return best[0];
+        return null;
+    }
+
     function catalogOf(ship) {
         if (!ship) return null;
-        return catalogBySlug[String(ship.slug || '')] || catalogByName[normName(ship.name)] || null;
+        var slug = String(ship.slug || '');
+        if (slug && catalogBySlug[slug]) return catalogBySlug[slug];
+        var exact = catalogByName[normName(ship.name)];
+        if (exact) return exact;
+        return catalogFuzzy(ship);
     }
 
     function shipTitle(ship) {
@@ -1154,6 +1293,8 @@
     }
 
     function sizeTitle(ship) {
+        var rank = Number(ship && ship.sizeRank);
+        if (isFinite(rank) && rank > 0) return 'S' + String(Math.round(rank));
         if (lang === 'cn') {
             if (ship && hasCjk(ship.sizeZh)) return ship.sizeZh;
             return '';
@@ -2080,10 +2221,8 @@
         var minRaw = num(use.min != null ? use.min : slot && slot.powerMin);
         if (units <= 0) units = 1;
         var maxPips = Math.max(1, Math.round(units) || Math.ceil(units));
-        var floor;
-        if (minRaw > 0 && minRaw <= units) floor = Math.max(1, Math.round(minRaw));
-        else floor = 1;
-        return { units: maxPips, floor: Math.min(floor, maxPips) };
+        var floor = minRaw >= 1 ? Math.round(minRaw) : 1;
+        return { units: maxPips, floor: Math.min(Math.max(1, floor), maxPips) };
     }
 
     function shieldSlots() {
@@ -2241,11 +2380,11 @@
         var shields = activeShieldSlots();
         if (shields.length) {
             var shieldMax = 0;
-            var shieldMin = 0;
+            var shieldBoot = 0;
             shields.forEach(function (slot) {
                 var spec = itemPowerSpec(slot, slotItem(slot));
                 shieldMax += spec.units;
-                shieldMin += spec.floor;
+                if (!shieldBoot || spec.floor < shieldBoot) shieldBoot = spec.floor;
             });
             cols.push({
                 id: 'shields',
@@ -2253,7 +2392,7 @@
                 kind: 'shields',
                 label: groupTitle('shield', t('护盾', 'Shields')),
                 max: shieldMax || shields.length,
-                min: shieldMin || 1,
+                min: shieldBoot || 1,
                 locked: !scm,
             });
         }
@@ -2411,7 +2550,22 @@
     }
 
     function colUsesPlant(col) {
-        return !!(col && col.family !== 'weapons');
+        return !!col;
+    }
+
+    function startPips(col) {
+        if (!col) return 1;
+        var floor = num(col.min);
+        if (floor >= 1) return Math.max(1, Math.round(floor));
+        return 1;
+    }
+
+    function colAssignedPips(col, pips) {
+        if (!col || state.groupOn[col.id] === false || !colHardwareOn(col)) return 0;
+        var filled = num((pips || state.pips)[col.id]);
+        var need = startPips(col);
+        if (need > 0 && filled < need) return 0;
+        return filled;
     }
 
     function usedPips() {
@@ -2419,9 +2573,7 @@
         var sum = 0;
         cols.forEach(function (col) {
             if (!colUsesPlant(col)) return;
-            if (state.groupOn[col.id] === false) return;
-            if (!colHardwareOn(col)) return;
-            sum += num(state.pips[col.id]);
+            sum += colAssignedPips(col);
         });
         return sum;
     }
@@ -2429,8 +2581,8 @@
     function pipRatio(col, mode) {
         if (!col || state.groupOn[col.id] === false || !colHardwareOn(col)) return 0;
         var units = colUsable(col) || col.max;
-        var floor = num(col.min);
-        var pips = num(state.pips[col.id]);
+        var floor = startPips(col);
+        var pips = colAssignedPips(col);
         if (!units || pips <= 0) return 0;
         if (mode === 'span') {
             var span = units - floor;
@@ -2454,20 +2606,26 @@
         var col = powerColumns().find(function (row) {
             return row.id === id;
         });
-        if (!col || state.groupOn[id] === false || !colHardwareOn(col)) return 0;
+        if (!col) return 0;
         var den = colUsable(col) || col.max;
         if (!den) return 0;
-        return Math.max(0, Math.min(1, num(state.pips[id]) / den));
+        return Math.max(0, Math.min(1, colAssignedPips(col) / den));
     }
 
     function slotPowered(slot) {
         if (!slot) return false;
         if (state.powered[slot.id] === false) return false;
         if (slot.typeKey === 'ship_weapon') {
-            return state.groupOn.weapons !== false && num(state.pips.weapons) > 0;
+            var weapons = powerColumns().find(function (col) {
+                return col.id === 'weapons';
+            });
+            return colAssignedPips(weapons || { id: 'weapons', min: 1, family: 'weapons' }) > 0;
         }
         if (slot.role === 'flight' || slot.group === 'flight') {
-            return state.groupOn.engine !== false && num(state.pips.engine) > 0;
+            var engine = powerColumns().find(function (col) {
+                return col.id === 'engine';
+            });
+            return colAssignedPips(engine || { id: 'engine', min: 1, family: 'engine' }) > 0;
         }
         if (slot.typeKey === 'shield') {
             var spec = itemPowerSpec(slot, slotItem(slot));
@@ -2485,7 +2643,8 @@
             slot.typeKey === 'ship_emp' ||
             slot.group === 'life'
         ) {
-            return state.groupOn[slot.id] !== false && num(state.pips[slot.id]) > 0;
+            var spec = itemPowerSpec(slot, slotItem(slot));
+            return state.groupOn[slot.id] !== false && num(state.pips[slot.id]) >= (spec.floor || 1);
         }
         return true;
     }
@@ -2617,17 +2776,24 @@
             next[col.id] = 0;
         });
         var remaining = plant;
+        var heatEps = 1e-9;
         function give(col, want) {
             if (!col || col.locked) return 0;
             var cap = colUsable(col);
-            var add = Math.max(0, Math.min(want - num(next[col.id]), remaining, cap - num(next[col.id])));
-            next[col.id] = num(next[col.id]) + add;
+            var have = num(next[col.id]);
+            var need = startPips(col);
+            var target = Math.min(num(want), cap);
+            if (target > 0 && target < need) return 0;
+            if (have < need && remaining < need - have) return 0;
+            var add = Math.max(0, Math.min(target - have, remaining, cap - have));
+            if (have < need && have + add < need) return 0;
+            next[col.id] = have + add;
             remaining -= add;
             return add;
         }
         function giveMin(family) {
             familyCols(cols, family).forEach(function (col) {
-                give(col, col.min || 0);
+                give(col, startPips(col));
             });
         }
         function giveMax(family) {
@@ -2635,180 +2801,227 @@
                 give(col, colUsable(col));
             });
         }
+        function stealFloor(col) {
+            if (!col) return 0;
+            if (col.family === 'weapons') return 0;
+            return startPips(col);
+        }
+        function stealFrom(family) {
+            var list = familyCols(cols, family);
+            var i;
+            for (i = list.length - 1; i >= 0; i -= 1) {
+                var col = list[i];
+                var have = num(next[col.id]);
+                var floor = stealFloor(col);
+                if (col.locked || have <= floor) continue;
+                next[col.id] = have - 1;
+                remaining += 1;
+                return true;
+            }
+            return false;
+        }
+        function stealFromFamilies(order) {
+            var i;
+            for (i = 0; i < order.length; i += 1) {
+                if (stealFrom(order[i])) return true;
+            }
+            return false;
+        }
+        function heatOf(pips) {
+            return coolingPair(pips);
+        }
+        function heatCovered() {
+            var pair = heatOf(next);
+            return pair.generation + heatEps >= pair.consumption;
+        }
+        function snap() {
+            return { remaining: remaining, pips: Object.assign({}, next) };
+        }
+        function restore(saved) {
+            remaining = saved.remaining;
+            Object.keys(next).forEach(function (id) {
+                delete next[id];
+            });
+            Object.assign(next, saved.pips);
+        }
+        function simFillAfterCooler(cooler, n) {
+            var sim = Object.assign({}, next);
+            var left = remaining - (n - num(next[cooler.id]));
+            sim[cooler.id] = n;
+            function simGive(col, want) {
+                if (!col || col.locked) return;
+                var cap = colUsable(col);
+                var have = num(sim[col.id]);
+                var need = startPips(col);
+                var target = Math.min(num(want), cap);
+                if (target > 0 && target < need) return;
+                var add = Math.max(0, Math.min(target - have, left, cap - have));
+                if (have < need && have + add < need) return;
+                sim[col.id] = have + add;
+                left -= add;
+            }
+            if (scm) {
+                giveMaxTo(simGive, 'weapons');
+                giveMaxTo(simGive, 'shields');
+                giveMaxTo(simGive, 'radar');
+                giveMaxTo(simGive, 'engine');
+            } else {
+                giveMaxTo(simGive, 'engine');
+            }
+            return sim;
+        }
+        function giveMaxTo(fn, family) {
+            familyCols(cols, family).forEach(function (col) {
+                fn(col, colUsable(col));
+            });
+        }
+        function firstCoolerOutput(cooler, n) {
+            var slot = cooler.slotId ? slotById(cooler.slotId) : null;
+            return coolerEffective(slot, slotItem(slot), n);
+        }
+        function sizeFirstCooler(cooler) {
+            var floor = startPips(cooler);
+            var cap = Math.min(colUsable(cooler), remaining);
+            if (!cooler || floor <= 0 || floor > remaining) return 0;
+            var n;
+            for (n = floor; n <= cap; n += 1) {
+                var sim = simFillAfterCooler(cooler, n);
+                if (firstCoolerOutput(cooler, n) + heatEps >= heatOf(sim).consumption) return n;
+            }
+            return cap;
+        }
+
         giveMin('life');
-        giveMin('cooling');
         giveMin('mining');
         giveMin('salvage');
         if (scm) {
             giveMin('emp');
-            familyCols(cols, 'weapons').forEach(function (col) {
-                give(col, 1);
-            });
+            giveMin('weapons');
             giveMin('shields');
         } else {
             giveMin('quantum');
         }
         giveMin('radar');
         giveMin('engine');
-        var coolers = familyCols(cols, 'cooling');
-        function projectAfterFt(pips, coolerId, coolerVal, left) {
-            var copy = Object.assign({}, pips);
-            copy[coolerId] = coolerVal;
-            var budget = left - coolerVal;
-            function projGive(col, want) {
-                if (!col || col.locked) return;
-                var cap = colUsable(col);
-                var add = Math.max(0, Math.min(want - num(copy[col.id]), budget, cap - num(copy[col.id])));
-                copy[col.id] = num(copy[col.id]) + add;
-                budget -= add;
-            }
-            if (scm) {
-                familyCols(cols, 'weapons').forEach(function (col) {
-                    projGive(col, Math.min(colUsable(col), weaponPoolStats().consumption));
-                });
-                familyCols(cols, 'shields').forEach(function (col) {
-                    projGive(col, colUsable(col));
-                });
-                familyCols(cols, 'radar').forEach(function (col) {
-                    projGive(col, colUsable(col));
-                });
-                familyCols(cols, 'engine').forEach(function (col) {
-                    projGive(col, colUsable(col));
-                });
-            } else {
-                familyCols(cols, 'engine').forEach(function (col) {
-                    projGive(col, colUsable(col));
-                });
-            }
-            return copy;
+
+        var coolers = familyCols(cols, 'cooling').filter(function (col) {
+            return colHardwareOn(col) && !col.locked;
+        });
+        var first = coolers[0];
+        if (first && remaining > 0) {
+            var need = sizeFirstCooler(first);
+            if (need > 0) give(first, need);
         }
-        function tryCoolerFill(col) {
-            if (!col || remaining <= 0) return;
-            var floor = col.min || 1;
-            var maxTry = Math.min(colUsable(col), remaining);
-            if (floor > remaining) return;
-            var picked = maxTry;
-            var a;
-            for (a = floor; a <= maxTry; a += 1) {
-                var pair = coolingPair(projectAfterFt(next, col.id, a, remaining));
-                if (pair.generation + 1e-9 >= pair.consumption) {
-                    picked = a;
-                    break;
-                }
-            }
-            next[col.id] = 0;
-            give(col, picked);
-        }
-        if (coolers[0]) tryCoolerFill(coolers[0]);
+
         giveMax('mining');
         giveMax('salvage');
         if (scm) {
-            familyCols(cols, 'weapons').forEach(function (col) {
-                give(col, Math.min(colUsable(col), weaponPoolStats().consumption));
-            });
+            giveMax('weapons');
             giveMax('shields');
             giveMax('radar');
             giveMax('engine');
         } else {
             giveMax('engine');
         }
+
         if (scm && remaining > 0) {
-            coolers.slice(1).forEach(function (col) {
-                var guard = 0;
-                while (guard < 40 && remaining > 0 && next[col.id] < colUsable(col)) {
-                    var before = coolingPair(next);
-                    if (before.generation + 1e-9 >= before.consumption) break;
-                    if (!give(col, next[col.id] + 1)) break;
-                    guard += 1;
+            coolers.forEach(function (col) {
+                if (col === first || remaining <= 0) return;
+                while (remaining > 0 && num(next[col.id]) < colUsable(col)) {
+                    if (heatCovered()) return;
+                    if (!give(col, num(next[col.id]) + (num(next[col.id]) < startPips(col) ? startPips(col) : 1))) break;
                 }
             });
         }
-        function steal(order) {
+
+        var stealHeat = scm
+            ? ['engine', 'radar', 'shields', 'weapons', 'life']
+            : ['radar', 'engine', 'weapons', 'life'];
+        var stealCool = scm ? ['radar', 'shields'] : ['radar'];
+        var fillSlack = ['engine'];
+        var step;
+        function bootCoolerFloor() {
             var i;
-            var j;
-            var list;
-            var col;
-            for (i = 0; i < order.length; i += 1) {
-                list = familyCols(cols, order[i]);
-                for (j = list.length - 1; j >= 0; j -= 1) {
-                    col = list[j];
-                    if (col.locked) continue;
-                    if (next[col.id] <= num(col.min)) continue;
-                    next[col.id] -= 1;
-                    remaining += 1;
-                    return true;
+            for (i = 0; i < coolers.length; i += 1) {
+                var col = coolers[i];
+                var floor = startPips(col);
+                if (floor <= 0 || num(next[col.id]) >= floor) continue;
+                while (remaining < floor) {
+                    if (!stealFromFamilies(stealHeat)) return false;
                 }
+                return give(col, floor) > 0;
             }
             return false;
         }
-        function fillSlack(order) {
-            var pair = coolingPair(next);
+        function trimFirstCooler() {
+            if (!first) return false;
+            var have = num(next[first.id]);
+            var floor = startPips(first);
+            if (have <= floor) return false;
+            next[first.id] = have - 1;
+            remaining += 1;
+            if (heatCovered()) return true;
+            next[first.id] = have;
+            remaining -= 1;
+            return false;
+        }
+        function addSlackPip() {
+            var pair = heatOf(next);
             var slack = pair.generation - pair.consumption;
+            if (slack <= heatEps || remaining <= 0) return false;
             var i;
-            var col;
-            for (i = 0; i < order.length; i += 1) {
-                col = familyCols(cols, order[i])[0];
-                if (!col || col.locked) continue;
-                if (next[col.id] >= colUsable(col)) continue;
-                if (1 > remaining || 1 > slack + 1e-9) continue;
-                give(col, next[col.id] + 1);
-                return true;
+            for (i = 0; i < fillSlack.length; i += 1) {
+                var list = familyCols(cols, fillSlack[i]);
+                var j;
+                for (j = 0; j < list.length; j += 1) {
+                    var col = list[j];
+                    var have = num(next[col.id]);
+                    if (have >= colUsable(col)) continue;
+                    if (1 > slack + heatEps) return false;
+                    return give(col, have + 1) > 0;
+                }
             }
             return false;
         }
-        var stealOrder = scm ? ['radar', 'shields', 'weapons', 'life', 'engine'] : ['radar', 'weapons', 'life', 'engine'];
-        var fillOrder = scm ? ['engine'] : ['engine'];
-        var loop;
-        for (loop = 0; loop < 200; loop += 1) {
-            var heat = coolingPair(next);
-            if (heat.consumption > heat.generation + 1e-9) {
-                var under = coolers.find(function (col) {
-                    return next[col.id] < (col.min || 1) && remaining >= (col.min || 1) - next[col.id];
-                });
-                if (under) {
-                    give(under, under.min || 1);
-                    continue;
-                }
-                if (coolers[0] && next[coolers[0].id] < colUsable(coolers[0]) && remaining > 0) {
-                    give(coolers[0], next[coolers[0].id] + 1);
-                    continue;
-                }
-                if (steal(stealOrder)) continue;
+        function stealThenFill() {
+            var i;
+            for (i = 0; i < stealCool.length; i += 1) {
+                var saved = snap();
+                if (!stealFrom(stealCool[i])) continue;
+                while (addSlackPip()) {}
+                if (remaining < saved.remaining && heatCovered()) return true;
+                restore(saved);
+            }
+            return false;
+        }
+        for (step = 0; step < 200; step += 1) {
+            if (!heatCovered()) {
+                if (bootCoolerFloor() || stealFromFamilies(stealCool) || stealFromFamilies(stealHeat)) continue;
                 break;
             }
-            if (coolers[0] && next[coolers[0].id] > (coolers[0].min || 1)) {
-                next[coolers[0].id] -= 1;
-                remaining += 1;
-                heat = coolingPair(next);
-                if (heat.consumption > heat.generation + 1e-9) {
-                    next[coolers[0].id] += 1;
-                    remaining -= 1;
-                } else {
-                    continue;
-                }
-            }
+            if (trimFirstCooler()) continue;
             if (remaining <= 0) break;
-            if (!fillSlack(fillOrder)) break;
+            if (!addSlackPip() && !stealThenFill()) break;
         }
+
         if (scm && remaining > 0) {
             familyCols(cols, 'life').forEach(function (col) {
-                while (remaining > 0 && next[col.id] < colUsable(col)) {
-                    give(col, next[col.id] + 1);
-                    if (coolers.length) {
-                        var after = coolingPair(next);
-                        if (after.consumption > after.generation + 1e-9) {
-                            next[col.id] -= 1;
-                            remaining += 1;
-                            break;
-                        }
+                while (remaining > 0 && num(next[col.id]) < colUsable(col)) {
+                    var saved = snap();
+                    if (!give(col, num(next[col.id]) + 1)) break;
+                    if (coolers.length && !heatCovered()) {
+                        restore(saved);
+                        break;
                     }
                 }
             });
         }
+
         optimizeCoolerPips(next, cols);
         cols.forEach(function (col) {
             if (col.locked) next[col.id] = 0;
-            state.groupOn[col.id] = next[col.id] > 0;
+            if (num(next[col.id]) > 0 && num(next[col.id]) < startPips(col)) next[col.id] = 0;
+            state.groupOn[col.id] = num(next[col.id]) >= startPips(col) && num(next[col.id]) > 0;
         });
         state.pips = next;
         modeAlloc[masterMode] = Object.assign({}, next);
@@ -2939,185 +3152,10 @@
         });
     }
 
-    var FACTORY_USED_KEYS = {
-        weapons: ['WeaponGun'],
-        engine: ['FlightController'],
-        shields: ['Shield'],
-        quantum: ['QuantumDrive'],
-        radar: ['Radar'],
-        life: ['LifeSupportGenerator'],
-        cooling: ['Cooler'],
-        emp: ['EMP'],
-        mining: ['WeaponMining'],
-        salvage: ['SalvageHead'],
-        tractor: ['TractorBeam'],
-        towing: ['TowingBeam'],
-        qed: ['QED', 'QuantumInterdictionGenerator'],
-    };
-
-    function factoryUsedMap() {
-        var power = (current && current.power) || {};
-        if (masterMode === 'nav') return power.usedNav || {};
-        return power.used || {};
-    }
-
-    function factoryFamilyWant(family) {
-        var used = factoryUsedMap();
-        var keys = FACTORY_USED_KEYS[family] || [];
-        var has = false;
-        var sum = 0;
-        keys.forEach(function (key) {
-            if (Object.prototype.hasOwnProperty.call(used, key)) {
-                has = true;
-                sum += num(used[key]);
-            }
-        });
-        if (has) return sum;
-        return null;
-    }
-
-    function largestRemainder(weights, total) {
-        var floors = weights.map(function (weight) {
-            return Math.floor(weight);
-        });
-        var got = floors.reduce(function (sum, value) {
-            return sum + value;
-        }, 0);
-        var extra = Math.max(0, Math.round(total) - got);
-        var order = weights
-            .map(function (weight, index) {
-                return { index: index, frac: weight - Math.floor(weight) };
-            })
-            .sort(function (a, b) {
-                return b.frac - a.frac;
-            });
-        var i;
-        for (i = 0; i < extra && i < order.length; i += 1) {
-            floors[order[i].index] += 1;
-        }
-        return floors;
-    }
-
-    function applyWikiFactoryPips() {
-        var map = factoryUsedMap();
-        if (!map || !Object.keys(map).length) return false;
-        slotsOf().forEach(function (slot) {
-            state.powered[slot.id] = true;
-        });
-        var cols = powerColumns();
-        var plant = plantPips();
-        var remaining = plant;
-        var next = {};
-        cols.forEach(function (col) {
-            next[col.id] = 0;
-        });
-        function wantOf(family) {
-            return factoryFamilyWant(family);
-        }
-        function fillCol(col, want, usePlant) {
-            if (!col || col.locked) {
-                if (col) next[col.id] = 0;
-                return;
-            }
-            var cap = colUsable(col);
-            var give = Math.max(0, Math.round(num(want)));
-            if (usePlant) give = Math.min(give, remaining);
-            give = Math.max(0, Math.min(give, cap));
-            next[col.id] = give;
-            if (usePlant) remaining -= give;
-        }
-        function fillFamily(family, usePlant) {
-            var want = wantOf(family);
-            var list = familyCols(cols, family);
-            if (!list.length) return;
-            if (want == null) return;
-            if (list.length === 1) {
-                fillCol(list[0], want, usePlant);
-                return;
-            }
-            var left = Math.max(0, Math.round(num(want)));
-            list.forEach(function (col) {
-                if (col.locked) {
-                    next[col.id] = 0;
-                    return;
-                }
-                var floor = num(col.min) || 1;
-                var cap = colUsable(col);
-                if (left >= floor && cap >= floor && (!usePlant || remaining >= floor)) {
-                    next[col.id] = floor;
-                    left -= floor;
-                    if (usePlant) remaining -= floor;
-                } else {
-                    next[col.id] = 0;
-                }
-            });
-            list.forEach(function (col) {
-                if (col.locked || !next[col.id]) return;
-                var cap = colUsable(col);
-                var add = Math.max(0, Math.min(cap - next[col.id], left, usePlant ? remaining : cap));
-                next[col.id] += add;
-                left -= add;
-                if (usePlant) remaining -= add;
-            });
-        }
-        fillFamily('weapons', false);
-        fillFamily('life', true);
-        fillFamily('cooling', true);
-        fillFamily('engine', true);
-        fillFamily('shields', true);
-        fillFamily('radar', true);
-        fillFamily('quantum', true);
-        fillFamily('emp', true);
-        fillFamily('mining', true);
-        fillFamily('salvage', true);
-        fillFamily('tractor', true);
-        fillFamily('towing', true);
-        fillFamily('qed', true);
-        cols.forEach(function (col) {
-            if (col.locked) next[col.id] = 0;
-            state.groupOn[col.id] = num(next[col.id]) > 0;
-        });
-        state.pips = next;
-        var shieldLeft = num(next.shields);
-        var shieldGive = {};
-        shieldSlots().forEach(function (slot) {
-            var spec = itemPowerSpec(slot, slotItem(slot));
-            var floor = spec.floor || 1;
-            if (shieldLeft >= floor) {
-                shieldGive[slot.id] = floor;
-                shieldLeft -= floor;
-            } else {
-                shieldGive[slot.id] = 0;
-            }
-        });
-        shieldSlots().forEach(function (slot) {
-            if (!shieldGive[slot.id]) return;
-            var spec = itemPowerSpec(slot, slotItem(slot));
-            var add = Math.max(0, Math.min(spec.units - shieldGive[slot.id], shieldLeft));
-            shieldGive[slot.id] += add;
-            shieldLeft -= add;
-        });
-        slotsOf().forEach(function (slot) {
-            var spec;
-            if (slot.typeKey === 'shield') {
-                spec = itemPowerSpec(slot, slotItem(slot));
-                state.powered[slot.id] = num(shieldGive[slot.id]) >= (spec.floor || 1);
-            } else if (slot.typeKey === 'cooling') {
-                spec = itemPowerSpec(slot, slotItem(slot));
-                state.powered[slot.id] = num(next[slot.id]) >= (spec.floor || 1);
-            } else if (slot.typeKey === 'quantum') {
-                state.powered[slot.id] = num(next[slot.id]) > 0;
-            }
-        });
-        modeAlloc[masterMode] = Object.assign({}, next);
-        return true;
-    }
-
     function applyFactoryPips() {
         modeCustom.scm = false;
         modeCustom.nav = false;
         powerPreset = 'factory';
-        if (applyWikiFactoryPips()) return;
         allocateMode();
     }
 
@@ -3143,6 +3181,10 @@
             }
             if (num(state.pips[col.id]) > cap) state.pips[col.id] = cap;
             if (num(state.pips[col.id]) < 0) state.pips[col.id] = 0;
+            if (num(state.pips[col.id]) > 0 && num(state.pips[col.id]) < startPips(col)) {
+                state.pips[col.id] = 0;
+                state.groupOn[col.id] = false;
+            }
         });
         var used = usedPips();
         if (used <= plant) return;
@@ -3160,7 +3202,13 @@
             cur = num(state.pips[col.id]);
             if (!cur) continue;
             drop = Math.min(cur, used - plant);
-            state.pips[col.id] = cur - drop;
+            var nextVal = cur - drop;
+            if (nextVal > 0 && nextVal < startPips(col)) {
+                drop = cur;
+                nextVal = 0;
+                state.groupOn[col.id] = false;
+            }
+            state.pips[col.id] = nextVal;
             used -= drop;
         }
     }
@@ -3828,11 +3876,21 @@
     }
 
     function icon(kind) {
+        if (kind === 'weapons') {
+            var inner =
+                (typeof window !== 'undefined' && window.__SHP_WEAPONS_ICON_INNER) || '';
+            return (
+                '<svg class="shp-ico shp-ico--weapons-art" viewBox="0 0 1325 1323" aria-hidden="true">' +
+                inner +
+                '</svg>'
+            );
+        }
+        var coolerSnow =
+            'M842.7 325.4L808 306l-77.1 43.5 0.2-75.5-34.7-19.4-34.9 19.6-0.4 114.6L547 453.2l0.4-128.1 102.1-57.6 0.1-39.1-34.7-19.5-67.2 37.9 0.2-86.5-34.7-19.4-34.9 19.7-0.3 86.4-66.9-37.5-34.9 19.7-0.1 39.1 101.7 57-0.4 128.1-113.8-63.7 0.4-114.5-34.7-19.5-34.9 19.7-0.2 75.4-76.8-43-34.9 19.6-0.1 39.2 76.8 43-67.2 37.9-0.2 39.1 34.8 19.5 102.1-57.6 113.7 63.7-114.2 64.4-101.7-57-34.8 19.7-0.2 39.1 67 37.5-77.1 43.5-0.1 39.2L216 718l77.1-43.5-0.2 75.5 34.7 19.4 34.9-19.7 0.4-114.5L477 570.8l-0.4 128.1-102.1 57.6-0.1 39.1 34.7 19.5 67.2-37.9-0.2 86.4 34.7 19.5 34.9-19.7 0.3-86.5 66.9 37.6 34.9-19.7 0.1-39.2-101.7-56.9 0.4-128.1 113.8 63.7-0.4 114.5 34.7 19.5 34.9-19.7 0.2-75.4 76.8 43 34.9-19.7 0.1-39.1-76.8-43 67.2-37.9 0.2-39.1-34.8-19.5-102 57.6-113.8-63.7 114.2-64.4 101.7 57 34.8-19.7 0.2-39.1-67-37.6 77.1-43.4z';
         var paths = {
-            weapons:
-                '<path d="M5.2 18.2 10.4 5.8"/>' +
-                '<path d="M9.6 18.2 14.8 5.8"/>' +
-                '<path d="M14 18.2 19.2 5.8"/>',
+            missile:
+                '<path d="M190.87169796 756.37610358c-52.49560744-47.42706603-54.3058008-40.54833126-6.15465742-90.87170667-8.32688946-8.32688946-17.01581758-16.29174024-24.98066836-24.98066836-25.34270704-26.79086173-25.34270704-55.02987814 0.36203867-80.73462385 65.8910383-65.16696095 46.34095001-60.09841955 138.66081136-48.87522072 28.23901641 3.62038672 47.42706603-2.5342707 66.97715432-23.53251367 48.51318204-51.40949142 87.25131994-87.97539729 136.850618-138.2987727 9.41300547-9.41300547 16.65377891-11.5852375 29.6871711-6.51669609 71.68365705 28.96309376 122.36907113 78.20035314 151.69420355 150.24604887 5.79261875 13.75746953 4.34446406 22.44639766-6.51669609 33.30755782-53.94376212 52.49560744-94.49209338 94.49209338-148.43585551 147.71177816-10.86116016 10.86116016-16.65377891 20.99824297-13.75746953 36.92794454 4.34446406 23.17047501 5.43058008 46.70298868 7.96485078 70.23550236 2.17223203 18.82601094-3.25834805 35.11775118-16.65377891 48.51318205-13.03339219 13.03339219-25.70474571 26.42882305-39.10017657 39.10017657-24.61862969 23.17047501-52.49560744 23.53251368-77.83831448 0.36203867-8.68892813-7.96485078-17.01581758-17.01581758-21.72232031-21.72232032-21.36028165 9.0509668-41.63444728 25.70474571-56.47803283 21.72232032-19.55008829-5.06854141-22.80843633-14.11950821-41.63444728-30.04920977 39.10017657-39.10017657 74.9420051-75.66608244 111.50791097-111.50791097 28.96309376-28.23901641 53.58172345-91.95782268 62.27065158-131.05799925 1.08611602-3.98242539 1.08611602-8.32688946 1.81019336-14.11950821-37.65202188 5.06854141-100.64675081 23.89455235-127.43761253 48.51318205-36.92794454 34.75571251-72.04569572 70.59754103-108.24956292 106.07733088-5.79261875 6.5166961-11.94727617 12.67135352-18.82601095 19.55008829z" fill="currentColor" stroke="none"/>' +
+                '<path d="M717.27592701 486.29525429c-30.04920977-87.25131994-87.61335862-144.81546879-174.86467856-175.5887559 64.08084494-66.25307697 139.38488871-105.35325354 225.55009263-127.07557386 65.16696095-16.65377891 93.76801604 9.0509668 76.39015979 77.11423712-21.72232032 86.16520393-61.90861291 161.10720903-127.07557386 225.55009264zM413.8875199 614.45694417s-18.46397227 57.56414884-38.37609923 78.92443049c-47.06502736 51.40949142-101.00878948 102.45694417-149.8840102 152.05624222-15.20562422 15.20562422-26.79086173 10.13708282-39.82425391-2.89630937-12.67135352-12.67135352-19.18804961-24.25659102-3.98242539-39.46221525 50.68541408-49.96133673 100.64675081-100.64675081 151.69420355-150.24604886 21.72232032-20.99824297 80.37258518-38.37609923 80.37258518-38.37609923z" fill="currentColor" stroke="none"/>',
             engine:
                 '<path d="M4.4 6.6 9.6 12 4.4 17.4"/>' +
                 '<path d="M10.2 6.6 15.4 12 10.2 17.4"/>' +
@@ -3852,13 +3910,7 @@
             life:
                 '<path d="M12 19.7S4.4 15.05 4.4 10.15A3.85 3.85 0 0 1 12 7.55a3.85 3.85 0 0 1 7.6 2.6c0 4.9-7.6 9.55-7.6 9.55z"/>' +
                 '<path d="M3.3 11.55h3.55l1.15-2.35 1.7 4.55 1.35-2.85h2.05l1.15 2.35 1.05-2.35h4.35"/>',
-            cooling:
-                '<path d="M12.7 8.85c.85-2.55 3.35-4.15 5.35-3.15.2 2.15-1.45 4.4-3.5 5.05-.95.3-1.85-.15-2.1-.95-.15-.5.05-.8.25-.95z"/>' +
-                '<path d="M12.7 8.85c.85-2.55 3.35-4.15 5.35-3.15.2 2.15-1.45 4.4-3.5 5.05-.95.3-1.85-.15-2.1-.95-.15-.5.05-.8.25-.95z" transform="rotate(72 12 12)"/>' +
-                '<path d="M12.7 8.85c.85-2.55 3.35-4.15 5.35-3.15.2 2.15-1.45 4.4-3.5 5.05-.95.3-1.85-.15-2.1-.95-.15-.5.05-.8.25-.95z" transform="rotate(144 12 12)"/>' +
-                '<path d="M12.7 8.85c.85-2.55 3.35-4.15 5.35-3.15.2 2.15-1.45 4.4-3.5 5.05-.95.3-1.85-.15-2.1-.95-.15-.5.05-.8.25-.95z" transform="rotate(216 12 12)"/>' +
-                '<path d="M12.7 8.85c.85-2.55 3.35-4.15 5.35-3.15.2 2.15-1.45 4.4-3.5 5.05-.95.3-1.85-.15-2.1-.95-.15-.5.05-.8.25-.95z" transform="rotate(288 12 12)"/>' +
-                '<circle cx="12" cy="12" r="1.7"/>',
+            cooling: '<path d="' + coolerSnow + '" fill="currentColor" stroke="none"/>',
             power:
                 '<path d="M13.4 3.2 6.6 13.4h4.6L10.4 20.8 17.4 10.2h-4.6L13.4 3.2Z" fill="currentColor"/>',
             lock:
@@ -3867,7 +3919,10 @@
             emp:
                 '<circle cx="12" cy="12" r="3.1" fill="currentColor"/><path d="M12 3.4v2.4M12 18.2v2.4M3.4 12h2.4M18.2 12h2.4M6.1 6.1l1.7 1.7M16.2 16.2l1.7 1.7M17.9 6.1l-1.7 1.7M7.8 16.2 6.1 17.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',
         };
-        return '<svg class="shp-ico" viewBox="0 0 24 24" aria-hidden="true">' + (paths[kind] || paths.power) + '</svg>';
+        var solid = kind === 'missile' || kind === 'cooling';
+        var view = kind === 'missile' || kind === 'cooling' ? '0 0 1024 1024' : '0 0 24 24';
+        var cls = 'shp-ico' + (solid ? ' shp-ico--solid' : '');
+        return '<svg class="' + cls + '" viewBox="' + view + '" aria-hidden="true">' + (paths[kind] || paths.power) + '</svg>';
     }
 
     function kv(label, value) {
@@ -4480,6 +4535,7 @@
         var hullHp = num(current.health);
         var desc = shipDesc(current);
         var hasDesc = !!(desc && desc !== '—');
+        var heroBuy = renderHeroPrice();
         dashEl.innerHTML =
             '<section class="shp-card shp-ident"><div class="shp-ident-top">' +
             (img ? '<img class="shp-ident-img" src="' + esc(img) + '" alt="">' : '<div class="shp-ident-img"></div>') +
@@ -4505,11 +4561,10 @@
                     return '<span class="shp-chip">' + esc(chip) + '</span>';
                 })
                 .join('') +
-            '</div></div><div class="shp-hero-dps"><span>' +
-            esc(dpsLabel()) +
-            '</span><strong>' +
-            fmt(stats.dps) +
-            '</strong></div></div>' +
+            '</div></div>' +
+            heroBuy.price +
+            '</div>' +
+            heroBuy.places +
             (hasDesc ? '<div class="shp-ident-desc"><p>' + esc(desc) + '</p></div>' : '') +
             '<div class="shp-ident-foot"><div class="shp-sims">' +
             '<button type="button" class="shp-sim-btn" data-sim="penetration">' +
@@ -4672,8 +4727,7 @@
     }
 
     function filledOf(col) {
-        if (!colHardwareOn(col) || state.groupOn[col.id] === false) return 0;
-        return num(state.pips[col.id]);
+        return colAssignedPips(col);
     }
 
     function setPipLevel(colId, level) {
@@ -4683,11 +4737,13 @@
         if (!col || col.locked) return false;
         var currentLevel = filledOf(col);
         var usedWithout = usedPips() - currentLevel;
+        var need = startPips(col);
         var allowed = Math.max(0, Math.min(level, colUsable(col), plantPips() - usedWithout));
+        if (allowed > 0 && allowed < need) allowed = 0;
         if (allowed === currentLevel) return false;
         if (!pipMotion) pipMotion = snapshotPips();
         state.pips[colId] = allowed;
-        state.groupOn[colId] = allowed > 0;
+        state.groupOn[colId] = allowed >= need && allowed > 0;
         powerPreset = 'custom';
         modeCustom[masterMode] = true;
         modeAlloc[masterMode] = Object.assign({}, state.pips);
@@ -4703,18 +4759,17 @@
         var stack = stackOf(colId);
         if (!stack) return 0;
         var pips = stack.querySelectorAll('.shp-pip');
-        var max = pips.length;
-        if (!max) return 0;
-        var first = pips[0].getBoundingClientRect();
-        var last = pips[max - 1].getBoundingClientRect();
-        var top = Math.min(first.top, last.top);
-        var bottom = Math.max(first.bottom, last.bottom);
-        var height = bottom - top;
-        if (height <= 0) return 0;
-        if (clientY >= bottom) return 0;
-        if (clientY <= top) return max;
-        var ratio = (bottom - clientY) / height;
-        return Math.max(0, Math.min(max, Math.ceil(ratio * max - 0.001)));
+        if (!pips.length) return 0;
+        var i;
+        var rect;
+        var level;
+        for (i = 0; i < pips.length; i += 1) {
+            rect = pips[i].getBoundingClientRect();
+            level = Number(pips[i].getAttribute('data-pip')) || 0;
+            if (clientY > rect.bottom) return i === 0 ? 0 : Number(pips[i - 1].getAttribute('data-pip')) || 0;
+            if (clientY >= rect.top) return level;
+        }
+        return Number(pips[pips.length - 1].getAttribute('data-pip')) || 0;
     }
 
     function allowedPipLevel(colId, level) {
@@ -4724,14 +4779,22 @@
         if (!col) return 0;
         var currentLevel = filledOf(col);
         var usedWithout = usedPips() - currentLevel;
-        return Math.max(0, Math.min(level, col.max, plantPips() - usedWithout));
+        var need = startPips(col);
+        var allowed = Math.max(0, Math.min(level, col.max, plantPips() - usedWithout));
+        if (allowed > 0 && allowed < need) return 0;
+        return allowed;
     }
 
     function paintPowerPreview(colId, allowed) {
+        var col = powerColumns().find(function (row) {
+            return row.id === colId;
+        });
         var prevPips = state.pips[colId];
         var prevOn = state.groupOn[colId];
+        var need = startPips(col);
+        if (allowed > 0 && allowed < need) allowed = 0;
         state.pips[colId] = allowed;
-        state.groupOn[colId] = allowed > 0;
+        state.groupOn[colId] = allowed >= need && allowed > 0;
         var stats = computeStats();
         state.pips[colId] = prevPips;
         state.groupOn[colId] = prevOn;
@@ -4748,8 +4811,6 @@
         if (coolBar) coolBar.style.width = stats.coolBarPct + '%';
         var coolStrong = dashEl.querySelector('.shp-coolrow:not(.shp-aimrow) strong');
         if (coolStrong) coolStrong.textContent = fmtCoolPct(stats.coolPct);
-        var dpsEl = dashEl.querySelector('.shp-hero-dps strong');
-        if (dpsEl) dpsEl.textContent = fmt(stats.dps);
     }
 
     function previewPipLevel(colId, level) {
@@ -4825,29 +4886,43 @@
             '<div class="shp-pcols">' +
             powerColumns()
                 .map(function (col) {
-                    var on = colHardwareOn(col) && state.groupOn[col.id] !== false;
-                    var filled = on ? num(state.pips[col.id]) : 0;
+                    var filled = colAssignedPips(col);
+                    var on = filled > 0;
                     var usable = colUsable(col);
+                    var need = startPips(col);
                     var pips = '';
-                    for (var i = 1; i <= col.max; i += 1) {
-                        var dead = !col.locked && i > usable;
-                        pips +=
+                    function pipBtn(level, span) {
+                        var dead = !col.locked && level > usable;
+                        var boot = span > 1;
+                        return (
                             '<button type="button" class="shp-pip' +
-                            (i <= filled ? ' is-on' : '') +
-                            (i <= filled && filled < usable ? ' is-low' : '') +
-                            (i === filled && filled > 0 ? ' is-top' : '') +
+                            (boot ? ' is-boot' : '') +
+                            (level <= filled ? ' is-on' : '') +
+                            (level <= filled && filled < usable ? ' is-low' : '') +
+                            (level === filled && filled > 0 ? ' is-top' : '') +
                             (dead ? ' is-dead' : '') +
                             '" data-pcol="' +
                             esc(col.id) +
                             '" data-pip="' +
-                            i +
-                            '" aria-label="' +
-                            esc(col.label + ' ' + i) +
+                            level +
+                            '"' +
+                            (boot ? ' style="--shp-boot:' + span + '"' : '') +
+                            ' aria-label="' +
+                            esc(
+                                boot
+                                    ? col.label + ' · ' + t('启动', 'Start') + ' ' + span
+                                    : col.label + ' ' + level
+                            ) +
                             '"' +
                             (col.locked || dead ? ' disabled' : '') +
                             '>' +
-                            (i === filled && filled > 0 ? filled : '') +
-                            '</button>';
+                            (level === filled && filled > 0 ? filled : '') +
+                            '</button>'
+                        );
+                    }
+                    if (need > 1) pips += pipBtn(need, need);
+                    for (var i = need > 1 ? need + 1 : 1; i <= col.max; i += 1) {
+                        pips += pipBtn(i, 1);
                     }
                     return (
                         '<div class="shp-pcol' +
@@ -5083,13 +5158,32 @@
         );
     }
 
+    function panelIconKind(id) {
+        var map = {
+            armament: 'weapons',
+            ordnance: 'missile',
+            quantum: 'quantum',
+            shield: 'shields',
+            power: 'power',
+            cooling: 'cooling',
+            radar: 'radar',
+            life: 'life',
+            utility: 'engine',
+            countermeasure: 'emp',
+        };
+        return map[id] || '';
+    }
+
     function panel(id, title, body, extra) {
+        var kind = panelIconKind(id);
         return (
             '<section class="shp-panel" data-panel="' +
             esc(id) +
             '"><div class="shp-panel-head"><h3>' +
+            (kind ? '<span class="shp-panel-ico" aria-hidden="true">' + icon(kind) + '</span>' : '') +
+            '<span class="shp-panel-title">' +
             esc(title) +
-            '</h3>' +
+            '</span></h3>' +
             (extra || '') +
             '</div>' +
             body +
@@ -5796,7 +5890,9 @@
                 lockAfterEn: !canSwap,
                 group: slotIds(unit.racks),
             }) +
-            '</div></div>'
+            '</div>' +
+            (canSwap ? '<div class="shp-arm-stats">' + armRemoveHtml(unit.racks) + '</div>' : '') +
+            '</div>'
         );
     }
 
@@ -7731,7 +7827,22 @@
             });
             if (toggleCol && toggleCol.locked) return;
             pipMotion = snapshotPips();
-            state.groupOn[id] = state.groupOn[id] === false;
+            var need = startPips(toggleCol);
+            var live = colAssignedPips(toggleCol);
+            if (live > 0) {
+                state.pips[id] = 0;
+                state.groupOn[id] = false;
+            } else {
+                var usedWithout = usedPips();
+                var give = Math.min(need, colUsable(toggleCol), plantPips() - usedWithout);
+                if (give >= need && need > 0) {
+                    state.pips[id] = give;
+                    state.groupOn[id] = true;
+                } else {
+                    state.groupOn[id] = false;
+                    state.pips[id] = 0;
+                }
+            }
             powerPreset = 'custom';
             modeCustom[masterMode] = true;
             modeAlloc[masterMode] = Object.assign({}, state.pips);
