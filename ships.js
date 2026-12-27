@@ -2026,6 +2026,11 @@
             return true;
         }
         if (slot.role !== 'gun') return true;
+        var portMin = num(slot.fitMin);
+        var portMax = num(slot.fitMax);
+        if (portMin == null) portMin = num(slot.size);
+        if (portMax == null) portMax = num(slot.size);
+        if (portMin != null && portMax != null) return true;
         var turret = wiki(parentItem).turret || {};
         var gunMin = num(turret.min_size);
         var gunMax = num(turret.max_size);
