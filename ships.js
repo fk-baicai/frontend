@@ -950,8 +950,9 @@
         calcEl.hidden = !showCalc;
     }
 
-    function fetchJson(path) {
-        return fetch(apiUrl(path), { cache: 'no-store' }).then(function (res) {
+    function fetchJson(path, opts) {
+        var cache = (opts && opts.cache) || 'default';
+        return fetch(apiUrl(path), { cache: cache }).then(function (res) {
             return res.json().then(function (data) {
                 data._status = res.status;
                 return data;
@@ -6897,9 +6898,8 @@
     function lookupShipNames() {
         var keys = [];
         (shipIndex.length ? shipIndex : ships).forEach(function (ship) {
-            vehicleClassCandidates(ship.className).forEach(function (key) {
-                keys.push('vehicle_Name' + key);
-            });
+            var className = String(ship.className || '').trim();
+            if (className) keys.push('vehicle_Name' + className);
         });
         return lookupLoc(keys);
     }
@@ -6925,17 +6925,26 @@
             else listed.push(key);
         });
         var chunks = [];
-        while (listed.length) chunks.push(listed.splice(0, 40));
-        var chain = chunks.reduce(function (next, chunk) {
-            return next.then(function () {
-                return fetchJson('/api/localization/lookup?keys=' + encodeURIComponent(chunk.join(','))).then(storeLocHits);
-            });
-        }, Promise.resolve());
-        return singles.reduce(function (next, key) {
-            return next.then(function () {
-                return fetchJson('/api/localization/lookup?key=' + encodeURIComponent(key)).then(storeLocHits);
-            });
-        }, chain);
+        while (listed.length) chunks.push(listed.splice(0, 80));
+        singles.forEach(function (key) {
+            chunks.push([key]);
+        });
+        var cursor = 0;
+        var conc = 6;
+        function pump() {
+            if (cursor >= chunks.length) return Promise.resolve();
+            var batch = chunks.slice(cursor, cursor + conc);
+            cursor += conc;
+            return Promise.all(
+                batch.map(function (chunk) {
+                    var q = chunk.length === 1 ? 'key=' : 'keys=';
+                    return fetchJson('/api/localization/lookup?' + q + encodeURIComponent(chunk.join(','))).then(
+                        storeLocHits
+                    );
+                })
+            ).then(pump);
+        }
+        return pump();
     }
 
     function applyStock() {
@@ -6971,18 +6980,22 @@
                 versionEl.textContent = data.version;
             }
             applyStock();
-            return lookupShipDesc(current).then(function () {
-                return loadSlotItems();
-            }).then(function () {
+            applyFactoryPips();
+            setStatus('', true);
+            renderAll();
+            var url = new URL(window.location.href);
+            url.searchParams.set('ship', current.slug);
+            history.replaceState(null, '', url.pathname + url.search);
+            if (keepList) openShipList();
+            var shown = current.slug;
+            return Promise.all([lookupShipDesc(current), loadSlotItems()]).then(function () {
+                if (!current || current.slug !== shown) return;
                 applyFactoryPips();
-                setStatus('', true);
                 renderAll();
                 scheduleCatalogPrefetch();
-                if (keepList) openShipList();
-                var url = new URL(window.location.href);
-                url.searchParams.set('ship', current.slug);
-                history.replaceState(null, '', url.pathname + url.search);
             });
+        }).catch(function (err) {
+            setStatus((err && err.message) || t('舰船挂点没有拉到', 'Could not load ship'), true);
         });
     }
 
@@ -7695,21 +7708,28 @@
                     versionEl.hidden = false;
                     versionEl.textContent = index.version;
                 }
-                return lookupShipNames().then(function () {
-                    rebuildTitleDup();
-                    fillMakerMenu();
-                    setStatus('', true);
-                    var want = new URLSearchParams(window.location.search).get('ship');
-                    var first =
-                        shipIndex.find(function (ship) {
-                            return ship.slug === want;
-                        }) ||
-                        ships.find(function (ship) {
-                            return ship.slug === 'aegs-avenger-stalker';
-                        }) ||
-                        ships[0];
-                    if (first) return loadShip(first.slug);
-                });
+                rebuildTitleDup();
+                fillMakerMenu();
+                setStatus('', true);
+                var want = new URLSearchParams(window.location.search).get('ship');
+                var first =
+                    shipIndex.find(function (ship) {
+                        return ship.slug === want;
+                    }) ||
+                    ships.find(function (ship) {
+                        return ship.slug === 'aegs-avenger-stalker';
+                    }) ||
+                    ships[0];
+                var shown = first ? loadShip(first.slug) : Promise.resolve();
+                lookupShipNames()
+                    .then(function () {
+                        rebuildTitleDup();
+                        fillMakerMenu();
+                        if (listEl && !listEl.hidden) renderPickerList();
+                        if (current) renderAll();
+                    })
+                    .catch(function () {});
+                return shown;
             })
             .catch(function (err) {
                 setStatus(err && err.message ? err.message : '舰船数据没有拉到', false);

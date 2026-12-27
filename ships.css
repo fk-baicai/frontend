@@ -5106,3 +5106,320 @@ body.ships-body:not(.is-en) .shp-dmg-head {
         flex-wrap: wrap;
     }
 }
+
+/* Phone: un-cram ident / power / tables / loadout rows */
+@media (max-width: 760px) {
+    .shp-main {
+        width: 100%;
+        padding: 0.85rem 0.82rem 2.2rem;
+    }
+
+    .shp-pagehead {
+        align-items: flex-start;
+        gap: 0.55rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .shp-dash,
+    .shp-loadout,
+    .shp-loadout-main,
+    .shp-loadout-side,
+    .shp-loadout-col {
+        gap: 0.85rem;
+    }
+
+    .shp-card,
+    .shp-panel {
+        padding: 0.85rem 0.78rem 0.95rem;
+    }
+
+    .shp-ident-copy {
+        gap: 0.78rem;
+    }
+
+    .shp-ident h2 {
+        font-size: 1.42rem;
+        line-height: 1.15;
+        overflow-wrap: anywhere;
+    }
+
+    .shp-ident-en {
+        letter-spacing: 0.03em;
+        text-transform: none;
+        overflow-wrap: anywhere;
+    }
+
+    .shp-hero-price {
+        min-width: 0;
+        max-width: 100%;
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .shp-hero-price strong {
+        font-size: 1.55rem;
+        line-height: 1.15;
+    }
+
+    .shp-hero-places {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 0.28rem 0.35rem;
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .shp-chips {
+        gap: 0.35rem;
+    }
+
+    .shp-chip {
+        white-space: normal;
+        line-height: 1.3;
+    }
+
+    .shp-sims {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+
+    .shp-sim-btn {
+        min-height: 2.4rem;
+        height: auto;
+        line-height: 1.2;
+        padding: 0.45rem 0.8rem;
+    }
+
+    .shp-metrics,
+    .shp-metrics-3,
+    .shp-parts,
+    .shp-loadout-side .shp-metrics,
+    .shp-loadout-side .shp-metrics-3 {
+        grid-template-columns: 1fr 1fr;
+        gap: 0.7rem 0.85rem;
+        margin-bottom: 0.55rem;
+    }
+
+    .shp-metric strong,
+    .shp-loadout-side .shp-combat .shp-metric strong,
+    .shp-loadout-side .shp-defense .shp-metric strong,
+    .shp-loadout-side .shp-flight .shp-metric strong,
+    .shp-loadout-side .shp-combat .shp-metric.is-main strong,
+    .shp-loadout-side .shp-defense .shp-metric.is-main strong,
+    .shp-loadout-side .shp-flight .shp-metric.is-main strong,
+    .shp-loadout-side .shp-metric strong,
+    .shp-loadout-side .shp-metric.is-main strong {
+        font-size: 1.18rem;
+        line-height: 1.15;
+    }
+
+    .shp-ident-hull-rows {
+        gap: 0.55rem;
+    }
+
+    .shp-pcols {
+        display: flex;
+        grid-template-columns: none;
+        align-items: stretch;
+        justify-content: flex-start;
+        gap: 0.55rem;
+        min-height: 9.2rem;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 0.35rem 0 0.45rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .shp-pcol {
+        flex: 0 0 2.35rem;
+        min-width: 2.35rem;
+    }
+
+    .shp-pstack {
+        width: 2.15rem;
+    }
+
+    .shp-pcol-icon {
+        width: 2.15rem;
+        height: 2.15rem;
+    }
+
+    .shp-mode {
+        min-height: 2.5rem;
+        font-size: 0.78rem;
+    }
+
+    .shp-power-foot {
+        grid-template-columns: 1fr;
+        gap: 0.45rem;
+    }
+
+    .shp-power-foot .shp-btn {
+        min-height: 2.5rem;
+        font-size: 0.82rem;
+    }
+
+    .shp-sigs {
+        gap: 0.55rem 0.7rem;
+    }
+
+    .shp-meters {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.28rem 0.55rem;
+    }
+
+    .shp-coolrow > span:first-child {
+        grid-column: 1 / -1;
+        white-space: normal;
+    }
+
+    .shp-kv,
+    .shp-loadout-side .shp-combat .shp-kv,
+    .shp-loadout-side .shp-defense .shp-kv,
+    .shp-loadout-side .shp-flight .shp-kv {
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+        gap: 0.28rem 0.7rem;
+        min-height: 1.85rem;
+        align-items: start;
+    }
+
+    .shp-trio,
+    .shp-trio-head,
+    .shp-loadout-side .shp-trio,
+    .shp-loadout-side .shp-dmg-head,
+    .shp-loadout-side .shp-dmg-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.22rem 0.4rem;
+    }
+
+    .shp-trio > span:first-child,
+    .shp-trio-head > span:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .shp-dmg-head,
+    .shp-dmg-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.18rem 0.4rem;
+    }
+
+    .shp-dmg-head i,
+    .shp-dmg-row i {
+        grid-column: 1 / -1;
+        white-space: normal;
+    }
+
+    .shp-item,
+    .shp-item.is-plain {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        gap: 0.42rem 0.5rem;
+        align-items: start;
+        padding: 0.72rem 0;
+    }
+
+    .shp-item.is-plain {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    .shp-item > .shp-name-buy-wrap,
+    .shp-item.is-plain > .shp-name-buy-wrap {
+        height: auto;
+        min-height: 0;
+        max-height: none;
+        grid-template-rows: auto auto;
+    }
+
+    .shp-item-stat {
+        grid-column: 1 / -1;
+        text-align: left;
+        white-space: normal;
+        font-size: 0.88rem;
+    }
+
+    .shp-item-tools {
+        grid-column: 1 / -1;
+        justify-content: start;
+        grid-template-columns: 2.4rem 2.4rem;
+        gap: 0.45rem;
+    }
+
+    .shp-item-tools .shp-icon-btn,
+    .shp-item-tools .shp-icon-slot,
+    .shp-arm-cell.is-gimbal .shp-icon-btn,
+    .shp-arm-cell.is-gun .shp-icon-btn,
+    .shp-arm-cell.is-cat .shp-icon-btn,
+    .shp-arm-cell.is-act .shp-icon-btn {
+        width: 2.4rem;
+        height: 2.4rem;
+        min-width: 2.4rem;
+        min-height: 2.4rem;
+    }
+
+    .shp-name-buy-wrap {
+        height: auto;
+        min-height: 0;
+        max-height: none;
+    }
+
+    .shp-arm-cell.is-gun .shp-arm-stats {
+        flex-wrap: wrap;
+        white-space: normal;
+        padding-left: 0;
+        row-gap: 0.2rem;
+    }
+
+    .shp-arm-row.is-pilot,
+    .shp-arm-row.is-turret,
+    .shp-arm-row.is-missile,
+    .shp-arm-kid,
+    .shp-arm-tree {
+        row-gap: 0.45rem;
+        padding: 0.78rem 0;
+    }
+
+    .shp-panel-head {
+        margin-bottom: 0.85rem;
+        padding-bottom: 0.55rem;
+        align-items: flex-start;
+    }
+
+    .shp-modal {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .shp-modal-card {
+        width: 100%;
+        max-height: 100dvh;
+        border-radius: 0;
+        padding: 0.85rem 0.8rem 1rem;
+    }
+
+    .shp-modal-table-wrap {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .shp-search-wrap {
+        min-height: 3rem;
+    }
+}
+
+@media (max-width: 430px) {
+    .shp-metrics,
+    .shp-metrics-3,
+    .shp-parts,
+    .shp-loadout-side .shp-metrics,
+    .shp-loadout-side .shp-metrics-3 {
+        grid-template-columns: 1fr;
+        gap: 0.62rem;
+    }
+
+    .shp-sigs {
+        grid-template-columns: 1fr;
+    }
+
+    .shp-power-foot {
+        grid-template-columns: 1fr;
+    }
+}
