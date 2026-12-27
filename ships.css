@@ -5184,10 +5184,11 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     }
 
     .shp-sim-btn {
-        min-height: 2.4rem;
+        min-height: 2rem;
         height: auto;
         line-height: 1.2;
-        padding: 0.45rem 0.8rem;
+        padding: 0.32rem 0.7rem;
+        font-size: 0.78rem;
     }
 
     .shp-metrics,
@@ -5245,18 +5246,19 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     }
 
     .shp-mode {
-        min-height: 2.5rem;
-        font-size: 0.78rem;
+        min-height: 2.05rem;
+        font-size: 0.72rem;
     }
 
     .shp-power-foot {
-        grid-template-columns: 1fr;
-        gap: 0.45rem;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.35rem;
     }
 
     .shp-power-foot .shp-btn {
-        min-height: 2.5rem;
-        font-size: 0.82rem;
+        min-height: 2.05rem;
+        font-size: 0.7rem;
+        padding: 0 0.28rem;
     }
 
     .shp-sigs {
@@ -5311,14 +5313,14 @@ body.ships-body:not(.is-en) .shp-dmg-head {
 
     .shp-item,
     .shp-item.is-plain {
-        grid-template-columns: auto auto minmax(0, 1fr);
-        gap: 0.42rem 0.5rem;
-        align-items: start;
-        padding: 0.72rem 0;
+        grid-template-columns: auto auto minmax(0, 1fr) auto;
+        gap: 0.28rem 0.42rem;
+        align-items: center;
+        padding: 0.52rem 0;
     }
 
     .shp-item.is-plain {
-        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr) auto;
     }
 
     .shp-item > .shp-name-buy-wrap,
@@ -5330,17 +5332,27 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     }
 
     .shp-item-stat {
-        grid-column: 1 / -1;
-        text-align: left;
-        white-space: normal;
-        font-size: 0.88rem;
+        grid-column: 4;
+        grid-row: 1;
+        text-align: right;
+        white-space: nowrap;
+        font-size: 0.8rem;
+    }
+
+    .shp-item.is-plain .shp-item-stat {
+        grid-column: 3;
     }
 
     .shp-item-tools {
-        grid-column: 1 / -1;
-        justify-content: start;
-        grid-template-columns: 2.4rem 2.4rem;
-        gap: 0.45rem;
+        grid-column: 4;
+        grid-row: 2;
+        justify-content: end;
+        grid-template-columns: 1.7rem 1.7rem;
+        gap: 0.22rem;
+    }
+
+    .shp-item.is-plain .shp-item-tools {
+        grid-column: 3;
     }
 
     .shp-item-tools .shp-icon-btn,
@@ -5349,10 +5361,10 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     .shp-arm-cell.is-gun .shp-icon-btn,
     .shp-arm-cell.is-cat .shp-icon-btn,
     .shp-arm-cell.is-act .shp-icon-btn {
-        width: 2.4rem;
-        height: 2.4rem;
-        min-width: 2.4rem;
-        min-height: 2.4rem;
+        width: 1.7rem;
+        height: 1.7rem;
+        min-width: 1.7rem;
+        min-height: 1.7rem;
     }
 
     .shp-name-buy-wrap {
@@ -5364,8 +5376,9 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     .shp-arm-cell.is-gun .shp-arm-stats {
         flex-wrap: wrap;
         white-space: normal;
-        padding-left: 0;
-        row-gap: 0.2rem;
+        padding-left: calc(var(--shp-tag-s) + 0.38rem);
+        row-gap: 0.12rem;
+        column-gap: 0.55rem;
     }
 
     .shp-arm-row.is-pilot,
@@ -5373,8 +5386,51 @@ body.ships-body:not(.is-en) .shp-dmg-head {
     .shp-arm-row.is-missile,
     .shp-arm-kid,
     .shp-arm-tree {
-        row-gap: 0.45rem;
-        padding: 0.78rem 0;
+        display: flex;
+        flex-direction: column;
+        row-gap: 0.32rem;
+        padding: 0.55rem 0;
+    }
+
+    .shp-arm-cell.is-gimbal .shp-arm-stats {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.45rem;
+        width: 100%;
+        padding-left: calc(var(--shp-tag-s) + 0.38rem);
+    }
+
+    .shp-arm-cell.is-act {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.55rem;
+        width: 100%;
+        padding-left: calc(var(--shp-tag-s) + 0.38rem);
+        text-align: left;
+    }
+
+    .shp-arm-dps {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: flex-start;
+        gap: 0.28rem 0.4rem;
+    }
+
+    .shp-arm-dps b {
+        font-size: 0.98rem;
+    }
+
+    .shp-arm-cell.is-act .shp-arm-tools {
+        display: flex;
+        flex-direction: row;
+        flex: 0 0 auto;
+        gap: 0.22rem;
     }
 
     .shp-panel-head {
@@ -5406,20 +5462,8 @@ body.ships-body:not(.is-en) .shp-dmg-head {
 }
 
 @media (max-width: 430px) {
-    .shp-metrics,
-    .shp-metrics-3,
-    .shp-parts,
-    .shp-loadout-side .shp-metrics,
-    .shp-loadout-side .shp-metrics-3 {
-        grid-template-columns: 1fr;
-        gap: 0.62rem;
-    }
-
     .shp-sigs {
-        grid-template-columns: 1fr;
-    }
-
-    .shp-power-foot {
-        grid-template-columns: 1fr;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.45rem 0.55rem;
     }
 }
