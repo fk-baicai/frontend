@@ -4727,6 +4727,56 @@
         return !!displayImageSrc();
     }
 
+    function compressListingFile(file) {
+        return new Promise(function (resolve, reject) {
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function () {
+                URL.revokeObjectURL(url);
+                var w = img.naturalWidth || 1;
+                var h = img.naturalHeight || 1;
+                var scale = Math.min(1, 1280 / Math.max(w, h));
+                var canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(w * scale));
+                canvas.height = Math.max(1, Math.round(h * scale));
+                var ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#0a1018';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/jpeg', 0.82));
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('decode'));
+            };
+            img.src = url;
+        });
+    }
+
+    function persistRemoteImage(dataUrl) {
+        if (!dataUrl || !/^data:/i.test(dataUrl)) return Promise.resolve(dataUrl);
+        return fetch(joinUrl('/api/market/uploads'), {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
+            body: JSON.stringify({ image: dataUrl }),
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (data) {
+                if (!r.ok) throw new Error(apiErrorText(data, '图片上传失败，请换一张较小的图后重试'));
+                if (!data || !data.url) throw new Error('图片上传失败，请稍后重试');
+                return data.url;
+            });
+        });
+    }
+
+    function persistListingImages(images) {
+        var list = Array.isArray(images) ? images.slice() : [];
+        return Promise.all(
+            list.map(function (u) {
+                return persistRemoteImage(u);
+            })
+        );
+    }
+
     function submitImages() {
         var offer = state.create.userImage || state.create.existingImage || '';
         if (!offer && !state.create.autoImageBroken) {
@@ -5633,11 +5683,15 @@
                 };
                 var editingId = state.editingOrderId;
                 closeModal();
-                fetch(joinUrl('/api/market/orders/' + encodeURIComponent(editingId)), {
-                    method: 'PATCH',
-                    headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
-                    body: JSON.stringify(patchBody),
-                })
+                persistListingImages(patchBody.images)
+                    .then(function (urls) {
+                        patchBody.images = urls;
+                        return fetch(joinUrl('/api/market/orders/' + encodeURIComponent(editingId)), {
+                            method: 'PATCH',
+                            headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
+                            body: JSON.stringify(patchBody),
+                        });
+                    })
                     .then(function (patchRes) {
                         return patchRes.json().catch(function () { return {}; }).then(function (patchData) {
                             if (!patchRes.ok) throw new Error(apiErrorText(patchData, '保存失败'));
@@ -5670,11 +5724,15 @@
             }
             state.orders.unshift(optimistic);
             renderGrid();
-            fetch(joinUrl('/api/market/orders'), {
-                method: 'POST',
-                headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
-                body: JSON.stringify(payload),
-            })
+            persistListingImages(payload.images)
+                .then(function (urls) {
+                    payload.images = urls;
+                    return fetch(joinUrl('/api/market/orders'), {
+                        method: 'POST',
+                        headers: Object.assign({ 'Content-Type': 'application/json', Accept: 'application/json' }, authHeaders()),
+                        body: JSON.stringify(payload),
+                    });
+                })
                 .then(function (r) {
                     return r.json().catch(function () { return {}; }).then(function (data) {
                         if (!r.ok) {
@@ -6141,12 +6199,15 @@
                     inputEl.value = '';
                     return;
                 }
-                var reader = new FileReader();
-                reader.onload = function () {
-                    onLoad(String(reader.result || ''));
-                    if (el.formError) el.formError.hidden = true;
-                };
-                reader.readAsDataURL(file);
+                compressListingFile(file)
+                    .then(function (dataUrl) {
+                        onLoad(dataUrl);
+                        if (el.formError) el.formError.hidden = true;
+                    })
+                    .catch(function () {
+                        showCornerNotice('图片读取失败，请换一张后重试');
+                        inputEl.value = '';
+                    });
             });
         }
 

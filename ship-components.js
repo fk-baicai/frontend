@@ -5358,15 +5358,21 @@
     function orderedImageLayers(item) {
         var user = [];
         var wiki = [];
-        var list = item && Array.isArray(item.images) ? item.images : [];
-        for (var i = 0; i < list.length; i += 1) {
-            var row = list[i];
+        var seen = {};
+        function add(row) {
             var raw = row && row.url ? toThumbImageUrl(absoluteAssetUrl(row.url)) : '';
-            if (!raw) continue;
-            var pack = { url: raw, by: String(row.by || '').trim(), source: row.source || '' };
-            if (row.source === 'user') user.push(pack);
+            if (!raw || seen[raw]) return;
+            seen[raw] = true;
+            var pack = { url: raw, by: String((row && row.by) || '').trim(), source: (row && row.source) || '' };
+            if (pack.source === 'user') user.push(pack);
             else wiki.push(pack);
         }
+        var list = item && Array.isArray(item.images) ? item.images : [];
+        for (var i = 0; i < list.length; i += 1) add(list[i]);
+        if (item && item.image && item.image.url) {
+            add({ url: item.image.url, by: item.image.by || '', source: item.image.source || 'official' });
+        }
+        add({ url: componentImageProxyUrl(item), source: 'official' });
         return user.concat(wiki);
     }
 
