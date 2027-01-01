@@ -19,7 +19,7 @@
             label_zh: '载具部件',
             label_en: 'Vehicle parts',
             kicker: 'COMPONENTS',
-            lead: ['冷却器', '发电机', '护盾', '量子驱动器', '跳跃模块', '雷达'],
+            lead: ['冷却器', '发电机', '护盾', '量子驱动器', '跳跃模块', '雷达', '飞行刀片', '刮削波束', '燃料喷嘴'],
         },
         weapon: {
             label_zh: '武器',
@@ -32,18 +32,6 @@
             label_en: 'Mining Lasers',
             kicker: 'MINING',
             lead: ['采矿激光', '采矿模组', '器具'],
-        },
-        salvage: {
-            label_zh: '刮削波束',
-            label_en: 'Salvage Modules',
-            kicker: 'SALVAGE',
-            lead: ['刮削波束'],
-        },
-        fuel_nozzle: {
-            label_zh: '燃料喷嘴',
-            label_en: 'Fuel Nozzles',
-            kicker: 'FUEL NOZZLES',
-            lead: ['燃料喷嘴'],
         },
         fps_weapon: {
             label_zh: '个人武器',
@@ -68,24 +56,20 @@
         component: 'cooling',
         weapon: 'ship_weapon',
         mining: 'mining_laser',
-        salvage: 'salvage_scraper',
-        fuel_nozzle: 'fuel_nozzle',
         fps_weapon: 'weapon_pistol',
         fps_armor: 'armor_helmet',
         fps_magazine: 'magazine',
     };
-    var GROUP_ORDER = ['component', 'weapon', 'mining', 'salvage', 'fuel_nozzle', 'fps_weapon', 'fps_magazine', 'fps_armor'];
+    var GROUP_ORDER = ['component', 'weapon', 'mining', 'fps_weapon', 'fps_magazine', 'fps_armor'];
     var SHIP_CATALOG_VIEWS = [
         { id: 'price', label_zh: '舰船价格表', label_en: 'Ship prices' },
         { id: 'loaner', label_zh: '借船表', label_en: 'Loaners' },
         { id: 'rental', label_zh: '租船表', label_en: 'Rentals' },
     ];
     var TYPE_ORDER_BY_GROUP = {
-        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar'],
+        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar', 'flight', 'salvage_scraper', 'fuel_nozzle'],
         weapon: ['ship_weapon', 'ship_missile', 'missile_rack', 'ship_turret', 'ship_emp'],
         mining: ['mining_laser', 'ship_module', 'mining_gadget'],
-        salvage: ['salvage_scraper'],
-        fuel_nozzle: ['fuel_nozzle'],
         fps_weapon: [
             'weapon_pistol',
             'weapon_smg',
@@ -123,6 +107,7 @@
         quantum: '量子驱动器',
         jump: '跳跃模块',
         radar: '雷达',
+        flight: '飞行刀片',
         ship_weapon: '武器',
         ship_missile: '导弹',
         missile_rack: '导弹架',
@@ -168,6 +153,7 @@
         quantum: 'Quantum Drives',
         jump: 'Jump Modules',
         radar: 'Radar',
+        flight: 'Flight Blades',
         ship_weapon: 'Ship Weapons',
         ship_missile: 'Ship Missiles',
         missile_rack: 'Missile Racks',
@@ -264,6 +250,11 @@
     function catalogItemDisplayName(item) {
         if (!item) return '';
         if (isCatalogEnglish()) return item.name_en || '';
+        var wiki = window.ShipComponentWiki;
+        if (item.type === 'flight' && wiki && typeof wiki.lookupFlightBladeZh === 'function') {
+            var locZh = wiki.lookupFlightBladeZh(item);
+            if (locZh) return locZh;
+        }
         return item.name_zh || item.name_en || '';
     }
 
@@ -360,6 +351,8 @@
             var t = nextTypes[key];
             if (t && t.group === 'module') {
                 nextTypes[key] = Object.assign({}, t, { group: 'mining' });
+            } else if (t && (t.group === 'salvage' || t.group === 'fuel_nozzle')) {
+                nextTypes[key] = Object.assign({}, t, { group: 'component' });
             }
         });
         var nextGroups = {};
@@ -385,6 +378,8 @@
             }
         });
         delete nextGroups.module;
+        delete nextGroups.salvage;
+        delete nextGroups.fuel_nozzle;
         if (!nextGroups.mining && groups && groups.mining) {
             nextGroups.mining = Object.assign({}, groups.mining, { kicker: GROUP_META.mining.kicker });
         } else if (!nextGroups.mining && GROUP_META.mining) {
@@ -641,6 +636,7 @@
         CATALOG_FILTER_KEYS.forEach(function (key) {
             var v = String(state.filters[key] || '').trim();
             var skip =
+                (key === 'size' && !showSizeFacet()) ||
                 (key === 'grade' && !showGradeFacet()) ||
                 (key === 'damage_type' && !showDamageTypeFacet()) ||
                 (key === 'signal_type' && !showSignalTypeFacet());
@@ -797,13 +793,23 @@
         return zh && zh !== value ? zh : value;
     }
 
-    function showGradeFacet() {
+    function catalogTypeSkipsFacets() {
         return (
-            state.group !== 'weapon' &&
-            state.group !== 'mining' &&
-            state.group !== 'salvage' &&
-            state.group !== 'fuel_nozzle'
+            state.type === 'fuel_nozzle' ||
+            state.type === 'salvage_scraper' ||
+            state.type === 'flight'
         );
+    }
+
+    function showSizeFacet() {
+        if (catalogTypeSkipsFacets()) return false;
+        return state.group !== 'fps_armor';
+    }
+
+    function showGradeFacet() {
+        if (catalogTypeSkipsFacets()) return false;
+        if (state.type === 'flight') return false;
+        return state.group !== 'weapon' && state.group !== 'mining';
     }
 
     function showDamageTypeFacet() {
@@ -1026,10 +1032,15 @@
 
     function renderFacetBar() {
         if (!els.facetBar) return;
+        if (catalogTypeSkipsFacets()) {
+            els.facetBar.innerHTML = '';
+            els.facetBar.hidden = true;
+            return;
+        }
         var keys = [];
-        keys.push('size');
+        if (showSizeFacet()) keys.push('size');
         if (showGradeFacet()) keys.push('grade');
-        keys.push('class');
+        if (isClassColumnVisible()) keys.push('class');
         if (showDamageTypeFacet()) keys.push('damage_type');
         if (showSignalTypeFacet()) keys.push('signal_type');
         els.facetBar.innerHTML = '';
@@ -1045,7 +1056,8 @@
                 key !== 'size' &&
                 key !== 'grade' &&
                 key !== 'class' &&
-                key !== 'damage_type'
+                key !== 'damage_type' &&
+                key !== 'signal_type'
             ) {
                 var lab = document.createElement('span');
                 lab.className = 'sc-facet__label';
@@ -1094,9 +1106,10 @@
     function cardHighlightStats(item) {
         var out = [];
         var wiki = window.ShipComponentWiki;
+        var maxStats = item && item.type === 'flight' ? 6 : 4;
         getWikiTableColumns().forEach(function (col) {
             if (!col || !col.label || typeof col.get !== 'function') return;
-            if (out.length >= 4) return;
+            if (out.length >= maxStats) return;
             if (col.key === 'wiki_pw_dmg' && wiki && typeof wiki.listPersonalWeaponShotDamageChips === 'function') {
                 var pw = item.wiki_fields && item.wiki_fields.personal_weapon;
                 var dmgChips = wiki.listPersonalWeaponShotDamageChips(pw) || [];
@@ -1110,7 +1123,12 @@
             if (val == null || val === '' || val === '—') return;
             if (typeof val === 'object') {
                 if (val.text == null || val.text === '' || val.text === '—') return;
-                out.push({ label: col.label, value: String(val.text) });
+                out.push({
+                    label: col.label,
+                    value: String(val.text),
+                    delta: val.delta ? String(val.delta) : '',
+                    tone: val.tone || '',
+                });
                 return;
             }
             out.push({ label: col.label, value: String(val) });
@@ -1248,7 +1266,7 @@
         var klass = catalogClassDisplay(item);
         if (klass === '—') klass = '';
         [
-            { kind: 'size', text: sizeLabel },
+            { kind: 'size', text: showSizeFacet() ? sizeLabel : '' },
             { kind: 'grade', text: grade },
             { kind: 'class', text: klass },
         ].forEach(function (chip) {
@@ -1267,8 +1285,14 @@
             stats.forEach(function (stat) {
                 var wrap = document.createElement('div');
                 wrap.className = 'sc-item-card__stat';
-                wrap.innerHTML =
-                    '<dt>' + escapeHtml(stat.label) + '</dt><dd>' + escapeHtml(stat.value) + '</dd>';
+                var ddHtml = escapeHtml(stat.value);
+                if (stat.delta) {
+                    var deltaCls =
+                        stat.tone === 'good' ? ' sc-mod-good' : stat.tone === 'bad' ? ' sc-mod-bad' : '';
+                    ddHtml +=
+                        '<span class="sc-stat-delta' + deltaCls + '">' + escapeHtml(stat.delta) + '</span>';
+                }
+                wrap.innerHTML = '<dt>' + escapeHtml(stat.label) + '</dt><dd>' + ddHtml + '</dd>';
                 dl.appendChild(wrap);
             });
             body.appendChild(dl);
@@ -2010,8 +2034,7 @@
         }
         if (key === 'ship_weapon' || key === 'ship_turret' || key === 'ship_missile' || key === 'missile_rack' || key === 'ship_emp') return 'weapon';
         if (key === 'mining_laser' || key === 'ship_module' || key === 'mining_gadget') return 'mining';
-        if (key === 'salvage_scraper') return 'salvage';
-        if (key === 'fuel_nozzle') return 'fuel_nozzle';
+        if (key === 'salvage_scraper' || key === 'fuel_nozzle') return 'component';
         if (key === 'personal_weapon' || key.indexOf('weapon_') === 0) return 'fps_weapon';
         if (key === 'personal_armor' || key.indexOf('armor_') === 0) return 'fps_armor';
         if (key === 'magazine' || key.indexOf('attachment_') === 0) return 'fps_magazine';
@@ -2021,7 +2044,8 @@
             key === 'shield' ||
             key === 'quantum' ||
             key === 'jump' ||
-            key === 'radar'
+            key === 'radar' ||
+            key === 'flight'
         ) {
             return 'component';
         }
@@ -2283,6 +2307,23 @@
             'wiki_r_dist_max',
             'wiki_pwr_use',
             'mfg',
+            'price',
+            'loc',
+            'expand',
+        ],
+        flight: [
+            'name',
+            'type',
+            'size',
+            'wiki_fc_scm',
+            'wiki_fc_boost',
+            'wiki_fc_boost_back',
+            'wiki_fc_pitch',
+            'wiki_fc_yaw',
+            'wiki_fc_roll',
+            'wiki_pwr_use',
+            'mfg',
+            'mass',
             'price',
             'loc',
             'expand',
@@ -2820,7 +2861,7 @@
         var params = new URLSearchParams();
         if (state.type) params.set('type', state.type);
         if (q) params.set('q', q);
-        if (state.filters.size) params.set('size', state.filters.size);
+        if (showSizeFacet() && state.filters.size) params.set('size', state.filters.size);
         if (showGradeFacet() && state.filters.grade) params.set('grade', state.filters.grade);
         if (state.filters.class) params.set('class', state.filters.class);
         if (showDamageTypeFacet() && state.filters.damage_type) {
@@ -2874,6 +2915,16 @@
         els.body.appendChild(tr);
     }
 
+    function applyFlightBladeNames(items) {
+        var wiki = window.ShipComponentWiki;
+        if (!wiki) return;
+        if (typeof wiki.ingestFlightBladePeers === 'function') wiki.ingestFlightBladePeers(items);
+        if (typeof wiki.applyFlightBladeLocName !== 'function') return;
+        (items || []).forEach(function (item) {
+            wiki.applyFlightBladeLocName(item);
+        });
+    }
+
     function mergeItems(existing, incoming) {
         var order = [];
         var map = {};
@@ -2903,12 +2954,13 @@
             if (group === 'module') {
                 state.group = 'mining';
                 if (!type || type === 'ship_module') state.type = 'ship_module';
+            } else if (group === 'salvage' || group === 'fuel_nozzle') {
+                state.group = 'component';
+                if (!type) type = group === 'salvage' ? 'salvage_scraper' : 'fuel_nozzle';
             } else if (
                 group === 'weapon' ||
                 group === 'component' ||
                 group === 'mining' ||
-                group === 'salvage' ||
-                group === 'fuel_nozzle' ||
                 group === 'equipment' ||
                 group === 'fps_weapon' ||
                 group === 'fps_armor' ||
@@ -3476,10 +3528,11 @@
     }
 
     function isGradeColumnVisible() {
+        if (state.type === 'flight') return false;
         return (
             state.group !== 'weapon' &&
             state.group !== 'mining' &&
-            state.group !== 'fuel_nozzle'
+            state.type !== 'fuel_nozzle'
         );
     }
 
@@ -3757,6 +3810,36 @@
         document.body.removeChild(probeWrap);
         expandColumnWidthCache = Math.ceil(Math.max(acquireW, collapseW)) + 24;
         return expandColumnWidthCache;
+    }
+
+    function fillWikiStatCell(td, shown) {
+        if (!td) return;
+        td.classList.remove('sc-mod-good', 'sc-mod-bad');
+        var text = shown;
+        var delta = '';
+        var tone = '';
+        if (shown && typeof shown === 'object') {
+            text = shown.text;
+            delta = shown.delta || '';
+            tone = shown.tone || '';
+        }
+        if (text == null || text === '') {
+            td.textContent = '—';
+            return;
+        }
+        if (!delta) {
+            td.textContent = String(text);
+            return;
+        }
+        var deltaCls = tone === 'good' ? ' sc-mod-good' : tone === 'bad' ? ' sc-mod-bad' : '';
+        td.innerHTML =
+            '<span class="sc-stat-stack"><span class="sc-stat-main">' +
+            escapeHtml(String(text)) +
+            '</span><span class="sc-stat-delta' +
+            deltaCls +
+            '">' +
+            escapeHtml(String(delta)) +
+            '</span></span>';
     }
 
     function fillPersonalWeaponDamageCell(td, item) {
@@ -4322,6 +4405,11 @@
         }
         var slugOverride = DISPLAY_NAME_OVERRIDES_BY_SLUG[String((item && item.slug) || '').toLowerCase()];
         if (slugOverride) zh = slugOverride;
+        var wiki = window.ShipComponentWiki;
+        if (item && item.type === 'flight' && wiki && typeof wiki.lookupFlightBladeZh === 'function') {
+            var locZh = wiki.lookupFlightBladeZh(item);
+            if (locZh) zh = locZh;
+        }
         if (isPlaceholderItemName(zh)) {
             zh = '';
         }
@@ -5704,12 +5792,7 @@
                 fillPersonalWeaponDamageCell(td, item);
             } else {
                 var wcol = findWikiColumn(key);
-                var shown = wcol ? wcol.get(item) : null;
-                var tone = shown && typeof shown === 'object' ? shown.tone : '';
-                if (shown && typeof shown === 'object') shown = shown.text;
-                td.textContent = shown || '—';
-                td.classList.toggle('sc-mod-good', tone === 'good');
-                td.classList.toggle('sc-mod-bad', tone === 'bad');
+                fillWikiStatCell(td, wcol ? wcol.get(item) : null);
             }
         } else if (key === 'price') {
             td.classList.add('sc-price');
@@ -6237,15 +6320,26 @@
         setCatalogLoading('加载中…');
         updateMetaBar();
         try {
+            var locWarm =
+                state.type === 'flight' && window.ShipComponentWiki && window.ShipComponentWiki.ensureFlightBladeLocIndex
+                    ? window.ShipComponentWiki.ensureFlightBladeLocIndex()
+                    : Promise.resolve();
+            var peerWarm =
+                state.type === 'flight' && window.ShipComponentWiki && window.ShipComponentWiki.ensureFlightBladePeerIndex
+                    ? window.ShipComponentWiki.ensureFlightBladePeerIndex()
+                    : Promise.resolve();
             var fetched = await fetchJsonWithRetry(apiUrl('/api/sc/components?' + buildQuery(1)), { signal: signal }, {
                 loadingMessage: '配件索引加载中，请稍候',
             });
+            await locWarm.catch(function () {});
+            await peerWarm.catch(function () {});
             var data = fetched.data;
             hideGate();
             state.meta = data.meta;
             if (data.facets) state.facets = data.facets;
             applyMetaTypeCounts(data.meta);
             state.items = mergeItems([], data.items || []);
+            applyFlightBladeNames(state.items);
             state.total = data.total || 0;
             state.hasMore = state.items.length < state.total;
             if (pendingRestore && shouldHydrateCatalogRemainder() && state.hasMore) {
@@ -6306,6 +6400,7 @@
             if (data.total != null) state.total = data.total;
             var snap = snapshotExpandedState();
             state.items = mergeItems(state.items, incoming);
+            applyFlightBladeNames(incoming);
             state.hasMore = state.items.length < state.total;
             if (isArmorVariantGroupingEnabled() || (state.pinnedIds || []).length) {
                 renderCatalog(snap);
@@ -6360,6 +6455,7 @@
             applyExpandedSnapshot(expandedSnapshot);
             var scrollY = window.scrollY;
             state.items = mergeItems(state.items, incoming);
+            applyFlightBladeNames(incoming);
             state.hasMore = state.items.length < state.total;
             var renderedIds = getRenderedItemIds();
             var toAppend = incoming.filter(function (item) {

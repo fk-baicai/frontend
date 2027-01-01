@@ -121,9 +121,18 @@
         }, true);
     }
 
+    function localGiverLogo(brief) {
+        var blob = [brief && brief.name_en, brief && brief.name_en_display, brief && brief.name_zh]
+            .join(" ")
+            .toLowerCase();
+        if (/head\s*hunters|猎头帮/.test(blob)) return "/assets/giver-logos/headhunters.webp";
+        return "";
+    }
+
     function renderDossier(brief) {
-        var mark = brief.logo_url
-            ? '<img class="mc-dossier-logo" src="' + esc(brief.logo_url) + '" alt="">'
+        var logoSrc = brief.logo_url || localGiverLogo(brief);
+        var mark = logoSrc
+            ? '<img class="mc-dossier-logo" src="' + esc(logoSrc) + '" alt="">'
             : '<span class="mc-dossier-mark">' + esc(String(brief.name_zh || "").slice(0, 1)) + "</span>";
         var meta = [brief.focus_zh, brief.headquarters_zh].filter(Boolean).join(" · ");
         var ladderRanks = brief.ranks || [];
@@ -138,30 +147,34 @@
                 "</span><em>" + count + "</em></div>"
             );
         }).join("");
-        var groupOrder = ["component", "weapon", "mining", "salvage", "fuel_nozzle", "fps_weapon", "fps_magazine", "fps_armor", "other"];
+        var groupOrder = ["component", "weapon", "mining", "fps_weapon", "fps_magazine", "fps_armor", "other"];
         var sectorByGroup = {
             component: "ship",
             weapon: "ship",
             mining: "ship",
-            salvage: "ship",
-            fuel_nozzle: "ship",
             fps_weapon: "equipment",
             fps_magazine: "equipment",
             fps_armor: "equipment"
         };
+        function normalizeNavGroup(groupKey) {
+            if (groupKey === "module") return "mining";
+            if (groupKey === "salvage" || groupKey === "fuel_nozzle") return "component";
+            return groupKey;
+        }
         function craftHref(item) {
             if (!item.uuid) return "";
+            var navGroup = normalizeNavGroup(item.nav_group);
             var q = "blueprint-crafting.html?blueprint=" + encodeURIComponent(item.uuid);
-            if (item.nav_group) q += "&group=" + encodeURIComponent(item.nav_group);
+            if (navGroup) q += "&group=" + encodeURIComponent(navGroup);
             if (item.nav_type) q += "&type=" + encodeURIComponent(item.nav_type);
             if (item.component_id) q += "&component=" + encodeURIComponent(item.component_id);
-            q += "&sector=" + encodeURIComponent(sectorByGroup[item.nav_group] || "ship");
+            q += "&sector=" + encodeURIComponent(sectorByGroup[navGroup] || "ship");
             return q;
         }
         function renderBlueprintGroups(items) {
             var groups = {};
             items.forEach(function (item) {
-                var g = item.nav_group || "other";
+                var g = normalizeNavGroup(item.nav_group || "other");
                 var t = item.nav_type || "other";
                 if (!groups[g]) {
                     groups[g] = {
@@ -221,6 +234,12 @@
         var logo = dossier.querySelector(".mc-dossier-logo");
         if (logo) {
             logo.addEventListener("error", function () {
+                var src = String(logo.getAttribute("src") || "");
+                if (!logo.getAttribute("data-webp-tried") && /\.(png|jpe?g)(\?|$)/i.test(src)) {
+                    logo.setAttribute("data-webp-tried", "1");
+                    logo.src = src.replace(/\.(png|jpe?g)(?=\?|$)/i, ".webp");
+                    return;
+                }
                 var fallback = document.createElement("span");
                 fallback.className = "mc-dossier-mark";
                 fallback.textContent = String(brief.name_zh || "").slice(0, 1);

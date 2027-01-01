@@ -2,11 +2,9 @@
     if (typeof document === 'undefined') return;
 
     var TYPE_ORDER_BY_GROUP = {
-        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar'],
+        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar', 'flight', 'salvage_scraper', 'fuel_nozzle'],
         weapon: ['ship_weapon', 'ship_missile', 'missile_rack', 'ship_turret', 'ship_emp'],
         mining: ['mining_laser', 'ship_module', 'mining_gadget'],
-        salvage: ['salvage_scraper'],
-        fuel_nozzle: ['fuel_nozzle'],
         fps_weapon: [
             'weapon_pistol',
             'weapon_smg',

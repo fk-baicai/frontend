@@ -88,6 +88,10 @@
         'port_NameCountermeasure03',
         'port_NameCountermeasure04',
         'item_TypeFlightController',
+        'item_SubTypeFlightBlade',
+        'flightHUD_Label_Vel',
+        'flightHUD_Label_AFB',
+        'flightHUD_Label_MetersPerSec',
         'item_TypeWeaponMining',
         'item_TypeTractorBeam',
         'item_TypeTowingBeam',
@@ -143,6 +147,7 @@
     var pickerFilterOn = false;
     var pickerMaker = '';
     var current = null;
+    var lastFlightGForce = null;
     var stockSlotSnapshot = null;
     var itemCache = {};
     var catalogCache = {};
@@ -957,12 +962,24 @@
 
     function fetchJson(path, opts) {
         var cache = (opts && opts.cache) || 'default';
-        return fetch(apiUrl(path), { cache: cache }).then(function (res) {
-            return res.json().then(function (data) {
-                data._status = res.status;
-                return data;
+        var timeoutMs = opts && opts.timeout != null ? Number(opts.timeout) : 25000;
+        var ctrl = typeof AbortController !== 'undefined' && timeoutMs > 0 ? new AbortController() : null;
+        var timer = null;
+        if (ctrl && timeoutMs > 0) {
+            timer = setTimeout(function () {
+                ctrl.abort();
+            }, timeoutMs);
+        }
+        return fetch(apiUrl(path), { cache: cache, signal: ctrl ? ctrl.signal : undefined })
+            .then(function (res) {
+                return res.json().then(function (data) {
+                    data._status = res.status;
+                    return data;
+                });
+            })
+            .finally(function () {
+                if (timer) clearTimeout(timer);
             });
-        });
     }
 
     function hasCjk(text) {
@@ -1490,10 +1507,9 @@
 
     function flightBladeTitle(slot) {
         if (!slot) return '';
-        if (lang !== 'cn') return slotTitle(slot);
-        var zh = locItemName(slot, slotItem(slot));
-        if (hasCjk(zh)) return zh;
-        return locOr('item_TypeFlightController', '');
+        var title = slotTitle(slot);
+        if (title && title !== t('空挂点', 'Empty')) return title;
+        return locOr('item_SubTypeFlightBlade', t('飞行刀片', 'Flight blade'));
     }
 
     function shipDesc(ship) {
@@ -1811,6 +1827,40 @@
         cmlLocCandidates(slot, item).forEach(function (key) {
             addCand(out, key);
         });
+        flightBladeLocCandidates((item && itemClassOf(item)) || (slot && slot.className)).forEach(function (key) {
+            addCand(out, key);
+        });
+        return out;
+    }
+
+    function flightBladeLocCandidates(className) {
+        var cn = String(className || '').trim();
+        var out = [];
+        var rest;
+        var kind = 'standard';
+        var ship;
+        var blade;
+        var code;
+        var kinds;
+        if (!cn || !/^Controller_Flight_/i.test(cn)) return out;
+        rest = cn.replace(/^Controller_Flight_/i, '');
+        blade = rest.match(/^(.*?)(?:_Flight)?_Blade_(HND|SPD|STD)$/i);
+        if (blade) {
+            ship = blade[1];
+            code = String(blade[2] || '').toUpperCase();
+            kind = code === 'HND' ? 'Handling' : code === 'SPD' ? 'Speed' : 'standard';
+        } else if (/_GS$/i.test(rest)) {
+            ship = rest.replace(/_GS$/i, '');
+        } else {
+            ship = rest.replace(/_Flight$/i, '');
+        }
+        if (!ship) return out;
+        kinds = kind === 'standard' ? ['standard', 'Standard'] : [kind];
+        kinds.forEach(function (k) {
+            addCand(out, 'FLBL_' + ship + '_' + k);
+        });
+        addCand(out, 'FLBL_generic_' + kind);
+        addCand(out, 'FLBL_generic_standard');
         return out;
     }
 
@@ -1958,6 +2008,34 @@
         return (current && current.slots) || [];
     }
 
+    function isFlightSlot(slot) {
+        if (!slot) return false;
+        if (slot.typeKey === 'flight' || slot.role === 'flight' || slot.group === 'flight') return true;
+        if (slot.portType === 'FlightController') return true;
+        var hay = String(slot.className || '') + ' ' + String(slot.itemName || '');
+        return /Controller_Flight_|Flight Blade|FlightController/i.test(hay);
+    }
+
+    function hydrateFlightSlots(ship) {
+        if (!ship || !Array.isArray(ship.slots)) return ship;
+        ship.slots.forEach(function (slot) {
+            if (!isFlightSlot(slot)) return;
+            slot.typeKey = 'flight';
+            slot.group = slot.group || 'flight';
+            slot.role = slot.role || 'flight';
+            if (slot.editable === false) slot.editable = true;
+            if (!slot.groupLabel) slot.groupLabel = locOr('item_SubTypeFlightBlade', t('飞行刀片', 'Flight blade'));
+            if (slot.fitMin == null && slot.fitMax == null && slot.size != null && slot.size !== '') {
+                slot.fitMin = slot.size;
+                slot.fitMax = slot.size;
+            }
+            if (!Array.isArray(slot.fitTypes) || !slot.fitTypes.length) {
+                slot.fitTypes = [{ type: 'FlightController' }];
+            }
+        });
+        return ship;
+    }
+
     function slotById(id) {
         return slotsOf().find(function (slot) {
             return slot.id === id;
@@ -2032,6 +2110,15 @@
             if (fitType === 'QuantumDrive') {
                 return subtypeMatches(fitSubs, entrySub) || subtypeMatches(fitSubs, 'QDrive');
             }
+            if (
+                fitType === 'PowerPlant' ||
+                fitType === 'Cooler' ||
+                fitType === 'Shield' ||
+                fitType === 'FlightController' ||
+                fitType === 'Radar'
+            ) {
+                return true;
+            }
             return subtypeMatches(fitSubs, entrySub);
         }
         if ((fitType === 'Turret' || fitType === 'TurretBase') && entryType === 'WeaponMount') {
@@ -2080,6 +2167,7 @@
         else if (tk === 'ship_missile') add('Missile', sub || 'Missile');
         else if (tk === 'shield') add('Shield', sub);
         else if (tk === 'power') add('PowerPlant', sub);
+        else if (tk === 'flight') add('FlightController', sub);
         else if (tk === 'cooling') add('Cooler', sub);
         else if (tk === 'quantum') add('QuantumDrive', sub || 'QDrive');
         else if (tk === 'jump') add('JumpDrive', sub);
@@ -2109,7 +2197,13 @@
             var want = String(tag || '')
                 .replace(/^\$/, '')
                 .toUpperCase();
-            return want && hay.indexOf(want) !== -1;
+            if (!want) return false;
+            if (hay.indexOf(want) !== -1) return true;
+            if (isFlightSlot(slot)) {
+                var hull = want.replace(/_BLADE$/, '').replace(/_FLIGHT$/, '');
+                return !!(hull && hay.indexOf(hull) !== -1);
+            }
+            return false;
         });
     }
 
@@ -2271,7 +2365,7 @@
     function itemFitsHardpointSize(slot, item) {
         var range = slotFitRange(slot);
         var sz = itemSizeNum(item);
-        if (!sz) return false;
+        if (!sz) return true;
         return sz >= range.min && sz <= range.max;
     }
 
@@ -2503,9 +2597,34 @@
         });
     }
 
+    function shieldConcurrentLimit() {
+        var n = num(current && current.power && current.power.pools && current.power.pools.shields);
+        if (n > 0) return n;
+        var slots = activeShieldSlots();
+        var used = num(current && current.power && current.power.used && current.power.used.Shield);
+        if (!(used > 0) || !slots.length) return 1e9;
+        var count = 0;
+        var acc = 0;
+        for (var i = 0; i < slots.length; i += 1) {
+            var units = itemPowerSpec(slots[i], slotItem(slots[i])).units;
+            if (!units) continue;
+            if (count && acc + units - used > 0.05) break;
+            acc += units;
+            count += 1;
+            if (acc + 0.05 >= used) break;
+        }
+        return count || 1e9;
+    }
+
+    function shieldPowerSlots() {
+        var slots = activeShieldSlots();
+        var limit = shieldConcurrentLimit();
+        return slots.length > limit ? slots.slice(0, limit) : slots;
+    }
+
     function isActiveShield(slot) {
         if (!slot || slot.typeKey !== 'shield') return false;
-        return activeShieldSlots().some(function (row) {
+        return shieldPowerSlots().some(function (row) {
             return row.id === slot.id;
         });
     }
@@ -2514,7 +2633,7 @@
         pips = pips || state.pips;
         var map = {};
         var left = num(pips.shields);
-        var slots = activeShieldSlots();
+        var slots = shieldPowerSlots();
         slots.forEach(function (slot) {
             map[slot.id] = 0;
         });
@@ -2643,7 +2762,7 @@
             min: engineSpec.floor,
             locked: false,
         });
-        var shields = activeShieldSlots();
+        var shields = shieldPowerSlots();
         if (shields.length) {
             var shieldMax = 0;
             var shieldBoot = 0;
@@ -3898,7 +4017,10 @@
                 missile += num(wiki(item).missile && wiki(item).missile.damage_total);
             }
             if (slot.typeKey === 'shield' && item && wiki(item).shield) {
-                shieldHp += num(wiki(item).shield.max_health);
+                var shieldSpec = itemPowerSpec(slot, item);
+                if (shieldAssignedPips(slot) >= (shieldSpec.floor || 1)) {
+                    shieldHp += num(wiki(item).shield.max_health);
+                }
                 if (isActiveShield(slot)) {
                     shieldRegen += shieldLiveRegen(slot, item);
                 }
@@ -4665,11 +4787,87 @@
 
     window.addEventListener('resize', function () {
         var canvas = document.getElementById('shpGChart');
-        if (canvas && current && current.gForce) drawGChart(canvas, current.gForce);
+        var gForce = lastFlightGForce || (current && current.gForce);
+        if (canvas && gForce) drawGChart(canvas, gForce);
     });
+
+    function equippedFlightController() {
+        var slot = slotsOf().find(isFlightSlot);
+        var item = slotItem(slot);
+        return (item && wiki(item).flight_controller) || null;
+    }
+
+    function flightAxisBoost(mul) {
+        mul = mul || {};
+        var x = mul.accel_x || {};
+        var y = mul.accel_y || {};
+        var z = mul.accel_z || {};
+        return {
+            forward: num(y.positive) || 1,
+            back: num(y.negative) || 1,
+            left: num(x.negative) || num(x.positive) || 1,
+            right: num(x.positive) || 1,
+            up: num(z.positive) || 1,
+            down: num(z.negative) || 1,
+        };
+    }
+
+    function applyFlightBladeToGForce(gForce, mul) {
+        if (!gForce) return gForce;
+        var axes = gForceAxes(gForce);
+        var scale = flightAxisBoost(mul);
+        var boost = {};
+        Object.keys(axes).forEach(function (key) {
+            var base = num(axes[key]);
+            boost[key] = base ? Math.round(base * scale[key] * 100) / 100 : base;
+        });
+        return Object.assign({}, axes, { boost: boost });
+    }
+
+    function flightCardState() {
+        var fc = equippedFlightController();
+        var agi = Object.assign({}, (current && current.agility) || {});
+        var boost = Object.assign({}, (current && current.boost) || {});
+        var gForce = current && current.gForce;
+        var scm = current && current.scm;
+        var scmBoost = current && current.scmBoost;
+        var scmBoostBack = current && current.scmBoostBack;
+        var maxSpeed = current && current.maxSpeed;
+        if (fc) {
+            if (fc.pitch != null) agi.pitch = num(fc.pitch);
+            if (fc.yaw != null) agi.yaw = num(fc.yaw);
+            if (fc.roll != null) agi.roll = num(fc.roll);
+            if (fc.pitch_boosted != null) agi.pitchBoost = num(fc.pitch_boosted);
+            if (fc.yaw_boosted != null) agi.yawBoost = num(fc.yaw_boosted);
+            if (fc.roll_boosted != null) agi.rollBoost = num(fc.roll_boosted);
+            if (fc.scm_speed != null) scm = num(fc.scm_speed);
+            if (fc.boost_speed_forward != null) scmBoost = num(fc.boost_speed_forward);
+            if (fc.boost_speed_backward != null) scmBoostBack = num(fc.boost_speed_backward);
+            if (fc.max_speed != null) maxSpeed = num(fc.max_speed);
+            var cap = fc.boost_capacitor || {};
+            if (cap.capacity != null) boost.capacitor = num(cap.capacity);
+            if (cap.regen_per_sec != null) boost.regenPerSec = num(cap.regen_per_sec);
+            if (cap.regen_delay != null) boost.delay = num(cap.regen_delay);
+            if (cap.regen_time != null) boost.regen = num(cap.regen_time);
+            if (fc.boost_multiplier) gForce = applyFlightBladeToGForce(gForce, fc.boost_multiplier);
+        }
+        lastFlightGForce = gForce || null;
+        return {
+            agility: agi,
+            boost: boost,
+            gForce: gForce,
+            scm: scm,
+            scmBoost: scmBoost,
+            scmBoostBack: scmBoostBack,
+            maxSpeed: maxSpeed,
+        };
+    }
 
     function renderFlightCard(stats, agi, fuel, boost, engine, flightBlade, rangeGm) {
         var live = !!engine;
+        var flight = flightCardState();
+        agi = flight.agility || agi || {};
+        boost = flight.boost || boost || {};
         var qtVal = (stats.quantum || '—') + (fuel.spool != null ? ' · ' + fmt(fuel.spool) + ' s' : '');
         var hydro = fuel.hydrogen != null ? fmt(fuel.hydrogen) + ' SCU' : '—';
         var qtFuel =
@@ -4689,11 +4887,11 @@
             metric(locOr('hud_yaw', 'Yaw'), live && agi.yaw != null ? fmt(agi.yaw) : '—', live ? fmt(Math.round(liveTurn(agi.yaw, agi.yawBoost))) : '') +
             metric(locOr('dfm_ui_Rolling_Title', 'Roll'), live && agi.roll != null ? fmt(agi.roll) : '—', live ? fmt(Math.round(liveTurn(agi.roll, agi.rollBoost))) : '') +
             '</div>' +
-            gChartHtml(current.gForce) +
+            gChartHtml(flight.gForce) +
             '<div class="shp-side-rows">' +
-            kv(locOr('masterMode_SCM', 'SCM'), fmt(current.scm) + (current.scmBoost ? ' / ' + fmt(current.scmBoost) : '')) +
-            (current.scmBoostBack ? kv(t('后退加力', 'Boost back'), fmt(current.scmBoostBack)) : '') +
-            kv(locOr('masterMode_NAV', 'NAV'), current.maxSpeed != null ? fmt(current.maxSpeed) : '—') +
+            kv(locOr('masterMode_SCM', 'SCM'), fmt(flight.scm) + (flight.scmBoost ? ' / ' + fmt(flight.scmBoost) : '')) +
+            (flight.scmBoostBack ? kv(t('后退加力', 'Boost back'), fmt(flight.scmBoostBack)) : '') +
+            kv(locOr('masterMode_NAV', 'NAV'), flight.maxSpeed != null ? fmt(flight.maxSpeed) : '—') +
             kv(t('加力恢复', 'Boost regen'), regen) +
             kv(t('氢燃料', 'Hydrogen'), hydro) +
             kv(t('量子燃料', 'QT fuel'), qtFuel) +
@@ -5224,6 +5422,11 @@
             var gen = num(wiki(item).power_plant.power_segment_generation);
             return fmt(slotSwitchedOn(slot) ? gen : 0) + ' ' + t('电源格', 'pips');
         }
+        if (isFlightSlot(slot) && item && wiki(item).flight_controller) {
+            var scm = num(wiki(item).flight_controller.scm_speed);
+            if (!scm) return '';
+            return fmt(scm) + ' ' + locOr('flightHUD_Label_MetersPerSec', 'm/s');
+        }
         if (slot.typeKey === 'cooling' && item && wiki(item).cooler) {
             return fmt(coolerEffective(slot, item, num(state.pips[slot.id]))) + t(' /秒', ' /s');
         }
@@ -5282,7 +5485,33 @@
 
     function showsGradeTag(slot) {
         var k = slot && slot.typeKey;
-        return k === 'power' || k === 'shield' || k === 'cooling' || k === 'radar' || k === 'quantum' || k === 'jump';
+        return (
+            k === 'power' ||
+            k === 'shield' ||
+            k === 'cooling' ||
+            k === 'radar' ||
+            k === 'quantum' ||
+            k === 'jump'
+        );
+    }
+
+    function isComponentSwapType(typeKey) {
+        return (
+            typeKey === 'power' ||
+            typeKey === 'cooling' ||
+            typeKey === 'shield' ||
+            typeKey === 'quantum' ||
+            typeKey === 'jump' ||
+            typeKey === 'radar' ||
+            typeKey === 'flight'
+        );
+    }
+
+    function slotSwappable(slot) {
+        if (isFlightSlot(slot)) return true;
+        if (!slot || !slot.typeKey) return false;
+        if (slot.editable !== false) return true;
+        return slot.typeKey === 'ship_emp' || isComponentSwapType(slot.typeKey);
     }
 
     function cmPanelTitle() {
@@ -5366,6 +5595,18 @@
         if (slot.typeKey === 'shield' && item && wiki(item).shield) {
             bits.push(fmt(shieldLiveRegen(slot, item)) + t(' /秒', ' /s'));
         }
+        if (isFlightSlot(slot) && item && wiki(item).flight_controller) {
+            var fcMeta = wiki(item).flight_controller;
+            if (fcMeta.boost_speed_forward != null) {
+                bits.push(locOr('flightHUD_Label_AFB', 'Boost') + ' ' + fmt(fcMeta.boost_speed_forward));
+            }
+            if (fcMeta.boost_speed_backward != null) {
+                bits.push(t('后推', 'Boost back') + ' ' + fmt(fcMeta.boost_speed_backward));
+            }
+            if (fcMeta.pitch != null) bits.push(locOr('hud_pitch', 'Pitch') + ' ' + fmt(fcMeta.pitch));
+            if (fcMeta.yaw != null) bits.push(locOr('hud_yaw', 'Yaw') + ' ' + fmt(fcMeta.yaw));
+            if (fcMeta.roll != null) bits.push(locOr('dfm_ui_Rolling_Title', 'Roll') + ' ' + fmt(fcMeta.roll));
+        }
         var use = usageOf(slot, item);
         if (use.max) bits.push(fmt(use.max) + ' ' + t('电源', 'pwr'));
         return bits.filter(Boolean).join(' · ');
@@ -5373,7 +5614,7 @@
 
     function renderItem(slot, child, badge) {
         var item = slotItem(slot);
-        var canSwap = !!slot.typeKey && (slot.editable !== false || slot.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(slot);
         var powered = slotPowered(slot);
         var title = slotTitle(slot);
         var depth = typeof child === 'number' ? child : child ? 1 : 0;
@@ -5398,7 +5639,7 @@
             '<span class="shp-item-stat">' +
             esc(itemStat(slot, item) || '—') +
             '</span><div class="shp-item-tools">' +
-            (slot.typeKey && slot.typeKey !== 'missile_rack' && slot.typeKey !== 'ship_turret' && slot.group !== 'life'
+            (slot.typeKey && slot.typeKey !== 'missile_rack' && slot.typeKey !== 'ship_turret' && slot.group !== 'life' && !isFlightSlot(slot)
                 ? '<button type="button" class="shp-icon-btn' +
                   (state.powered[slot.id] === false ? ' is-off' : '') +
                   '" data-power="' +
@@ -5429,6 +5670,7 @@
             power: 'power',
             cooling: 'cooling',
             radar: 'radar',
+            flight: 'engine',
             life: 'life',
             utility: 'engine',
             countermeasure: 'emp',
@@ -5709,7 +5951,7 @@
     function armToolsHtml(slots) {
         var first = slots[0];
         if (!first) return '';
-        var canSwap = first.typeKey && (first.editable !== false || first.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(first);
         var ids = slotIds(slots);
         var lockTitle = t('锁定', 'Locked');
         return (
@@ -5747,7 +5989,7 @@
     function armRemoveHtml(slots) {
         var first = slots && slots[0];
         if (!first) return '';
-        var canSwap = first.typeKey && (first.editable !== false || first.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(first);
         if (!canSwap) return '';
         return (
             '<button type="button" class="shp-icon-btn shp-arm-remove" data-remove="' +
@@ -5835,7 +6077,7 @@
     function renderArmCell(kind, unit, slots, title, kicker, stats) {
         var first = slots[0];
         var item = first ? slotItem(first) : null;
-        var canSwap = first && first.typeKey && (first.editable !== false || first.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(first);
         var ids = slotIds(slots);
         var size = first ? first.size : armUnitSize(unit);
         var powered = !first || slots.every(slotPowered);
@@ -5971,7 +6213,7 @@
         var item = catSlot ? slotItem(catSlot) : null;
         var catSlots = unit.cats && unit.cats.length ? unit.cats : catSlot ? [catSlot] : [];
         var turn = turretTurnOf(unit);
-        var canSwap = catSlot && catSlot.typeKey && (catSlot.editable !== false || catSlot.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(catSlot);
         return (
             '<div class="shp-arm-cell is-cat' +
             (armBadgeCount(unit) >= 2 ? ' has-count' : '') +
@@ -6163,7 +6405,7 @@
         if (!first) return '<div class="shp-arm-cell is-empty"><strong>' + esc(t('空挂点', 'Empty')) + '</strong></div>';
         var item = slotItem(first);
         var title = slotTitle(first);
-        var canSwap = first.typeKey && (first.editable !== false || first.typeKey === 'ship_emp');
+        var canSwap = slotSwappable(first);
         var powered = slots.every(slotPowered);
         return (
             '<div class="shp-arm-cell is-miss' +
@@ -6287,8 +6529,10 @@
             ['power', groupTitle('power', 'Power plant')],
             ['cooling', groupTitle('cooling', 'Coolers')],
             ['radar', groupTitle('radar', 'Radar')],
+            ['flight', locOr('item_SubTypeFlightBlade', groupTitle('flight', 'Flight blades'))],
         ].forEach(function (row) {
             var list = slotsOf().filter(function (slot) {
+                if (row[0] === 'flight') return isFlightSlot(slot);
                 return slot.typeKey === row[0];
             });
             if (!list.length) return;
@@ -6353,9 +6597,7 @@
         var fuel = current.fuel || {};
         var boost = current.boost || {};
         var rangeGm = fuel.range ? fuel.range / 1e9 : 0;
-        var flightBlade = slotsOf().find(function (slot) {
-            return slot.role === 'flight' || slot.group === 'flight';
-        });
+        var flightBlade = slotsOf().find(isFlightSlot);
         loadoutEl.innerHTML =
             '<div class="shp-loadout-main">' +
             html +
@@ -6966,7 +7208,7 @@
         pickerFilterOn = false;
         renderDash();
         renderLoadout();
-        bindGChart(current.gForce);
+        bindGChart((flightCardState() || {}).gForce || current.gForce);
         renderPickerList();
         if (simKind) renderSim();
     }
@@ -6976,13 +7218,33 @@
         return String((item && (item.className || item.class_name)) || wikiFields.class_name || '').trim();
     }
 
+    function normItemClass(className) {
+        return String(className || '')
+            .trim()
+            .replace(/_Gen2_/gi, '_')
+            .replace(/_SCItem$/i, '')
+            .toLowerCase();
+    }
+
+    function normItemTitle(name) {
+        return String(name || '')
+            .replace(/[“”"']/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+    }
+
     function itemMatchesHint(item, hint) {
         if (!item || !hint) return false;
         var hintId = String(hint.itemId || hint.uuid || hint.id_item || '').trim();
         var itemId = String(item.uuid || item.id_item || '').trim();
-        if (hintId && itemId) return hintId === itemId;
+        if (hintId && itemId && hintId === itemId) return true;
         var hintClass = String(hint.className || '').trim();
-        if (hintClass) return itemClassOf(item) === hintClass;
+        if (hintClass && normItemClass(itemClassOf(item)) === normItemClass(hintClass)) return true;
+        var hintName = normItemTitle(hint.itemName || hint.name_en || '');
+        if (hintName && (normItemTitle(item.name_en) === hintName || normItemTitle(item.name_zh) === hintName)) {
+            return true;
+        }
         return false;
     }
 
@@ -7002,8 +7264,17 @@
                 var hit =
                     items.find(function (item) {
                         return itemMatchesHint(item, hint);
-                    }) || null;
-                return rememberItem(hint.itemId, hit);
+                    }) ||
+                    items.find(function (item) {
+                        return (
+                            hint.itemName &&
+                            normItemTitle(item.name_en) === normItemTitle(hint.itemName)
+                        );
+                    }) ||
+                    null;
+                if (hit && hint.itemId) rememberItem(hint.itemId, hit);
+                if (hit && hint.className) rememberItem(hint.className, hit);
+                return hit;
             })
             .catch(function () {
                 return null;
@@ -7088,7 +7359,7 @@
         var jobs = [];
         var seen = {};
         slotsOf().forEach(function (slot) {
-            if (!slot || !slot.editable || !slot.typeKey) return;
+            if (!slotSwappable(slot)) return;
             var size = pickerFetchSize(slot);
             var key = catalogKey(slot.typeKey, size);
             if (seen[key]) return;
@@ -7106,7 +7377,8 @@
             cooling: 7,
             quantum: 8,
             radar: 9,
-            ship_emp: 10,
+            flight: 10,
+            ship_emp: 11,
         };
         jobs.sort(function (a, b) {
             return (rank[a.typeKey] != null ? rank[a.typeKey] : 20) - (rank[b.typeKey] != null ? rank[b.typeKey] : 20);
@@ -7238,7 +7510,7 @@
                 setStatus((data && data.message) || '没有这艘船的挂点', true);
                 return;
             }
-            current = data.ship;
+            current = hydrateFlightSlots(data.ship);
             snapshotStockSlots();
             masterMode = 'scm';
             modeAlloc = { scm: null, nav: null };
@@ -7335,6 +7607,15 @@
                 ['name', t('名称', 'Name')],
                 ['pips', t('电源格', 'Pips')],
             ];
+        } else if (isFlightSlot(slot)) {
+            cols = [
+                ['name', t('名称', 'Name')],
+                ['scm', locOr('flightHUD_Label_Vel', 'SCM')],
+                ['boostFwd', locOr('flightHUD_Label_AFB', 'Boost')],
+                ['pitch', locOr('hud_pitch', 'Pitch')],
+                ['yaw', locOr('hud_yaw', 'Yaw')],
+                ['roll', locOr('dfm_ui_Rolling_Title', 'Roll')],
+            ];
         } else if (slot.typeKey === 'cooling') {
             cols = [
                 ['name', t('名称', 'Name')],
@@ -7426,6 +7707,11 @@
         if (key === 'hp') return num(wiki(item).shield && wiki(item).shield.max_health);
         if (key === 'regen') return num(wiki(item).shield && wiki(item).shield.regen_rate);
         if (key === 'pips') return num(wiki(item).power_plant && wiki(item).power_plant.power_segment_generation);
+        if (key === 'scm') return num(wiki(item).flight_controller && wiki(item).flight_controller.scm_speed);
+        if (key === 'boostFwd') return num(wiki(item).flight_controller && wiki(item).flight_controller.boost_speed_forward);
+        if (key === 'pitch') return num(wiki(item).flight_controller && wiki(item).flight_controller.pitch);
+        if (key === 'yaw') return num(wiki(item).flight_controller && wiki(item).flight_controller.yaw);
+        if (key === 'roll') return num(wiki(item).flight_controller && wiki(item).flight_controller.roll);
         if (key === 'cool') return num(wiki(item).cooler && wiki(item).cooler.coolant_segment_generation);
         if (key === 'power') return num(usageOf(null, item).max);
         if (key === 'speed') return num(jump.drive_speed);
@@ -7468,6 +7754,7 @@
 
     function pickerUnit(key) {
         if (key === 'range' || key === 'aim' || key === 'empRadius' || key === 'mineRange') return ' m';
+        if (key === 'scm' || key === 'boostFwd') return ' m/s';
         if (key === 'ammoSpeed' || key === 'missileSpeed') return ' m/s';
         if (key === 'regen' || key === 'cool') return t(' /秒', ' /s');
         if (key === 'throughput') return ' SCU/s';
@@ -7544,7 +7831,7 @@
 
     function openPicker(slotId, groupIds) {
         var slot = slotById(slotId);
-        if (!slot || !slot.editable || !slot.typeKey) return;
+        if (!slotSwappable(slot)) return;
         pickerSlot = slot;
         pickerGroup = (groupIds && groupIds.length ? groupIds : [slot.id])
             .map(slotById)
@@ -7565,6 +7852,8 @@
                           ? 'dmg'
                           : slot.typeKey === 'radar'
                             ? 'aim'
+                            : isFlightSlot(slot)
+                              ? 'scm'
                             : slot.typeKey === 'ship_emp'
                               ? 'empDmg'
                               : slot.typeKey === 'mining_laser'
@@ -7927,20 +8216,102 @@
         renderAll();
     }
 
+    var INDEX_CACHE_KEY = 'uss.shp.loadoutIndex.v1';
+
+    function readIndexCache() {
+        try {
+            var raw = sessionStorage.getItem(INDEX_CACHE_KEY);
+            var data = raw ? JSON.parse(raw) : null;
+            if (data && data.ok && data.ships && data.ships.length) return data;
+        } catch (e) {}
+        return null;
+    }
+
+    function writeIndexCache(data) {
+        try {
+            if (data && data.ok && data.ships && data.ships.length) {
+                sessionStorage.setItem(INDEX_CACHE_KEY, JSON.stringify(data));
+            }
+        } catch (e) {}
+    }
+
+    function applyCatalogBody(body) {
+        catalogRows = (body && body.ships) || [];
+        catalogRows.forEach(function (ship) {
+            catalogByName[normName(ship.name)] = ship;
+            catalogByMaker[normName(ship.makerEn)] = ship;
+            if (ship.makerCode) catalogByCode[String(ship.makerCode).toUpperCase()] = ship;
+            var card = String(ship.card || '')
+                .split('/')
+                .pop()
+                .replace(/\.[a-z0-9]+$/i, '');
+            if (card) catalogBySlug[card] = ship;
+        });
+        catalogRows.forEach(function (row) {
+            var card = String((row && row.card) || '').trim();
+            if (!card) return;
+            var stem = card
+                .split('/')
+                .pop()
+                .replace(/\.[a-z0-9]+$/i, '');
+            if (stem && !cardBySlug[stem.toLowerCase()]) cardBySlug[stem.toLowerCase()] = card;
+        });
+    }
+
+    function refreshShipUi() {
+        rebuildTitleDup();
+        fillMakerMenu();
+        if (listEl && !listEl.hidden) renderPickerList();
+        if (current) renderAll();
+    }
+
+    function applyIndex(index) {
+        shipIndex = index.ships || [];
+        ships = uniqueShipList(shipIndex);
+        if (index.version) {
+            versionEl.hidden = false;
+            versionEl.textContent = index.version;
+        }
+        rebuildTitleDup();
+        fillMakerMenu();
+        setStatus('', true);
+    }
+
+    function pickFirstShip() {
+        var want = new URLSearchParams(window.location.search).get('ship');
+        return (
+            shipIndex.find(function (ship) {
+                return ship.slug === want;
+            }) ||
+            ships.find(function (ship) {
+                return ship.slug === 'aegs-avenger-stalker';
+            }) ||
+            ships[0]
+        );
+    }
+
+    function showFirstShip() {
+        var first = pickFirstShip();
+        if (!first) return Promise.resolve();
+        if (current && current.slug === first.slug) return Promise.resolve();
+        return loadShip(first.slug);
+    }
+
     function boot() {
         var tries = 0;
+        var painted = false;
         function loadIndex() {
-            return fetchJson('/api/ships/loadouts').then(function (data) {
+            return fetchJson('/api/ships/loadouts', { timeout: 40000 }).then(function (data) {
                 if (data && data.syncing && tries < 30) {
                     tries += 1;
-                    setStatus(data.message || '正在同步舰船挂点', false);
+                    if (!painted) setStatus(data.message || '正在同步舰船挂点', false);
                     return new Promise(function (resolve) {
                         setTimeout(resolve, 1500);
                     }).then(loadIndex);
                 }
                 if (!data || !data.ok) throw new Error((data && data.message) || '舰船挂点还没有同步');
                 if (data.ships && data.ships.length && !data.ships[0].className) {
-                    return fetchJson('/api/ships/loadouts?className=1').then(function (fresh) {
+                    return fetchJson('/api/ships/loadouts?className=1', { timeout: 40000 }).then(function (fresh) {
                         if (fresh && fresh.ok) return fresh;
                         return data;
                     });
@@ -7948,103 +8319,84 @@
                 return data;
             });
         }
-        function loadNameZhMap() {
-            return fetchJson('/api/ships/name-zh')
-                .then(function (data) {
-                    if (data && data.byName && Object.keys(data.byName).length) return data;
-                    throw new Error('empty');
-                })
-                .catch(function () {
-                    return fetch('ship-name-zh.json?v=5').then(function (res) {
-                        return res.ok ? res.json() : null;
-                    });
-                })
-                .catch(function () {
-                    return null;
-                });
+        function paintIndex(index) {
+            if (!index || !index.ok) return;
+            writeIndexCache(index);
+            applyIndex(index);
+            painted = true;
+            return showFirstShip();
         }
-        Promise.all([
-            loadIndex(),
-            fetchJson('/api/ships/catalog').catch(function () {
-                return { ships: [] };
-            }),
-            fetchJson('/api/sc/components/types').catch(function () {
-                return {};
-            }),
-            lookupLoc(LOC_KEYS),
-            loadNameZhMap(),
-            fetch('ship-cards.json?v=5')
-                .then(function (res) {
-                    return res.ok ? res.json() : null;
-                })
-                .catch(function () {
-                    return null;
-                }),
-            fetch('ship-wiki-thumbs.json?v=1')
-                .then(function (res) {
-                    return res.ok ? res.json() : null;
-                })
-                .catch(function () {
-                    return null;
-                }),
-        ])
-            .then(function (parts) {
-                var index = parts[0];
-                catalogRows = parts[1].ships || [];
-                catalogRows.forEach(function (ship) {
-                    catalogByName[normName(ship.name)] = ship;
-                    catalogByMaker[normName(ship.makerEn)] = ship;
-                    if (ship.makerCode) catalogByCode[String(ship.makerCode).toUpperCase()] = ship;
-                    var card = String(ship.card || '')
-                        .split('/')
-                        .pop()
-                        .replace(/\.[a-z0-9]+$/i, '');
-                    if (card) catalogBySlug[card] = ship;
-                });
-                types = (parts[2] && parts[2].types) || parts[2] || {};
-                nameZhMap = parts[4] && parts[4].byName ? parts[4] : nameZhMap;
-                ingestCardMap(parts[5]);
-                if (parts[6] && parts[6].bySlug) wikiThumbBySlug = parts[6].bySlug;
-                catalogRows.forEach(function (row) {
-                    var card = String((row && row.card) || '').trim();
-                    if (!card) return;
-                    var stem = card
-                        .split('/')
-                        .pop()
-                        .replace(/\.[a-z0-9]+$/i, '');
-                    if (stem && !cardBySlug[stem.toLowerCase()]) cardBySlug[stem.toLowerCase()] = card;
-                });
-                shipIndex = index.ships || [];
-                ships = uniqueShipList(shipIndex);
-                if (index.version) {
-                    versionEl.hidden = false;
-                    versionEl.textContent = index.version;
+        var cached = readIndexCache();
+        if (cached) {
+            applyIndex(cached);
+            painted = true;
+            showFirstShip();
+        }
+        fetch('ship-name-zh.json?v=5')
+            .then(function (res) {
+                return res.ok ? res.json() : null;
+            })
+            .then(function (local) {
+                if (local && local.byName) nameZhMap = local;
+                refreshShipUi();
+            })
+            .catch(function () {});
+        fetchJson('/api/ships/name-zh')
+            .then(function (data) {
+                if (data && data.byName && Object.keys(data.byName).length) {
+                    nameZhMap = data;
+                    refreshShipUi();
                 }
-                rebuildTitleDup();
-                fillMakerMenu();
-                setStatus('', true);
-                var want = new URLSearchParams(window.location.search).get('ship');
-                var first =
-                    shipIndex.find(function (ship) {
-                        return ship.slug === want;
-                    }) ||
-                    ships.find(function (ship) {
-                        return ship.slug === 'aegs-avenger-stalker';
-                    }) ||
-                    ships[0];
-                var shown = first ? loadShip(first.slug) : Promise.resolve();
-                lookupShipNames()
-                    .then(function () {
-                        rebuildTitleDup();
-                        fillMakerMenu();
-                        if (listEl && !listEl.hidden) renderPickerList();
-                        if (current) renderAll();
-                    })
-                    .catch(function () {});
-                return shown;
+            })
+            .catch(function () {});
+        fetchJson('/api/ships/catalog')
+            .then(function (body) {
+                applyCatalogBody(body);
+                refreshShipUi();
+            })
+            .catch(function () {});
+        fetchJson('/api/sc/components/types')
+            .then(function (body) {
+                types = (body && body.types) || body || {};
+                if (current) renderAll();
+            })
+            .catch(function () {});
+        lookupLoc(LOC_KEYS)
+            .then(function () {
+                if (current) renderAll();
+            })
+            .catch(function () {});
+        fetch('ship-cards.json?v=5')
+            .then(function (res) {
+                return res.ok ? res.json() : null;
+            })
+            .then(function (map) {
+                ingestCardMap(map);
+                if (current) renderAll();
+            })
+            .catch(function () {});
+        fetch('ship-wiki-thumbs.json?v=1')
+            .then(function (res) {
+                return res.ok ? res.json() : null;
+            })
+            .then(function (body) {
+                if (body && body.bySlug) wikiThumbBySlug = body.bySlug;
+                if (current) renderAll();
+            })
+            .catch(function () {});
+        loadIndex()
+            .then(function (index) {
+                return paintIndex(index);
+            })
+            .then(function () {
+                whenIdle(function () {
+                    lookupShipNames()
+                        .then(refreshShipUi)
+                        .catch(function () {});
+                }, 400);
             })
             .catch(function (err) {
-                setStatus(err && err.message ? err.message : '舰船数据没有拉到', false);
+                if (!painted) setStatus(err && err.message ? err.message : '舰船数据没有拉到', false);
             });
     }
 

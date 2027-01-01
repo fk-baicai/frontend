@@ -55,6 +55,8 @@
         Unknown: '未知',
         'Gallenson Tactical Systems': '加仑森战术系统',
         'Greycat Industrial': '灰猫工业',
+        'Broad & Rabiee': '布拉德&拉比',
+        'Broad and Rabiee': '布拉德&拉比',
         'Klaus & Werner': '克劳斯&韦纳',
         MaxOx: '蛮牛',
         'Apocalypse Arms': '启示录军备',

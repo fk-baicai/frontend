@@ -14,8 +14,6 @@
         component: 'ship',
         weapon: 'ship',
         mining: 'ship',
-        salvage: 'ship',
-        fuel_nozzle: 'ship',
         fps_weapon: 'equipment',
         fps_magazine: 'equipment',
         fps_armor: 'equipment',
@@ -805,13 +803,24 @@
         return groups;
     }
 
+    function missionLocationPurposeLabel(purpose) {
+        var raw = String(purpose || '').trim();
+        if (raw === 'Availability') return '可接取';
+        if (raw === 'Locations') return '相关地点';
+        if (raw === 'Destinations') return '目的地';
+        if (raw === 'TargetLocation') return '目标地点';
+        if (raw === 'PickUpLocation') return '取货点';
+        if (raw === 'DropOffLocation') return '交货点';
+        return raw || '地点';
+    }
+
     function renderMissionLocationGroups(groups) {
         if (!groups || !groups.length) return '';
         var html = '<div class="sc-mission-loc-groups">';
         groups.forEach(function (group) {
             if (!group || !group.names || !group.names.length) return;
             html += '<div class="sc-mission-loc-group">';
-            html += '<div class="sc-mission-loc-group-label">' + escapeHtml(group.purpose_zh || '地点') + '</div>';
+            html += '<div class="sc-mission-loc-group-label">' + escapeHtml(missionLocationPurposeLabel(group.purpose_zh)) + '</div>';
             html += renderLocationNamesRow(group.names);
             html += '</div>';
         });
@@ -1589,12 +1598,15 @@
         try {
             var url = new URL('blueprint-crafting.html', window.location.href);
             url.searchParams.set('blueprint', blueprint.uuid);
-            if (blueprint.nav_group) url.searchParams.set('group', blueprint.nav_group);
+            var navGroup = blueprint.nav_group;
+            if (navGroup === 'module') navGroup = 'mining';
+            if (navGroup === 'salvage' || navGroup === 'fuel_nozzle') navGroup = 'component';
+            if (navGroup) url.searchParams.set('group', navGroup);
             if (blueprint.nav_type) url.searchParams.set('type', blueprint.nav_type);
             if (blueprint.component_id) {
                 url.searchParams.set('component', blueprint.component_id);
             }
-            url.searchParams.set('sector', GROUP_TO_SECTOR[blueprint.nav_group] || 'ship');
+            url.searchParams.set('sector', GROUP_TO_SECTOR[navGroup] || 'ship');
             return url.pathname + url.search;
         } catch (e) {
             var fallback =

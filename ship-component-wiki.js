@@ -120,6 +120,16 @@
         打捞性能: 'salvage',
         燃料流速: 'fuel flow rate',
         技术参数: 'technical data',
+        速度: 'speed',
+        加力: 'boost',
+        推力: 'thrust',
+        加力倍率: 'boost multipliers',
+        推进器: 'thrusters',
+        悬浮: 'hover',
+        '俯仰 / 偏航 / 滚转': 'pitch / yaw / roll',
+        精度增强: 'enhanced stick precision',
+        碰撞警告: 'collision warning',
+        召回最近载具: 'recall vehicle',
     };
 
     function detailSectionDisplayTitle(title) {
@@ -132,6 +142,13 @@
         'damage.max': 'magazine damage max',
         'laser_power.min': 'min',
         'laser_power.max': 'max',
+        'boost_capacitor.capacity': 'capacity',
+        'accel_x.positive': 'strafe right',
+        'accel_x.negative': 'strafe left',
+        'accel_y.positive': 'forward',
+        'accel_y.negative': 'reverse',
+        'accel_z.positive': 'strafe up',
+        'accel_z.negative': 'strafe down',
     };
 
     function appendWikiFieldUnitEn(key, display, nestedKey) {
@@ -139,6 +156,7 @@
         if (display === 'Unlimited' || display === '无限') return isCatalogUiEnglish() ? 'Unlimited' : display;
         if (nestedKey === 'damage' && key === 'max') return display;
         if (nestedKey === 'laser_power' && (key === 'min' || key === 'max')) return display;
+        if (nestedKey === 'boost_capacitor' && key === 'capacity') return display;
         if (!Object.prototype.hasOwnProperty.call(WIKI_FIELD_UNITS, key)) return display;
         var unit = WIKI_FIELD_UNITS[key];
         if (!unit) return display;
@@ -201,6 +219,28 @@
         lock_range_min: ' m',
         lock_angle: '°',
         speed: ' m/s',
+        scm_speed: ' m/s',
+        boost_speed_forward: ' m/s',
+        boost_speed_backward: ' m/s',
+        max_speed: ' m/s',
+        regen_per_sec: '/s',
+        pre_delay_time: ' s',
+        ramp_up_time: ' s',
+        ramp_down_time: ' s',
+        collision_warn_time: ' s',
+        collision_danger_close_warn_time: ' s',
+        collision_warn_speed: ' m/s',
+        max_speed_full_proximity_assist: ' m/s',
+        max_speed_zero_proximity_assist: ' m/s',
+        min_distance: ' m',
+        max_distance: ' m',
+        hover_height_at_destination: ' m',
+        forward_offset: ' m',
+        obstruction_detection_range: ' m',
+        default_platform_detection_range: ' m',
+        minimum_recall_distance: ' m',
+        braking_distance_offset: ' m',
+        legacy_max_speed: ' m/s',
         explosion_radius_min: ' m',
         explosion_radius_max: ' m',
         optimal_range: ' m',
@@ -409,6 +449,7 @@
         if (display === '无限') return display;
         if (nestedKey === 'damage' && key === 'max') return display;
         if (nestedKey === 'laser_power' && (key === 'min' || key === 'max')) return display;
+        if (nestedKey === 'boost_capacitor' && key === 'capacity') return display;
         if (!Object.prototype.hasOwnProperty.call(WIKI_FIELD_UNITS, key)) return display;
         var unit = WIKI_FIELD_UNITS[key];
         if (!unit) return display;
@@ -419,6 +460,15 @@
         'damage.max': '弹匣总伤害',
         'laser_power.min': '最小',
         'laser_power.max': '最大',
+        'boost_capacitor.capacity': '容量',
+        'boost_multiplier.positive': '前进',
+        'boost_multiplier.negative': '后推',
+        'accel_x.positive': '平移：向右',
+        'accel_x.negative': '平移：向左',
+        'accel_y.positive': '前进',
+        'accel_y.negative': '后推',
+        'accel_z.positive': '平移：向上',
+        'accel_z.negative': '平移：向下',
     };
 
 
@@ -481,6 +531,62 @@
         power_plant: '发电机',
         quantum_drive: '量子驱动器',
         radar: '雷达',
+        flight_controller: '飞行刀片',
+        scm_speed: '速度',
+        boost_speed_forward: '加力',
+        boost_speed_backward: '后推',
+        max_speed: '最大速度',
+        pitch: '俯仰',
+        yaw: '偏航',
+        roll: '滚转',
+        pitch_boosted: '俯仰 · 加力',
+        yaw_boosted: '偏航 · 加力',
+        roll_boosted: '滚转 · 加力',
+        boost_capacitor: '加力',
+        boost_activation: '加力',
+        boost_multiplier: '推力',
+        precision_mode: '精度增强',
+        collision_detection: '碰撞警告',
+        recall_params: '召回最近载具',
+        gravlev: '悬浮',
+        no_fuel_params: '燃料',
+        thruster_decay: '推进器',
+        torque_imbalance: 'torque imbalance',
+        lift: 'lift',
+        drag: 'drag',
+        scm_max_drag: 'scm max drag',
+        precision_landing: 'precision landing',
+        threshold_ratio: 'threshold ratio',
+        idle_cost: 'idle cost',
+        linear_cost: 'linear cost',
+        angular_cost: 'angular cost',
+        regen_per_sec: 'regen per sec',
+        pre_delay_time: 'pre delay',
+        ramp_up_time: 'ramp up',
+        ramp_down_time: 'ramp down',
+        linear_accel: 'linear accel',
+        angular_accel: 'angular accel',
+        max_speed_full_proximity_assist: 'max speed full proximity assist',
+        max_speed_zero_proximity_assist: 'max speed zero proximity assist',
+        min_distance: 'min distance',
+        max_distance: 'max distance',
+        collision_warn_speed: 'collision warn speed',
+        collision_warn_time: 'collision warn time',
+        collision_danger_close_warn_time: 'danger close warn time',
+        hover_height_at_destination: 'hover height at destination',
+        forward_offset: 'forward offset',
+        obstruction_detection_range: 'obstruction detection range',
+        default_platform_detection_range: 'platform detection range',
+        minimum_recall_distance: 'minimum recall distance',
+        braking_distance_offset: 'braking distance offset',
+        turn_friction: 'turn friction',
+        air_controller_multiplier: 'air controller multiplier',
+        anti_fall_multiplier: 'anti fall multiplier',
+        lateral_strafe_multiplier: 'lateral strafe multiplier',
+        linear_acceleration_modifier: 'linear acceleration modifier',
+        angular_acceleration_modifier: 'angular acceleration modifier',
+        angular_velocity_modifier: 'angular velocity modifier',
+        legacy_max_speed: 'legacy max speed',
         jump_drive: '跳跃驱动器',
         max_health: '护盾容量',
         max_shield_health: '护盾容量',
@@ -945,6 +1051,7 @@
         quantum: 'quantum_drive',
         jump: 'jump_drive',
         radar: 'radar',
+        flight: 'flight_controller',
         ship_weapon: 'vehicle_weapon',
         ship_turret: 'turret',
         ship_missile: 'missile',
@@ -1285,6 +1392,284 @@
         return [{ label: isCatalogUiEnglish() ? 'max power' : '满功率', value: text }];
     }
 
+    function formatFlightMultiplierDelta(n, beneficialWhen) {
+        var num = Number(n);
+        if (!Number.isFinite(num)) return null;
+        if (Math.abs(num - 1) < 0.0005) return null;
+        if (num <= 0 || num > 2.5) return null;
+        var pct = (num - 1) * 100;
+        var text = (pct > 0 ? '+' : '') + formatFixedDecimal2(pct) + '%';
+        var isGood = beneficialWhen === 'negative' ? pct < 0 : pct > 0;
+        return { text: text, tone: isGood ? 'good' : 'bad' };
+    }
+
+    function flightAxisLabel(axis, sign) {
+        var key = axis + '.' + sign;
+        if (isCatalogUiEnglish()) {
+            var en = {
+                'accel_y.positive': 'forward',
+                'accel_y.negative': 'reverse',
+                'accel_x.positive': 'strafe right',
+                'accel_x.negative': 'strafe left',
+                'accel_z.positive': 'strafe up',
+                'accel_z.negative': 'strafe down',
+            };
+            return en[key] || humanizeWikiFieldKey(key);
+        }
+        return (
+            WIKI_NESTED_FIELD_LABELS[key] ||
+            wikiFieldLabel(sign, 'flight', axis)
+        );
+    }
+
+    function pushFlightDeltaRow(rows, label, value, beneficialWhen) {
+        var delta = formatFlightMultiplierDelta(value, beneficialWhen);
+        if (!delta) return;
+        rows.push({ label: label, value: delta.text, tone: delta.tone });
+    }
+
+    function rowsFromFlightModifiers(item) {
+        var fc = item && item.wiki_fields && item.wiki_fields.flight_controller;
+        if (!fc) return [];
+        var rows = [];
+        var boostMul = fc.boost_multiplier || {};
+        [
+            ['accel_y', 'positive'],
+            ['accel_y', 'negative'],
+            ['accel_x', 'positive'],
+            ['accel_x', 'negative'],
+            ['accel_z', 'positive'],
+            ['accel_z', 'negative'],
+        ].forEach(function (pair) {
+            var axis = boostMul[pair[0]];
+            if (!axis) return;
+            pushFlightDeltaRow(rows, flightAxisLabel(pair[0], pair[1]), axis[pair[1]], 'positive');
+        });
+        ['pitch', 'yaw', 'roll'].forEach(function (key) {
+            pushFlightDeltaRow(rows, wikiFieldLabel(key, 'flight'), boostMul[key], 'positive');
+        });
+        return rows;
+    }
+
+    function rowsFromFlightBoost(item) {
+        var fc = item && item.wiki_fields && item.wiki_fields.flight_controller;
+        if (!fc) return [];
+        var capRows = rowsFromWikiObject(fc.boost_capacitor, ['capacity'], 'flight', 'boost_capacitor');
+        return capRows;
+    }
+
+    var flightBladeLocByCompact = null;
+    var flightBladeLocPromise = null;
+
+    function compactFlightLocKey(text) {
+        return String(text || '')
+            .replace(/,P$/i, '')
+            .replace(/_/g, '')
+            .toLowerCase();
+    }
+
+    function parseFlightBladeClass(className) {
+        var cn = String(className || '').trim();
+        if (!cn || !/^Controller_Flight_/i.test(cn)) return null;
+        var rest = cn.replace(/^Controller_Flight_/i, '');
+        var kind = 'standard';
+        var ship = rest;
+        var blade = rest.match(/^(.*?)(?:_Flight)?_Blade_(HND|SPD|STD)$/i);
+        if (blade) {
+            ship = blade[1];
+            var code = String(blade[2] || '').toUpperCase();
+            kind = code === 'HND' ? 'Handling' : code === 'SPD' ? 'Speed' : 'standard';
+        } else if (/_GS$/i.test(rest)) {
+            ship = rest.replace(/_GS$/i, '');
+            kind = 'standard';
+        }
+        ship = ship.replace(/_Flight$/i, '');
+        if (!ship) return null;
+        return { ship: ship, kind: kind };
+    }
+
+    function flightBladeClassNameOf(item) {
+        if (!item) return '';
+        if (item.wiki_fields && item.wiki_fields.class_name) return String(item.wiki_fields.class_name).trim();
+        if (item.class_name) return String(item.class_name).trim();
+        return '';
+    }
+
+    function locApiBase() {
+        var base =
+            (typeof global !== 'undefined' &&
+                (global.USS_SC_COMPONENTS_API_BASE || global.USS_AUTH_API_BASE || global.USS_REGISTER_API_BASE)) ||
+            '';
+        return String(base).replace(/\/$/, '');
+    }
+
+    function ensureFlightBladeLocIndex() {
+        if (flightBladeLocByCompact) return Promise.resolve(flightBladeLocByCompact);
+        if (flightBladeLocPromise) return flightBladeLocPromise;
+        var url =
+            locApiBase() +
+            '/api/localization/categories/thing?q=' +
+            encodeURIComponent('item_name_FLBL') +
+            '&limit=200';
+        flightBladeLocPromise = fetch(url)
+            .then(function (res) {
+                return res.json();
+            })
+            .then(function (data) {
+                var map = Object.create(null);
+                var entries = (data && data.entries) || [];
+                for (var i = 0; i < entries.length; i++) {
+                    var entry = entries[i];
+                    if (!entry || !entry.key || !entry.value) continue;
+                    if (!/^item_name_FLBL_/i.test(entry.key)) continue;
+                    var body = String(entry.key).replace(/^item_name_/i, '');
+                    map[compactFlightLocKey(body)] = String(entry.value).trim();
+                }
+                flightBladeLocByCompact = map;
+                return map;
+            })
+            .catch(function () {
+                flightBladeLocByCompact = Object.create(null);
+                return flightBladeLocByCompact;
+            });
+        return flightBladeLocPromise;
+    }
+
+    function lookupFlightBladeZh(item) {
+        if (!item || item.type !== 'flight' || !flightBladeLocByCompact) return '';
+        var parsed = parseFlightBladeClass(flightBladeClassNameOf(item));
+        if (!parsed) return '';
+        var kinds = parsed.kind === 'standard' ? ['standard', 'Standard'] : [parsed.kind];
+        for (var i = 0; i < kinds.length; i++) {
+            var want = compactFlightLocKey('FLBL_' + parsed.ship + '_' + kinds[i]);
+            if (flightBladeLocByCompact[want]) return flightBladeLocByCompact[want];
+        }
+        var generic = compactFlightLocKey('FLBL_generic_' + parsed.kind);
+        return flightBladeLocByCompact[generic] || flightBladeLocByCompact[compactFlightLocKey('FLBL_generic_standard')] || '';
+    }
+
+    function applyFlightBladeLocName(item) {
+        if (!item || item.type !== 'flight') return item;
+        if (isCatalogUiEnglish()) return item;
+        var zh = lookupFlightBladeZh(item);
+        if (zh) {
+            item.name_zh = zh;
+            item.loc_matched = true;
+        }
+        return item;
+    }
+
+    var flightPeerByShip = Object.create(null);
+    var flightPeerReady = false;
+    var flightPeerPromise = null;
+
+    function flightShipKeyOf(item) {
+        var parsed = parseFlightBladeClass(flightBladeClassNameOf(item));
+        return parsed ? compactFlightLocKey(parsed.ship) : '';
+    }
+
+    function ingestFlightBladePeers(items) {
+        (items || []).forEach(function (item) {
+            if (!item || item.type !== 'flight') return;
+            var parsed = parseFlightBladeClass(flightBladeClassNameOf(item));
+            if (!parsed) return;
+            var key = compactFlightLocKey(parsed.ship);
+            if (!flightPeerByShip[key]) flightPeerByShip[key] = {};
+            flightPeerByShip[key][parsed.kind] = item;
+        });
+    }
+
+    function ensureFlightBladePeerIndex() {
+        if (flightPeerReady) return Promise.resolve(flightPeerByShip);
+        if (flightPeerPromise) return flightPeerPromise;
+        var url = locApiBase() + '/api/sc/components?type=flight&limit=200';
+        flightPeerPromise = fetch(url)
+            .then(function (res) {
+                return res.json();
+            })
+            .then(function (data) {
+                ingestFlightBladePeers((data && data.items) || []);
+                flightPeerReady = true;
+                return flightPeerByShip;
+            })
+            .catch(function () {
+                flightPeerReady = true;
+                return flightPeerByShip;
+            });
+        return flightPeerPromise;
+    }
+
+    function flightBaselineItem(item) {
+        var parsed = parseFlightBladeClass(flightBladeClassNameOf(item));
+        if (!parsed) return null;
+        var group = flightPeerByShip[compactFlightLocKey(parsed.ship)];
+        if (!group || !group.standard) return null;
+        return group.standard;
+    }
+
+    function flightControllerOf(item) {
+        return (item && item.wiki_fields && item.wiki_fields.flight_controller) || null;
+    }
+
+    function formatFlightStatWithDelta(item, field, unit, beneficialWhen) {
+        var fc = flightControllerOf(item);
+        if (!fc || fc[field] == null || fc[field] === '') return null;
+        var val = Number(fc[field]);
+        if (!Number.isFinite(val)) return null;
+        var text = formatWikiScalar(val) + (unit || '');
+        var parsed = parseFlightBladeClass(flightBladeClassNameOf(item));
+        var baseItem = flightBaselineItem(item);
+        if (!baseItem || (parsed && parsed.kind === 'standard')) {
+            return { text: text, tone: '', value: val };
+        }
+        var baseFc = flightControllerOf(baseItem);
+        var base = baseFc ? Number(baseFc[field]) : NaN;
+        if (!Number.isFinite(base) || base === val) return { text: text, tone: '', value: val };
+        var diff = val - base;
+        var isGood = beneficialWhen === 'negative' ? diff < 0 : diff > 0;
+        var delta = (diff > 0 ? '+' : '') + formatWikiScalar(diff);
+        return {
+            text: text,
+            delta: delta,
+            tone: isGood ? 'good' : 'bad',
+            value: val,
+            diff: diff,
+        };
+    }
+
+    function rowsFromFlightCompared(item, fields, unit) {
+        var rows = [];
+        (fields || []).forEach(function (field) {
+            var hit = formatFlightStatWithDelta(item, field, unit || '', 'positive');
+            if (!hit) return;
+            rows.push({
+                label: wikiFieldLabel(field, 'flight'),
+                value: hit.text,
+                delta: hit.delta || undefined,
+                tone: hit.tone || undefined,
+            });
+        });
+        return rows;
+    }
+
+    function flightListStat(item, field, unit) {
+        return formatFlightStatWithDelta(item, field, unit || '', 'positive');
+    }
+
+    function pruneUnlocalizedFlightRows(item, sections) {
+        if (!item || item.type !== 'flight' || isCatalogUiEnglish()) return sections;
+        return (sections || [])
+            .map(function (sec) {
+                var rows = (sec.rows || []).filter(function (row) {
+                    return row && row.label && /[\u4e00-\u9fff]/.test(String(row.label));
+                });
+                return Object.assign({}, sec, { rows: rows });
+            })
+            .filter(function (sec) {
+                return sec.rows && sec.rows.length;
+            });
+    }
+
     var POWER_USAGE_COLUMN = {
         key: 'wiki_pwr_use',
         label: '占用电力段',
@@ -1366,6 +1751,13 @@
                     'fuel_usage_efficiency_multiplier',
                 ],
             },
+        ],
+        flight: [
+            { title: '占用电力段', custom: 'power_usage' },
+            { title: '速度', custom: 'flight_speed' },
+            { title: '俯仰 / 偏航 / 滚转', custom: 'flight_turn' },
+            { title: '加力倍率', custom: 'flight_modifiers' },
+            { title: '加力', custom: 'flight_boost' },
         ],
         radar: [
             { title: '占用电力段', custom: 'power_usage' },
@@ -2896,6 +3288,12 @@
         采矿激光功率: 'Mining laser power',
         导弹数: 'Missile count',
         导弹尺寸: 'Missile size',
+        速度: 'SCM',
+        加力: 'Boost',
+        后推: 'Boost back',
+        俯仰: 'Pitch',
+        偏航: 'Yaw',
+        滚转: 'Roll',
     };
 
     function getWikiColumnDisplayLabel(col, key) {
@@ -3469,6 +3867,75 @@
                     return j ? formatWikiScalar(j.tuning_rate) : null;
                 },
             },
+        ],
+        flight: [
+            {
+                key: 'wiki_fc_scm',
+                label: '速度',
+                get: function (item) {
+                    return flightListStat(item, 'scm_speed', ' m/s');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.scm_speed != null ? Number(fc.scm_speed) : null;
+                },
+            },
+            {
+                key: 'wiki_fc_boost',
+                label: '加力',
+                get: function (item) {
+                    return flightListStat(item, 'boost_speed_forward', ' m/s');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.boost_speed_forward != null ? Number(fc.boost_speed_forward) : null;
+                },
+            },
+            {
+                key: 'wiki_fc_boost_back',
+                label: '后推',
+                get: function (item) {
+                    return flightListStat(item, 'boost_speed_backward', ' m/s');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.boost_speed_backward != null ? Number(fc.boost_speed_backward) : null;
+                },
+            },
+            {
+                key: 'wiki_fc_pitch',
+                label: '俯仰',
+                get: function (item) {
+                    return flightListStat(item, 'pitch', '');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.pitch != null ? Number(fc.pitch) : null;
+                },
+            },
+            {
+                key: 'wiki_fc_yaw',
+                label: '偏航',
+                get: function (item) {
+                    return flightListStat(item, 'yaw', '');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.yaw != null ? Number(fc.yaw) : null;
+                },
+            },
+            {
+                key: 'wiki_fc_roll',
+                label: '滚转',
+                get: function (item) {
+                    return flightListStat(item, 'roll', '');
+                },
+                sortGet: function (item) {
+                    var fc = item.wiki_fields && item.wiki_fields.flight_controller;
+                    return fc && fc.roll != null ? Number(fc.roll) : null;
+                },
+            },
+            POWER_USAGE_COLUMN,
         ],
         radar: [
             POWER_USAGE_COLUMN,
@@ -4526,6 +4993,26 @@
                 rows = rowsFromGrenadeParams(item);
             } else if (def.custom === 'power_usage') {
                 rows = rowsFromPowerUsage(item);
+            } else if (def.custom === 'flight_speed') {
+                rows = rowsFromFlightCompared(item, [
+                    'scm_speed',
+                    'boost_speed_forward',
+                    'boost_speed_backward',
+                    'max_speed',
+                ], ' m/s');
+            } else if (def.custom === 'flight_turn') {
+                rows = rowsFromFlightCompared(item, [
+                    'pitch',
+                    'yaw',
+                    'roll',
+                    'pitch_boosted',
+                    'yaw_boosted',
+                    'roll_boosted',
+                ], '');
+            } else if (def.custom === 'flight_modifiers') {
+                rows = rowsFromFlightModifiers(item);
+            } else if (def.custom === 'flight_boost') {
+                rows = rowsFromFlightBoost(item);
             } else if (def.nested) {
                 var nestedObj = block[def.nested];
                 if (!nestedObj && item.type === 'magazine' && def.nested === 'ammunition') {
@@ -4597,7 +5084,7 @@
                 sections.push({ title: detailSectionDisplayTitle('武器参数'), rows: fallbackRows });
             }
         }
-        return sections;
+        return pruneUnlocalizedFlightRows(item, sections);
     }
 
     function buildAttachmentModifierTags(item) {
@@ -4722,5 +5209,11 @@
         getBarrelFireRateMultiplier: getBarrelFireRateMultiplier,
         getBarrelSoundMultiplier: getBarrelSoundMultiplier,
         WIKI_TABLE_COLUMNS: WIKI_TABLE_COLUMNS,
+        ensureFlightBladeLocIndex: ensureFlightBladeLocIndex,
+        lookupFlightBladeZh: lookupFlightBladeZh,
+        applyFlightBladeLocName: applyFlightBladeLocName,
+        ingestFlightBladePeers: ingestFlightBladePeers,
+        ensureFlightBladePeerIndex: ensureFlightBladePeerIndex,
+        formatFlightStatWithDelta: formatFlightStatWithDelta,
     };
 })(typeof window !== 'undefined' ? window : global);

@@ -17713,6 +17713,82 @@
                 ]
             }
         ]
+    },
+    {
+        "id": "hm6-auxilia",
+        "nameZh": "铁砧 HM6 辅助军",
+        "nameEn": "HM6 Auxilia",
+        "makerZh": "铁砧航天",
+        "makerEn": "Anvil Aerospace",
+        "wikiScu": 2,
+        "bays": [
+            {
+                "name": "货舱",
+                "w": 1,
+                "h": 1,
+                "l": 2,
+                "boxes": [
+
+                ]
+            }
+        ]
+    },
+    {
+        "id": "mfc",
+        "nameZh": "灰猫 MFC",
+        "nameEn": "MFC",
+        "makerZh": "灰猫工业",
+        "makerEn": "Greycat Industrial",
+        "wikiScu": 2,
+        "bays": [
+            {
+                "name": "货舱",
+                "w": 1,
+                "h": 1,
+                "l": 2,
+                "boxes": [
+
+                ]
+            }
+        ]
+    },
+    {
+        "id": "misc-pelican",
+        "nameZh": "MISC PELICAN",
+        "nameEn": "MISC PELICAN",
+        "makerZh": "武藏工业与星航",
+        "makerEn": "Musashi Industrial and Starflight Concern",
+        "wikiScu": 2,
+        "bays": [
+            {
+                "name": "货舱",
+                "w": 1,
+                "h": 1,
+                "l": 2,
+                "boxes": [
+
+                ]
+            }
+        ]
+    },
+    {
+        "id": "misc-raptor",
+        "nameZh": "MISC RAPTOR",
+        "nameEn": "MISC RAPTOR",
+        "makerZh": "武藏工业与星航",
+        "makerEn": "Musashi Industrial and Starflight Concern",
+        "wikiScu": 2,
+        "bays": [
+            {
+                "name": "货舱",
+                "w": 1,
+                "h": 1,
+                "l": 2,
+                "boxes": [
+
+                ]
+            }
+        ]
     }
 ];
 

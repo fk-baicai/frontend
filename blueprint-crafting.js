@@ -42,7 +42,7 @@
     var SECTOR_ORDER = ['ship', 'equipment'];
 
     var GROUP_BY_SECTOR = {
-        ship: ['component', 'weapon', 'mining', 'salvage', 'fuel_nozzle'],
+        ship: ['component', 'weapon', 'mining'],
         equipment: ['fps_weapon', 'fps_magazine', 'fps_armor'],
     };
 
@@ -50,8 +50,6 @@
         component: 'ship',
         weapon: 'ship',
         mining: 'ship',
-        salvage: 'ship',
-        fuel_nozzle: 'ship',
         fps_weapon: 'equipment',
         fps_magazine: 'equipment',
         fps_armor: 'equipment',
@@ -61,19 +59,15 @@
         component: { label_zh: '舰船组件', tab_label: '组件' },
         weapon: { label_zh: '舰船武器', tab_label: '舰船武器' },
         mining: { label_zh: '舰船矿头', tab_label: '矿头' },
-        salvage: { label_zh: '打捞模组', tab_label: '打捞' },
-        fuel_nozzle: { label_zh: '燃料喷嘴', tab_label: '燃料喷嘴' },
         fps_weapon: { label_zh: '个人武器', tab_label: '个人武器' },
         fps_magazine: { label_zh: '武器配件', tab_label: '弹夹' },
         fps_armor: { label_zh: '个人护甲', tab_label: '个人护甲' },
     };
 
     var TYPE_ORDER_BY_GROUP = {
-        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar'],
+        component: ['cooling', 'power', 'shield', 'quantum', 'jump', 'radar', 'flight', 'salvage_scraper', 'fuel_nozzle'],
         weapon: ['ship_weapon', 'ship_missile', 'missile_rack', 'ship_turret'],
         mining: ['mining_laser', 'ship_module'],
-        salvage: ['salvage_scraper'],
-        fuel_nozzle: ['fuel_nozzle'],
         fps_weapon: [
             'weapon_pistol',
             'weapon_smg',
@@ -108,8 +102,6 @@
         component: 'cooling',
         weapon: 'ship_weapon',
         mining: 'mining_laser',
-        salvage: 'salvage_scraper',
-        fuel_nozzle: 'fuel_nozzle',
         fps_weapon: 'weapon_pistol',
         fps_armor: 'armor_helmet',
         fps_magazine: 'magazine',
@@ -119,8 +111,6 @@
         'component',
         'weapon',
         'mining',
-        'salvage',
-        'fuel_nozzle',
         'fps_weapon',
         'fps_magazine',
         'fps_armor',
@@ -222,13 +212,22 @@
         }
     }
 
+    function normalizeNavGroup(groupKey) {
+        var g = String(groupKey || '').trim();
+        if (g === 'module') return 'mining';
+        if (g === 'salvage' || g === 'fuel_nozzle') return 'component';
+        return g;
+    }
+
     function parseUrlState() {
         var params = new URLSearchParams(window.location.search);
         var sector = params.get('sector');
-        var group = params.get('group');
+        var group = normalizeNavGroup(params.get('group'));
         var type = params.get('type');
         var blueprint = params.get('blueprint');
         var component = params.get('component') || params.get('id');
+        if (params.get('group') === 'salvage' && !type) type = 'salvage_scraper';
+        if (params.get('group') === 'fuel_nozzle' && !type) type = 'fuel_nozzle';
         if (group && (GROUP_META[group] || (state.meta && state.meta.groups && state.meta.groups[group]))) {
             state.group = group;
             state.sector = sectorForGroup(group);
@@ -377,9 +376,9 @@
 
     function applyBlueprintNavContext(bp) {
         if (!bp) return;
-        if (bp.nav_group && GROUP_META[bp.nav_group]) {
-            state.group = bp.nav_group;
-            state.sector = GROUP_TO_SECTOR[bp.nav_group] || state.sector;
+        if (bp.nav_group && GROUP_META[normalizeNavGroup(bp.nav_group)]) {
+            state.group = normalizeNavGroup(bp.nav_group);
+            state.sector = GROUP_TO_SECTOR[state.group] || state.sector;
         }
         if (bp.nav_type) state.type = bp.nav_type;
     }
@@ -1173,8 +1172,7 @@
     }
 
     function batchNavGroupForItem(item) {
-        var g = (item && item.nav_group) || 'other';
-        return g === 'module' ? 'mining' : g;
+        return normalizeNavGroup((item && item.nav_group) || 'other');
     }
 
     function blueprintBatchRowMeta(item) {
@@ -1318,8 +1316,8 @@
         state.listSearchQuery = '';
         if (el.search) el.search.value = '';
 
-        state.sector = GROUP_TO_SECTOR[item.nav_group] || state.sector;
-        state.group = item.nav_group || state.group;
+        state.group = normalizeNavGroup(item.nav_group || state.group);
+        state.sector = GROUP_TO_SECTOR[state.group] || state.sector;
         state.type = item.nav_type || state.type;
         state.selectedId = item.uuid;
         state.consumeListRestore = false;
@@ -1716,8 +1714,7 @@
         var catalog = batchCatalogItems();
         catalog.forEach(function (item) {
             if (!item || !item.uuid) return;
-            var groupKey = item.nav_group || 'other';
-            if (groupKey === 'module') groupKey = 'mining';
+            var groupKey = normalizeNavGroup(item.nav_group || 'other');
             var typeKey = item.nav_type || 'other';
             if (!buckets[groupKey]) buckets[groupKey] = {};
             if (!buckets[groupKey][typeKey]) buckets[groupKey][typeKey] = [];
@@ -2187,8 +2184,7 @@
     }
 
     function batchNavGroupKey(item) {
-        var g = (item && item.nav_group) || 'other';
-        return g === 'module' ? 'mining' : g;
+        return normalizeNavGroup((item && item.nav_group) || 'other');
     }
 
     function uuidsForBatchScope(scope, groupKey, typeKey) {

@@ -35,6 +35,126 @@
         return (typeof window !== 'undefined' && window.USS_AUTH_API_BASE) || 'http://127.0.0.1:3789';
     }
 
+    function sleepMs(ms) {
+        return new Promise(function (resolve) {
+            setTimeout(resolve, ms);
+        });
+    }
+
+    function parseFetchJson(r) {
+        return r.text().then(function (text) {
+            var data = null;
+            try {
+                data = text ? JSON.parse(text) : null;
+            } catch (e) {
+                data = null;
+            }
+            return { ok: r.ok, status: r.status, data: data, text: text };
+        });
+    }
+
+    async function startAdminSyncJob(path, body) {
+        var lastErr = null;
+        for (var i = 0; i < 3; i += 1) {
+            try {
+                var r = await fetch(scApiBase().replace(/\/$/, '') + path, {
+                    method: 'POST',
+                    headers: adminAuthHeaders(loadSess().token, { 'Content-Type': 'application/json' }),
+                    body: JSON.stringify(body || {}),
+                });
+                var pack = await parseFetchJson(r);
+                if (pack.status === 409) return { ok: true, started: true, busy: true };
+                if (pack.ok && pack.data && pack.data.ok) return pack.data;
+                lastErr = new Error(
+                    (pack.data && pack.data.message) ||
+                        (pack.status ? 'HTTP ' + pack.status : '启动失败')
+                );
+                if (pack.status >= 500 || !pack.data) {
+                    await sleepMs(700 * (i + 1));
+                    continue;
+                }
+                throw lastErr;
+            } catch (e) {
+                lastErr = e;
+                await sleepMs(700 * (i + 1));
+            }
+        }
+        return { ok: false, started: false, error: lastErr };
+    }
+
+    function waitProgressDone(token, opts) {
+        opts = opts || {};
+        var since = opts.since || Date.now();
+        var maxTries = opts.maxTries || 1200;
+        var startAcked = !!opts.startAcked;
+        return new Promise(function (resolve, reject) {
+            var tries = 0;
+            var sawActive = false;
+            var settling = 0;
+            function tick() {
+                tries += 1;
+                if (tries > maxTries) {
+                    reject(new Error('等待超时，请刷新清单查看结果'));
+                    return;
+                }
+                fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-progress', {
+                    headers: adminAuthHeaders(token),
+                })
+                    .then(function (r) {
+                        return r.json();
+                    })
+                    .then(function (data) {
+                        var p = data && data.progress;
+                        if (p && p.active) {
+                            sawActive = true;
+                            settling = 0;
+                        }
+                        var startedAt = p && p.started_at ? Number(p.started_at) : 0;
+                        var fresh = startedAt && startedAt >= since - 12000;
+                        if (p && p.done && (sawActive || fresh)) {
+                            settling += 1;
+                            if (settling < 3) {
+                                setTimeout(tick, 1500);
+                                return;
+                            }
+                            resolve(p);
+                            return;
+                        }
+                        var idleLimit = startAcked ? 45 : 20;
+                        if (!sawActive && tries > idleLimit) {
+                            reject(
+                                new Error(
+                                    '任务没有开始。多半是网关超时，请确认算力机已更新并重启后再试'
+                                )
+                            );
+                            return;
+                        }
+                        setTimeout(tick, 2000);
+                    })
+                    .catch(function () {
+                        setTimeout(tick, 2000);
+                    });
+            }
+            setTimeout(tick, 500);
+        });
+    }
+
+    async function runBackgroundSync(path, body, afterOk) {
+        var s = loadSess();
+        var since = Date.now();
+        startSyncProgressPoll();
+        var start = await startAdminSyncJob(path, body);
+        var progress = await waitProgressDone(s.token, {
+            since: since,
+            startAcked: !!(start && (start.started || start.ok)),
+        });
+        if (progress && progress.ok === false) {
+            throw new Error(progress.message || '同步失败');
+        }
+        if (typeof afterOk === 'function') afterOk(progress);
+        return progress;
+    }
+
     function escHtml(s) {
         return String(s || '')
             .replace(/&/g, '&amp;')
@@ -319,29 +439,18 @@
     }
 
     async function runScLocalizationSync(force) {
-        var s = loadSess();
         var errEl = document.getElementById('scLocalizationSyncErr');
         var statusEl = document.getElementById('scLocalizationSyncStatus');
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
-        startSyncProgressPoll();
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-localization', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ force: !!force }),
-            });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '同步失败');
-            setBriefStatus(
-                statusEl,
-                data.skipped ? '已是最新' : '完成 · ' + (data.total_entries != null ? data.total_entries + ' 条' : data.target_version)
-            );
+            var progress = await runBackgroundSync('/api/admin/sc/sync-localization', { force: !!force });
+            setBriefStatus(statusEl, (progress && progress.message) || '完成');
             loadScLocalizationStatus();
             loadScUpdateChecklist();
             loadScSources();
-            return data;
+            return progress;
         } catch (e) {
             if (errEl) {
                 errEl.textContent = (e && e.message) || '同步失败';
@@ -392,25 +501,17 @@
     }
 
     async function runScBlueprintSync() {
-        var s = loadSess();
         var errEl = document.getElementById('scBlueprintsSyncErr');
         var statusEl = document.getElementById('scBlueprintsSyncStatus');
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
-        startSyncProgressPoll();
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-blueprints', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: JSON.stringify({}),
-            });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '同步失败');
-            setBriefStatus(statusEl, '完成 · ' + (data.meta && data.meta.total != null ? data.meta.total + ' 条' : ''));
+            var progress = await runBackgroundSync('/api/admin/sc/sync-blueprints', {});
+            setBriefStatus(statusEl, (progress && progress.message) || '完成');
             loadScBlueprintsStatus();
             loadScUpdateChecklist();
-            return data;
+            return progress;
         } catch (e) {
             if (errEl) {
                 errEl.textContent = (e && e.message) || '同步失败';
@@ -528,16 +629,12 @@
         startSyncProgressPoll();
         if (summaryEl) summaryEl.textContent = '正在按清单更新…';
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-smart', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: '{}',
-            });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '更新没有开始');
-            var status = await waitSmartUpdate(s.token);
+            var since = Date.now();
+            var start = await startAdminSyncJob('/api/admin/sc/sync-smart', {});
+            var status = await waitSmartUpdate(s.token, since, !!(start && (start.started || start.ok)));
             if (summaryEl) {
-                summaryEl.textContent = status && status.success === false ? '更新结束，有步骤失败' : '更新结束';
+                summaryEl.textContent =
+                    status && status.success === false ? '更新结束，有步骤失败' : '更新结束';
             }
             loadScUpdateChecklist();
             loadScNightlyLog();
@@ -558,9 +655,10 @@
         }
     }
 
-    function waitSmartUpdate(token) {
+    function waitSmartUpdate(token, since, startAcked) {
         return new Promise(function (resolve, reject) {
             var tries = 0;
+            var sawActive = false;
             function tick() {
                 tries += 1;
                 if (tries > 720) {
@@ -570,12 +668,22 @@
                 fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-smart', {
                     headers: adminAuthHeaders(token),
                 })
-                    .then(function (r) { return r.json(); })
+                    .then(function (r) {
+                        return r.json();
+                    })
                     .then(function (data) {
                         var summaryEl = document.getElementById('scUpdateSummary');
                         if (summaryEl && data && data.step) summaryEl.textContent = data.step;
-                        if (data && data.done && !data.active) {
+                        if (data && data.active) sawActive = true;
+                        var startedAt = data && data.started_at ? Number(data.started_at) : 0;
+                        var fresh = startedAt && since && startedAt >= since - 12000;
+                        if (data && data.done && !data.active && (sawActive || fresh)) {
                             resolve(data);
+                            return;
+                        }
+                        var idleLimit = startAcked ? 45 : 20;
+                        if (!sawActive && tries > idleLimit) {
+                            reject(new Error('一键更新没有开始，请确认算力机已更新并重启后再试'));
                             return;
                         }
                         setTimeout(tick, 2000);
@@ -783,26 +891,17 @@
     }
 
     async function runScImageSync(mode) {
-        var s = loadSess();
         var errEl = document.getElementById('scImageSyncErr');
         var statusEl = document.getElementById('scImageSyncStatus');
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
-        startSyncProgressPoll();
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-component-images', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ source: 'wiki', mode: mode }),
+            var progress = await runBackgroundSync('/api/admin/sc/sync-component-images', {
+                source: 'wiki',
+                mode: mode,
             });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '同步失败');
-            var st = data.stats || {};
-            setBriefStatus(
-                statusEl,
-                '完成 · 新增 ' + (st.cached != null ? st.cached : 0) + ' · 失败 ' + (st.failed != null ? st.failed : 0)
-            );
+            setBriefStatus(statusEl, (progress && progress.message) || '完成');
             loadScImageStatus();
             loadScSyncLog();
             loadScUpdateChecklist();
@@ -1276,49 +1375,23 @@
     }
 
     async function runScSalesTerminalsSync() {
-        var s = loadSess();
         var errEl = document.getElementById('scUpdateErr') || document.getElementById('scSyncErr');
         var summaryEl = document.getElementById('scUpdateSummary');
         var statusEl = document.getElementById('scSyncStatus');
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
-        if (summaryEl) summaryEl.textContent = '正在拉取 UEX 终端在售（约数分钟，请勿关闭页面）…';
+        if (summaryEl) summaryEl.textContent = '正在拉取 UEX 终端在售…';
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
-        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        var abortTimer = controller
-            ? setTimeout(function () {
-                  controller.abort();
-              }, 50 * 60 * 1000)
-            : null;
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-sales-terminals', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: '{}',
-                signal: controller ? controller.signal : undefined,
-            });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '终端同步失败');
-            var res = data.result || {};
-            var warn =
-                res.warnings && res.warnings.length ? ' · ' + res.warnings.join('；') : '';
-            var line =
-                '终端在售已更新 · 游戏版本 ' +
-                (res.game_version || '—') +
-                ' · ' +
-                (res.listings || 0) +
-                ' 条在售' +
-                warn;
+            var progress = await runBackgroundSync('/api/admin/sc/sync-sales-terminals', {});
+            var line = (progress && progress.message) || '终端在售已更新';
             setBriefStatus(statusEl, line);
             if (summaryEl) summaryEl.textContent = line;
             loadScSyncLog();
             loadScAdminStatus();
             loadScUpdateChecklist();
         } catch (e) {
-            var msg =
-                e && e.name === 'AbortError'
-                    ? '终端同步超过 50 分钟已中止，请稍后重试或到服务器日志查看进度'
-                    : (e && e.message) || '终端同步失败';
+            var msg = (e && e.message) || '终端同步失败';
             if (errEl) {
                 errEl.textContent = msg;
                 errEl.hidden = false;
@@ -1326,32 +1399,21 @@
             if (summaryEl) summaryEl.textContent = msg;
             setBriefStatus(statusEl, msg, true);
         } finally {
-            if (abortTimer) clearTimeout(abortTimer);
             setButtonsDisabled(SC_SYNC_BUTTON_IDS, false);
+            stopSyncProgressPoll(true);
         }
     }
 
     async function runScSync(source) {
-        var s = loadSess();
         var errEl = document.getElementById('scSyncErr');
         var statusEl = document.getElementById('scSyncStatus');
         var src = source || 'uex';
         if (errEl) errEl.hidden = true;
         setBriefStatus(statusEl, '');
         setButtonsDisabled(SC_SYNC_BUTTON_IDS, true);
-        startSyncProgressPoll();
         try {
-            var r = await fetch(scApiBase().replace(/\/$/, '') + '/api/admin/sc/sync-ship-components', {
-                method: 'POST',
-                headers: adminAuthHeaders(s.token, { 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ source: src }),
-            });
-            var data = await r.json();
-            if (!r.ok || !data.ok) throw new Error((data && data.message) || '同步失败');
-            setBriefStatus(
-                statusEl,
-                '完成 · ' + (data.meta && data.meta.total_items != null ? data.meta.total_items + ' 条' : '')
-            );
+            var progress = await runBackgroundSync('/api/admin/sc/sync-ship-components', { source: src });
+            setBriefStatus(statusEl, (progress && progress.message) || '完成');
             loadScSyncLog();
             loadScAdminStatus();
             loadScSources();

@@ -216,6 +216,11 @@
         }
         var slugOverride = DISPLAY_NAME_OVERRIDES_BY_SLUG[String((item && item.slug) || '').toLowerCase()];
         if (slugOverride) zh = slugOverride;
+        var wiki = window.ShipComponentWiki;
+        if (item && item.type === 'flight' && wiki && typeof wiki.lookupFlightBladeZh === 'function') {
+            var locZh = wiki.lookupFlightBladeZh(item);
+            if (locZh) zh = locZh;
+        }
         if (isPlaceholderItemName(zh)) zh = '';
         var primary = zh || en || '—';
         if (!/[\u4e00-\u9fff]/.test(primary) && en) {
@@ -237,6 +242,7 @@
         quantum: '量子驱动器',
         jump: '跳跃模块',
         radar: '雷达',
+        flight: '飞行刀片',
         ship_weapon: '武器',
         ship_turret: '炮塔',
         ship_emp: 'EMP',
@@ -293,8 +299,8 @@
         attachment_utility: 'fps_magazine',
         attachment_missile: 'fps_magazine',
         attachment_other: 'fps_magazine',
-        salvage_scraper: 'salvage',
-        fuel_nozzle: 'fuel_nozzle',
+        salvage_scraper: 'component',
+        fuel_nozzle: 'component',
     };
 
     var FPS_WEAPON_TYPES = {
@@ -626,10 +632,21 @@
         return String(text == null ? '' : text).replace(/\.00(?!\d)/g, '');
     }
 
-    function renderFieldCell(label, value, emphasis, tone) {
+    function renderFieldCell(label, value, emphasis, tone, delta) {
         var valueClass = 'sc-mission-field-value';
-        if (tone === 'good') valueClass += ' is-mod-good';
-        if (tone === 'bad') valueClass += ' is-mod-bad';
+        var inner = escapeHtml(trimTrailingDotZeroZero(value));
+        if (delta) {
+            var deltaCls = tone === 'good' ? ' sc-mod-good' : tone === 'bad' ? ' sc-mod-bad' : '';
+            inner +=
+                '<span class="sc-stat-delta' +
+                deltaCls +
+                '">' +
+                escapeHtml(trimTrailingDotZeroZero(delta)) +
+                '</span>';
+        } else {
+            if (tone === 'good') valueClass += ' is-mod-good';
+            if (tone === 'bad') valueClass += ' is-mod-bad';
+        }
         return (
             '<div class="sc-mission-field' +
             (emphasis ? ' sc-mission-field--emphasis' : '') +
@@ -638,7 +655,7 @@
             '</span><span class="' +
             valueClass +
             '">' +
-            escapeHtml(trimTrailingDotZeroZero(value)) +
+            inner +
             '</span></div>'
         );
     }
@@ -646,7 +663,7 @@
     function renderFieldGridHtml(rows) {
         return (rows || [])
             .map(function (row) {
-                return renderFieldCell(row.label, row.value, !!row.emphasis, row.tone);
+                return renderFieldCell(row.label, row.value, !!row.emphasis, row.tone, row.delta);
             })
             .join('');
     }
@@ -1010,6 +1027,20 @@
             }
         } else if (group === 'weapon') {
             chips = buildWeaponGroupHighlights(item);
+        } else if (item.type === 'flight') {
+            var fc = (item.wiki_fields && item.wiki_fields.flight_controller) || {};
+            chips = [
+                { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
+                {
+                    label: detailFieldLabel('速度', 'SCM'),
+                    value: formatWikiChipValue(fc.scm_speed, ' m/s'),
+                },
+                {
+                    label: detailFieldLabel('加力', 'Boost'),
+                    value: formatWikiChipValue(fc.boost_speed_forward, ' m/s'),
+                },
+                { label: detailFieldLabel('尺寸', 'Size'), value: item.size_label || item.size || '—' },
+            ];
         } else {
             chips = [
                 { label: detailFieldLabel('最低买入价', 'Lowest buy'), value: formatPrice(item.price_buy_min), accent: true },
@@ -2200,8 +2231,6 @@
         component: 'cooling',
         weapon: 'ship_weapon',
         mining: 'mining_laser',
-        salvage: 'salvage_scraper',
-        fuel_nozzle: 'fuel_nozzle',
         equipment: 'weapon_pistol',
         fps_weapon: 'weapon_pistol',
         fps_armor: 'armor_helmet',
@@ -2251,11 +2280,13 @@
             key === 'shield' ||
             key === 'quantum' ||
             key === 'jump' ||
-            key === 'radar'
+            key === 'radar' ||
+            key === 'flight' ||
+            key === 'salvage_scraper' ||
+            key === 'fuel_nozzle'
         ) {
             return 'component';
         }
-        if (key === 'fuel_nozzle') return 'fuel_nozzle';
         return '';
     }
 
@@ -2515,6 +2546,13 @@
                     if (attempt < 2 && (res.status === 502 || res.status === 503 || res.status === 504 || (data && /^RLY_/.test(String(data.code || ''))))) continue;
                     showGate(detailFailureText(lastMessage), true);
                     return;
+                }
+                var item = data.item;
+                var wiki = window.ShipComponentWiki;
+                if (item && item.type === 'flight' && wiki) {
+                    if (typeof wiki.ensureFlightBladeLocIndex === 'function') await wiki.ensureFlightBladeLocIndex();
+                    if (typeof wiki.ensureFlightBladePeerIndex === 'function') await wiki.ensureFlightBladePeerIndex();
+                    if (typeof wiki.applyFlightBladeLocName === 'function') wiki.applyFlightBladeLocName(item);
                 }
                 renderItem(data, id);
                 rememberLoadedId(data.item);

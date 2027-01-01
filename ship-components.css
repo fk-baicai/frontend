@@ -1994,11 +1994,45 @@ body.sc-catalog-lang-cn .sc-table td.sc-col-name .sc-name-en {
     font-weight: 650;
 }
 
+.sc-item-card__stat.is-mod-good dd {
+    color: #7ddea0;
+}
+
+.sc-item-card__stat.is-mod-bad dd {
+    color: #ff8f9a;
+}
+
+.sc-stat-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.05em;
+    line-height: 1.2;
+}
+
+.sc-stat-delta {
+    display: block;
+    font-size: 0.78em;
+    font-weight: 650;
+    line-height: 1.2;
+}
+
+.sc-item-card__stat dd .sc-stat-delta,
+.sc-mission-field-value .sc-stat-delta {
+    margin-top: 0.08em;
+}
+
 .sc-mission-field-value {
     font-size: 0.79rem;
     line-height: 1.45;
     color: rgba(232, 244, 255, 0.92);
     word-break: break-word;
+}
+
+.sc-mission-field-value:has(.sc-stat-delta) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 }
 
 .sc-mission-field-value--wide {
